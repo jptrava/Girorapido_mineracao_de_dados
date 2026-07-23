@@ -1,50 +1,98 @@
 # Roadmap e Etapas de Desenvolvimento - GiroRápido
 
 > [!IMPORTANT]
-> **Estratégia de Produto & Entrega de Valor:** Este roadmap adota a abordagem **Incremental & Orientada a Marcos**. Cada fase entrega um componente totalmente testado e funcional, permitindo validar o produto em ciclos curtos de desenvolvimento.
+> **Metodologia de Engenharia:** Este projeto segue rigorosamente os princípios de **Clean Architecture**, **CQRS com MediatR**, **Desenvolvimento Guiado por Testes (TDD)** e **Desenvolvimento Guiado a Documentos (DDD / SDD)**.
 
 ---
 
-## 1. Visão Geral das Fases de Desenvolvimento
+## 1. Diretrizes Arquiteturais & Padrões de Projeto
+
+```mermaid
+graph TD
+    subgraph Core["Core (Sem Dependências Externas)"]
+        Domain["GiroRapido.Domain\n(Entidades, Value Objects, Eventos de Domínio)"]
+        Application["GiroRapido.Application\n(CQRS: Commands, Queries, Handlers MediatR, DTOs)"]
+        Application --> Domain
+    end
+
+    subgraph External["Camadas Externas"]
+        Infra["GiroRapido.Infrastructure\n(EF Core, PostgreSQL, Redis, APIs Externa)"]
+        Api["GiroRapido.Api\n(Controllers REST, Middlewares, MediatR Ingestion)"]
+        Tests["GiroRapido.UnitTests / IntegrationTests\n(xUnit, FluentAssertions, Moq/NSubstitute - TDD)"]
+    end
+
+    Infra --> Application
+    Api --> Application
+    Tests --> Application
+    Tests --> Domain
+    Tests --> Infra
+```
+
+### Padrões Estabelecidos:
+1. **Clean Architecture**: Separação estrita de responsabilidades em camadas (Domain -> Application -> Infrastructure -> Api).
+2. **CQRS + MediatR**: Separação clara de Comandos (mutação de estado) e Consultas (leitura de dados), desacoplados via `IMediator`.
+3. **Desenvolvimento Guiado por Testes (TDD)**:
+   - 🔴 **Red**: Escrever os testes unitários/integrados que falham descrevendo o comportamento esperado.
+   - 🟢 **Green**: Escrever a implementação mínima necessária em Domain/Application/Infrastructure para aprovar o teste.
+   - 🔵 **Refactor**: Otimizar e organizar o código mantendo os testes passando.
+4. **Fluxo de Trabalho Guiado a Documentos**:
+   1. **Solicitação de Tarefa**: O usuário seleciona a próxima tarefa no roadmap.
+   2. **Proposta & Plano de Execução**: O assistente lê a documentação e elabora um plano técnico com especificações de DTOs, Handlers e Casos de Testes TDD.
+   3. **Confirmação do Usuário**: O usuário aprova a execução do plano.
+   4. **Execução TDD**: O assistente cria os testes primeiro (`dotnet test`), implementa a solução, valida a compilação e execução dos testes.
+   5. **Atualização do Roadmap**: O status da tarefa é marcado como concluído no roadmap.
+
+---
+
+## 2. Visão Geral das Fases de Desenvolvimento
 
 ```mermaid
 timeline
     title Roadmap de Desenvolvimento GiroRápido MVP
-    section Fase 1: Domínio & Banco
-        Modelagem de Entidades (.NET Domain) : Criar agregados Vehicle, Listing, GiroMetrics
-        Configuração do PostgreSQL & Migrations : Subir container Postgres e rodar EF Core Migrations
-    section Fase 2: Ingestão & Filas
-        Endpoint Webhook Ingestão : Controller POST /api/v1/ingest com token
-        Fila Redis & Buffer : Setup do Redis Stream e enfileiramento assíncrono
-    section Fase 3: Scraping n8n
-        Workflow OLX n8n : Extrator de JSON __NEXT_DATA__ com proxy rotativo
-        Workflow Webmotors n8n : Extrator de API REST com proxy rotativo
-    section Fase 4: Worker Engine
-        Normalizador de Modelos : Algorithm Fuzzy Match de marcas e versões
-        Calculador de Time-to-Sell : Algoritmo de mapeamento de remoção de anúncios
-    section Fase 5: Inteligência & Buy List
-        Score de Giro Regional : Fórmula combinada (Frota vs Oferta vs Tempo Pátio)
-        API REST do Dashboard : Endpoints de Buy List e consulta por modelo
-    section Fase 6: Frontend UI
-        Integração com React/UI : Conectar o dashboard_preview.html com a API .NET
+    section Fase 1: Domínio Core & CQRS Setup
+        Setup da Solução & Testes TDD : Criar projetos Clean Arch (Domain, Application, Infra, Tests)
+        Modelagem de Entidades & Value Objects : Aggregates VehicleModel, DealerListing, GiroMetric
+        Commands & Handlers de Domínio : Handlers MediatR com validação e TDD
+        Configuração EF Core & Postgres : DbContext, Mappings Fluent API e Migrations
+    section Fase 2: API Ingestão & Buffer Redis
+        Command IngestListings : CQRS Command para rajada de anúncios
+        Redis Stream Queue Service : Queue Service desacoplado na Infra
+        Middleware & Security : API Key validation middleware
+    section Fase 3: Scraping & Integradores n8n
+        Workflow OLX n8n : Extrator JSON com proxy residencial
+        Workflow Webmotors n8n : Extrator REST API com proxy residencial
+    section Fase 4: Worker Engine & Processamento
+        Worker Consumer Redis : BackgroundService processando a fila
+        Sanitization & Normalizer Service : Algoritmo Fuzzy Match de modelos
+        Time-to-Sell Detector : Detecção de anúncios removidos / vendidos
+    section Fase 5: Motor de Inteligência & Dashboard REST
+        GiroScoreCalculator : CQRS Query Handler do cálculo de Giro
+        Endpoints REST BuyList & Search : Controllers REST consumindo MediatR
+    section Fase 6: Frontend & Conexão UI
+        Integração Dashboard UI : React/UI conectada com a API .NET
+        Validação End-to-End : Testes de aceitação do lojista
 ```
 
 ---
 
-## 2. Detalhamento Tarefa a Tarefa
+## 3. Detalhamento Tarefa a Tarefa
 
-### 🔹 FASE 1: Domínio Core & Infraestrutura de Banco (Estimativa: 2 dias)
-*   [ ] **1.1.** Implementar entidades do domínio em `GiroRapido.Domain`:
-    *   `VehicleModel` (ID, Brand, Model, Version, Year, FipeCode)
-    *   `DealerListing` (ID, SourcePortal, ExternalId, DealerName, Price, Mileage, RegionDDD, FirstSeenAt, LastSeenAt, Status)
+### 🔹 FASE 1: Domínio Core, CQRS & Infraestrutura (Estimativa: 2 dias)
+*   [ ] **1.1.** Estruturar solução .NET com Clean Architecture & TDD:
+    *   Criar/organizar os projetos: `GiroRapido.Domain`, `GiroRapido.Application`, `GiroRapido.Infrastructure`, `GiroRapido.Api`, `GiroRapido.UnitTests`.
+    *   Instalar pacotes base: `MediatR`, `FluentValidation`, `xUnit`, `FluentAssertions`, `NSubstitute`/`Moq`.
+*   [ ] **1.2.** Implementar entidades e Value Objects do domínio em `GiroRapido.Domain` via TDD:
+    *   `VehicleModel` (ID, Brand, Model, Version, Year, FipeCode, Category)
+    *   `DealerListing` (ID, SourcePortal, ExternalId, DealerName, Price, Mileage, RegionDDD, Status, FirstSeenAt, LastSeenAt)
     *   `GiroMetric` (ID, RegionDDD, VehicleModelId, TimeToSellDays, ActiveSupplyCount, SalesVolume30d, GiroScore)
-*   [ ] **1.2.** Configurar DbContext e Entity Framework Core no PostgreSQL.
-*   [ ] **1.3.** Criar e aplicar Initial Migration.
+*   [ ] **1.3.** Implementar casos de uso base (CQRS Commands/Queries) em `GiroRapido.Application` via TDD.
+*   [ ] **1.4.** Configurar `GiroDbContext`, Mappings (Fluent API) e Entity Framework Core PostgreSQL em `GiroRapido.Infrastructure`.
+*   [ ] **1.5.** Gerar e aplicar Initial Migration do banco de dados.
 
 ### 🔹 FASE 2: API de Ingestão & Buffer Redis (Estimativa: 1.5 dias)
-*   [ ] **2.1.** Criar endpoint `POST /api/v1/ingest/listings` na Web API em .NET 8.
-*   [ ] **2.2.** Implementar middleware de validação de API Key para segurança do n8n.
-*   [ ] **2.3.** Configurar conexão com Redis e serviço `IQueueService` para enfileiramento rápido.
+*   [ ] **2.1.** Criar `IngestListingsCommand` e Handler com MediatR para receber rajadas do n8n via TDD.
+*   [ ] **2.2.** Implementar middleware de validação de API Key na camada `GiroRapido.Api`.
+*   [ ] **2.3.** Configurar conexão com Redis Stream e serviço `IRedisQueueService` em `GiroRapido.Infrastructure`.
 
 ### 🔹 FASE 3: Workflows de Scraping no n8n (Estimativa: 2 dias)
 *   [ ] **3.1.** Montar workflow no n8n para OLX (regiões DDD 11 e 12, carros até R$ 60 mil).
@@ -54,16 +102,16 @@ timeline
 
 ### 🔹 FASE 4: Worker Service de Processamento & Regras (Estimativa: 2.5 dias)
 *   [ ] **4.1.** Criar `BackgroundService` (.NET Worker) para consumo contínuo da fila Redis.
-*   [ ] **4.2.** Desenvolver o serviço de higienização e normalização de strings de veículos.
-*   [ ] **4.3.** Implementar rotina de detecção de anúncios removidos (cálculo de Time-to-Sell).
+*   [ ] **4.2.** Desenvolver o serviço de higienização e normalização de strings de veículos via TDD.
+*   [ ] **4.3.** Implementar rotina de detecção de anúncios removidos (cálculo de Time-to-Sell) via TDD.
 *   [ ] **4.4.** Implementar regra de isolamento de "Anúncios Fantasmas" (> 60 dias).
 
 ### 🔹 FASE 5: Motor de Inteligência & Endpoints REST (Estimativa: 2 dias)
-*   [ ] **5.1.** Implementar classe `GiroScoreCalculator` (cruzamento de Frota + Oferta + Tempo de Pátio).
+*   [ ] **5.1.** Implementar `CalculateGiroScoreQueryHandler` (cruzamento Frota + Oferta + Tempo de Pátio) via TDD.
 *   [ ] **5.2.** Criar endpoint `GET /api/v1/buylist/recommendations` (ranking dos 20 mais quentes).
 *   [ ] **5.3.** Criar endpoint `GET /api/v1/vehicles/search` (consulta reativa de modelo).
 
 ### 🔹 FASE 6: Frontend & Conexão com Dashboard (Estimativa: 2 dias)
 *   [ ] **6.1.** Conectar componentes do [dashboard_preview.html](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/Planos_dados_soltos/dashboard_preview.html) às rotas da API.
-*   [ ] **6.2.** Validar exibição dos dados reais de Buy List e Time-to-Sell regional.
+*   [.] **6.2.** Validar exibição dos dados reais de Buy List e Time-to-Sell regional.
 *   [ ] **6.3.** Realizar testes end-to-end de uso do lojista.
