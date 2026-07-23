@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GiroRápido - Dashboard Inteligente</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            /* Light Theme (Default) */
+            --bg-primary: #f8fafc;
+            --bg-secondary: #ffffff;
+            --bg-card: #ffffff;
+            --border-color: #e2e8f0;
+            --text-main: #0f172a;
+            --text-muted: #627d98;
+            --accent-primary: #f21b3f;
+            /* Electric Automotive Red */
+            --accent-hover: rgba(242, 27, 63, 0.05);
+            --grid-line: rgba(15, 23, 42, 0.015);
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+            --glow-primary: rgba(242, 27, 63, 0.02);
+
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+
+            --font-display: 'Outfit', sans-serif;
+            --font-sans: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        body.dark-theme {
+            /* Dark Theme */
+            --bg-primary: #06070d;
+            --bg-secondary: #0c0d16;
+            --bg-card: rgba(15, 16, 26, 0.85);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-primary: #f21b3f;
+            --accent-hover: rgba(242, 27, 63, 0.15);
+            --grid-line: rgba(255, 255, 255, 0.03);
+            --shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+            --glow-primary: rgba(242, 27, 63, 0.06);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: var(--font-sans);
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image:
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 40px 40px;
+            background-position: center;
+        }
+
+        /* Smooth Theme Transitions */
+        body,
+        header,
+        .kpi-card,
+        .detail-card,
+        .box,
+        input,
+        .filter-tabs,
+        .filter-btn,
+        .theme-toggle,
+        select,
+        td,
+        th,
+        .stat-item,
+        .logo-icon {
+            transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* Tech Grid Glow Overlay */
+        .grid-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background-image:
+                radial-gradient(circle at 50% 15%, var(--glow-primary) 0%, transparent 60%),
+                radial-gradient(circle at 10% 80%, rgba(242, 27, 63, 0.005) 0%, transparent 40%),
+                radial-gradient(circle at 90% 90%, rgba(242, 27, 63, 0.008) 0%, transparent 40%);
+            pointer-events: none;
+        }
+
+        /* Container & Navigation */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2.5rem 2rem;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 3rem;
+            padding-bottom: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 0.875rem;
+        }
+
+        .logo-icon {
+            background: var(--accent-primary);
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 10px rgba(242, 27, 63, 0.3);
+        }
+
+        .logo-icon i {
+            color: #ffffff;
+            font-size: 0.9rem;
+        }
+
+        h1 {
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text-main);
+        }
+
+        .logo-subtitle {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-weight: 500;
+            margin-top: 0.1rem;
+            display: block;
+        }
+
+        .controls-area {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .badge-live {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 0.5rem 1.25rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            box-shadow: var(--shadow);
+        }
+
+        .pulse-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: var(--success);
+            border-radius: 50%;
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(0.95);
+                opacity: 0.5;
+            }
+
+            50% {
+                transform: scale(1.2);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(0.95);
+                opacity: 0.5;
+            }
+        }
+
+        .region-select-wrapper,
+        .period-select-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        .region-select,
+        .period-select {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.5rem 2.2rem 0.5rem 1.2rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            box-shadow: var(--shadow);
+        }
+
+        .region-select:hover,
+        .period-select:hover {
+            border-color: var(--text-muted);
+            background: var(--bg-secondary);
+        }
+
+        .region-select-wrapper::after,
+        .period-select-wrapper::after {
+            content: '\f107';
+            font-family: 'Font Awesome 6 Free';
+            font-weight: 900;
+            position: absolute;
+            right: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+            font-size: 0.75rem;
+        }
+
+        .theme-toggle {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            outline: none;
+        }
+
+        .theme-toggle:hover {
+            border-color: var(--text-muted);
+            background: var(--bg-secondary);
+        }
+
+        /* KPI Cards Grid */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent-primary);
+            box-shadow: 0 8px 30px rgba(242, 27, 63, 0.06);
+        }
+
+        .kpi-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--text-muted);
+            font-size: 0.7rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 0.75rem;
+        }
+
+        .kpi-icon {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .kpi-value {
+            font-family: var(--font-display);
+            font-size: 1.85rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.02em;
+        }
+
+        .kpi-footer {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .kpi-trend-up {
+            color: var(--success);
+            font-weight: 600;
+        }
+
+        .kpi-trend-down {
+            color: var(--danger);
+            font-weight: 600;
+        }
+
+        /* Detail Card Sim */
+        .detail-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 2.5rem;
+            margin-bottom: 3rem;
+            box-shadow: var(--shadow);
+        }
+
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 3rem;
+            align-items: center;
+        }
+
+        @media (max-width: 992px) {
+            .detail-grid {
+                grid-template-columns: 1fr;
+                gap: 2.5rem;
+            }
+        }
+
+        .detail-left {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .detail-car-title {
+            font-family: var(--font-display);
+            font-size: 2.25rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.5rem;
+            letter-spacing: -0.03em;
+        }
+
+        .detail-car-subtitle {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 2rem;
+        }
+
+        .stats-horizontal {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-item {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            padding: 1.25rem 1rem;
+            border-radius: 16px;
+            text-align: center;
+        }
+
+        .stat-val {
+            font-family: var(--font-display);
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.25rem;
+            letter-spacing: -0.02em;
+        }
+
+        .stat-lbl {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+        }
+
+        .verdict-box {
+            font-size: 0.85rem;
+            color: var(--text-main);
+            opacity: 0.9;
+            line-height: 1.6;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .verdict-icon {
+            color: var(--text-muted);
+            font-size: 1rem;
+            margin-top: 0.15rem;
+        }
+
+        /* Chart Canvas Wrapper */
+        .chart-wrapper {
+            position: relative;
+            height: 280px;
+            width: 100%;
+        }
+
+        /* Buy List Table Box */
+        .box {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 2.25rem;
+            box-shadow: var(--shadow);
+        }
+
+        .box-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+        }
+
+        .box-title-area {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .box-title {
+            font-family: var(--font-display);
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 0.3rem;
+            letter-spacing: -0.01em;
+        }
+
+        .box-subtitle {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* Toolbar controls */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .search-wrapper {
+            position: relative;
+        }
+
+        .search-wrapper input {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.5rem 1rem 0.5rem 2.2rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            outline: none;
+            width: 200px;
+        }
+
+        .search-wrapper input::placeholder {
+            color: var(--text-muted);
+            opacity: 0.7;
+        }
+
+        .search-wrapper input:focus {
+            border-color: var(--accent-primary);
+            background: var(--bg-secondary);
+            width: 260px;
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            pointer-events: none;
+        }
+
+        .filter-tabs {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 9999px;
+            padding: 3px;
+            display: flex;
+            gap: 2px;
+        }
+
+        .filter-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.42rem 1.1rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .filter-btn:hover {
+            color: var(--text-main);
+        }
+
+        .filter-btn.active {
+            background: var(--bg-secondary);
+            color: var(--text-main);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Buy List Table */
+        .table-container {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            padding: 1rem 1.25rem;
+            color: var(--text-muted);
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        td {
+            padding: 1.15rem 1.25rem;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.85rem;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr {
+            cursor: pointer;
+        }
+
+        tr:hover td {
+            background-color: var(--bg-primary);
+        }
+
+        tr.active-row td {
+            background-color: var(--accent-hover);
+        }
+
+        tr.active-row td:first-child {
+            box-shadow: inset 4px 0 0 0 var(--accent-primary);
+            padding-left: 1.25rem;
+        }
+
+        .car-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .car-model {
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        .car-brand {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .badge-status {
+            padding: 0.35rem 0.85rem;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .status-hot {
+            background: rgba(16, 185, 129, 0.06);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.25);
+        }
+
+        .status-medium {
+            background: rgba(245, 158, 11, 0.06);
+            color: var(--warning);
+            border: 1px solid rgba(245, 158, 11, 0.25);
+        }
+
+        .status-cold {
+            background: rgba(239, 68, 68, 0.06);
+            color: var(--danger);
+            border: 1px solid rgba(239, 68, 68, 0.25);
+        }
+
+        .fipe-diff {
+            font-weight: 600;
+        }
+
+        .diff-below {
+            color: var(--success);
+        }
+
+        .diff-above {
+            color: var(--danger);
+        }
+
+        .footer-note {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            margin-top: 3.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 9999px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="grid-overlay"></div>
+
+    <div class="container">
+
+        <!-- Header -->
+        <header>
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i class="fa-solid fa-bolt"></i>
+                </div>
+                <div>
+                    <h1>GiroRápido</h1>
+                    <span class="logo-subtitle">Inteligência de Giro Automotivo</span>
+                </div>
+            </div>
+
+            <div class="controls-area">
+                <div class="badge-live">
+                    <span class="pulse-dot"></span>
+                    Scrapers B2C Ativos (OLX Lojas, Webmotors Lojas)
+                </div>
+                <div class="region-select-wrapper">
+                    <select class="region-select" id="regionFilter">
+                        <option value="alto-tiete">Alto Tietê (SP)</option>
+                        <option value="vale-paraiba">Vale do Paraíba (SP)</option>
+                    </select>
+                </div>
+                <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="Alternar Tema">
+                    <i class="fa-solid fa-moon"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- KPI Grid -->
+        <div class="kpi-grid">
+
+            <!-- KPI 1 -->
+            <div class="kpi-card">
+                <div class="kpi-header">
+                    <span>GIRO MÉDIO DA REGIÃO</span>
+                    <div class="kpi-icon"><i class="fa-solid fa-clock"></i></div>
+                </div>
+                <div class="kpi-value">17.4 Dias</div>
+                <div class="kpi-footer">
+                    <span class="kpi-trend-up"><i class="fa-solid fa-arrow-down"></i> -2.1 dias</span>
+                    <span>vs. média nacional (24d)</span>
+                </div>
+            </div>
+
+            <!-- KPI 2 -->
+            <div class="kpi-card">
+                <div class="kpi-header">
+                    <span>VENDAS REGIONAIS (30D)</span>
+                    <div class="kpi-icon"><i class="fa-solid fa-cart-shopping"></i></div>
+                </div>
+                <div class="kpi-value">2,840</div>
+                <div class="kpi-footer">
+                    <span class="kpi-trend-up"><i class="fa-solid fa-arrow-up"></i> +12.4%</span>
+                    <span>saídas (B2C) registradas</span>
+                </div>
+            </div>
+
+            <!-- KPI 3 -->
+            <div class="kpi-card">
+                <div class="kpi-header">
+                    <span>ESTOQUE ATIVO CONCORRENTE</span>
+                    <div class="kpi-icon"><i class="fa-solid fa-warehouse"></i></div>
+                </div>
+                <div class="kpi-value">1,482</div>
+                <div class="kpi-footer">
+                    <span class="kpi-trend-down"><i class="fa-solid fa-arrow-down"></i> -4.2%</span>
+                    <span>anúncios ativos na região</span>
+                </div>
+            </div>
+
+            <!-- KPI 4 -->
+            <div class="kpi-card">
+                <div class="kpi-header">
+                    <span>GIRO RAPIDO SCORE</span>
+                    <div class="kpi-icon"><i class="fa-solid fa-chart-line"></i></div>
+                </div>
+                <div class="kpi-value">84/100</div>
+                <div class="kpi-footer">
+                    <span style="color: var(--success); font-weight: 600;">Mercado Aquecido</span>
+                    <span>Alto Tietê</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Detail Preview Area (Interactive) -->
+        <div class="detail-card">
+            <div class="detail-grid">
+
+                <div class="detail-left">
+                    <span class="badge-status status-hot" style="width: fit-content; margin-bottom: 0.75rem;"
+                        id="selected-liquidez">ALTA LIQUIDEZ</span>
+                    <h2 class="detail-car-title" id="selected-name">Chevrolet Onix 1.0 Flex LT</h2>
+                    <p class="detail-car-subtitle" id="selected-category">Hatch Compacto • Ano Modelo: 2019-2022 •
+                        Tabela FIPE: R$ 56.400</p>
+
+                    <div class="stats-horizontal">
+                        <div class="stat-item">
+                            <div class="stat-val" id="selected-tts">14 Dias</div>
+                            <div class="stat-lbl">Tempo de Pátio</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-val" id="selected-elasticity">120 Unid.</div>
+                            <div class="stat-lbl" id="selected-elasticity-label">Saídas (30d)</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-val" id="selected-density">42 Unid.</div>
+                            <div class="stat-lbl">Estoque Concorrente</div>
+                        </div>
+                    </div>
+
+                    <div class="verdict-box">
+                        <i class="fa-solid fa-circle-info verdict-icon"></i>
+                        <span id="selected-verdict"><strong>Veredito:</strong> O Chevrolet Onix LT é o carro com maior
+                            volume de saídas na região. A alta velocidade de giro combinada com estoque concorrente
+                            estável torna este veículo ideal para giro rápido.</span>
+                    </div>
+                </div>
+
+                <div class="detail-right">
+                    <div class="chart-wrapper">
+                        <canvas id="timeToSellChart"></canvas>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Main Layout (Full width Buy List) -->
+        <div class="box">
+            <div class="box-header">
+                <div class="box-title-area">
+                    <h3 class="box-title">Buy List Inteligente (Ranking do Giro)</h3>
+                    <p class="box-subtitle">Selecione um carro para inspecionar os detalhes e tendências de giro local
+                    </p>
+                </div>
+                <div class="toolbar">
+                    <div class="search-wrapper">
+                        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                        <input type="text" id="searchInput" placeholder="Pesquisar veículo...">
+                    </div>
+                    <div class="filter-tabs">
+                        <button class="filter-btn active" onclick="filterStatus('all', this)">Todos</button>
+                        <button class="filter-btn" onclick="filterStatus('hot', this)">Alta Liquidez</button>
+                        <button class="filter-btn" onclick="filterStatus('medium', this)">Médio Giro</button>
+                        <button class="filter-btn" onclick="filterStatus('cold', this)">Saturado</button>
+                    </div>
+                    <div class="period-select-wrapper">
+                        <select class="period-select" id="periodFilter" onchange="changePeriod(this.value)">
+                            <option value="30d">Últimos 30 dias</option>
+                            <option value="7d">Últimos 7 dias</option>
+                            <option value="90d">Últimos 3 meses</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Pos</th>
+                            <th>Veículo</th>
+                            <th>Tempo de Pátio</th>
+                            <th id="salesHeader">Saídas (30d)</th>
+                            <th>Estoque Concorrente</th>
+                            <th>Status Giro</th>
+                        </tr>
+                    </thead>
+                    <tbody id="carTableBody">
+                        <!-- Rows dynamically populated -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="footer-note">
+            GiroRápido Prototipagem • Design e Conceitos Iniciais • 2026
+        </div>
+
+    </div>
+
+    <script>
+        // Mock Data for the Cars
+        const mockCars = [
+            {
+                rank: 1,
+                brand: "Chevrolet",
+                model: "Onix 1.0 Flex LT",
+                year: "2020",
+                tts: 14,
+                sales: 120,
+                density: 42,
+                status: "Alta Liquidez",
+                statusCode: "hot",
+                category: "Hatch Compacto • FIPE: R$ 56.400",
+                verdict: "O Chevrolet Onix LT é o modelo com maior volume de saídas na região. A alta velocidade de giro combinada com estoque concorrente estável torna este veículo ideal para giro rápido.",
+                chartData: [95, 104, 112, 115, 120] // Sales over past 5 months (Trend)
+            },
+            {
+                rank: 2,
+                brand: "Hyundai",
+                model: "HB20 1.0 Comfort",
+                year: "2019",
+                tts: 16,
+                sales: 98,
+                density: 58,
+                status: "Alta Liquidez",
+                statusCode: "hot",
+                category: "Hatch Compacto • FIPE: R$ 53.900",
+                verdict: "O Hyundai HB20 apresenta alta liquidez estável. Possui excelente fluxo de vendas regional e estoque ativo moderado nas lojas concorrentes.",
+                chartData: [80, 85, 89, 94, 98]
+            },
+            {
+                rank: 3,
+                brand: "Ford",
+                model: "Ka 1.0 TiVCT SE",
+                year: "2018",
+                tts: 18,
+                sales: 85,
+                density: 35,
+                status: "Alta Liquidez",
+                statusCode: "hot",
+                category: "Hatch Compacto • FIPE: R$ 44.200",
+                verdict: "O Ford Ka SE mantém um ritmo de giro muito forte no mercado profissional de lojas locais, com tempo médio de pátio estabilizado em 18 dias.",
+                chartData: [70, 72, 78, 80, 85]
+            },
+            {
+                rank: 4,
+                brand: "Fiat",
+                model: "Argo 1.0 Drive Flex",
+                year: "2021",
+                tts: 22,
+                sales: 52,
+                density: 76,
+                status: "Médio Giro",
+                statusCode: "medium",
+                category: "Hatch Compacto • FIPE: R$ 59.800",
+                verdict: "O Fiat Argo apresenta um giro moderado. A densidade de estoque concorrente ativa (76 unidades) nas lojas vizinhas desacelera um pouco a velocidade de saída.",
+                chartData: [60, 58, 55, 53, 52]
+            },
+            {
+                rank: 5,
+                brand: "Volkswagen",
+                model: "Gol 1.0 Trendline Flex",
+                year: "2020",
+                tts: 15,
+                sales: 110,
+                density: 92,
+                status: "Saturado",
+                statusCode: "cold",
+                category: "Hatch Popular • FIPE: R$ 48.900",
+                verdict: "O Volkswagen Gol tem volume de vendas excelente, porém a concorrência concorrente local é extrema (92 unidades ativas). Risco de encalhe se houver super-representação no pátio.",
+                chartData: [115, 112, 108, 105, 110]
+            }
+        ];
+
+        let activeChart;
+        let selectedCar = mockCars[0];
+        let currentFilter = 'all';
+        let currentSearchQuery = '';
+
+        // Initialize Chart.js
+        function updateChart(carData) {
+            const ctx = document.getElementById('timeToSellChart').getContext('2d');
+            const isDark = document.body.classList.contains('dark-theme');
+
+            // Destroy existing chart to rebuild
+            if (activeChart) {
+                activeChart.destroy();
+            }
+
+            const currentPeriod = document.getElementById('periodFilter').value;
+
+            // Colors based on active theme
+            const lineColor = '#f21b3f'; // Webmotors-inspired energetic red
+            const gridColor = isDark ? 'rgba(255, 255, 255, 0.03)' : 'rgba(15, 23, 42, 0.05)';
+            const tickColor = isDark ? 'rgba(255, 255, 255, 0.5)' : '#627d98';
+            const pointBgColor = isDark ? '#06070d' : '#ffffff';
+
+            const gradient = ctx.createLinearGradient(0, 0, 0, 280);
+            if (isDark) {
+                gradient.addColorStop(0, 'rgba(242, 27, 63, 0.15)');
+                gradient.addColorStop(1, 'rgba(242, 27, 63, 0.0)');
+            } else {
+                gradient.addColorStop(0, 'rgba(242, 27, 63, 0.06)');
+                gradient.addColorStop(1, 'rgba(242, 27, 63, 0.0)');
+            }
+
+            let chartLabels, chartDataset, datasetLabel;
+            if (currentPeriod === '7d') {
+                chartLabels = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+                datasetLabel = 'Saídas Diárias (Unid.)';
+                chartDataset = [
+                    Math.max(1, Math.round(carData.sales * 0.03)),
+                    Math.max(1, Math.round(carData.sales * 0.04)),
+                    Math.max(1, Math.round(carData.sales * 0.03)),
+                    Math.max(1, Math.round(carData.sales * 0.05)),
+                    Math.max(1, Math.round(carData.sales * 0.04)),
+                    Math.max(1, Math.round(carData.sales * 0.02)),
+                    Math.max(1, Math.round(carData.sales * 0.02))
+                ];
+            } else if (currentPeriod === '90d') {
+                chartLabels = ['Abril', 'Maio', 'Junho'];
+                datasetLabel = 'Saídas Mensais (Unid.)';
+                chartDataset = [
+                    Math.round(carData.sales * 0.95),
+                    Math.round(carData.sales * 0.98),
+                    carData.sales
+                ];
+            } else {
+                // 30d
+                chartLabels = ['Fev', 'Mar', 'Abr', 'Mai', 'Jun'];
+                datasetLabel = 'Saídas Mensais (Unid.)';
+                chartDataset = carData.chartData;
+            }
+
+            activeChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: chartLabels,
+                    datasets: [{
+                        label: datasetLabel,
+                        data: chartDataset,
+                        borderColor: lineColor,
+                        borderWidth: 3,
+                        pointBackgroundColor: pointBgColor,
+                        pointBorderColor: lineColor,
+                        pointBorderWidth: 2.5,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        fill: true,
+                        backgroundColor: gradient,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            backgroundColor: isDark ? '#0c0d16' : '#ffffff',
+                            titleColor: isDark ? '#ffffff' : '#0f172a',
+                            bodyColor: isDark ? 'rgba(255,255,255,0.7)' : '#627d98',
+                            borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.08)',
+                            borderWidth: 1,
+                            padding: 10,
+                            displayColors: false,
+                            callbacks: {
+                                label: function (context) {
+                                    return context.parsed.y + ' saídas';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: {
+                                color: gridColor
+                            },
+                            ticks: {
+                                color: tickColor,
+                                font: {
+                                    size: 10,
+                                    family: 'Plus Jakarta Sans'
+                                }
+                            }
+                        },
+                        y: {
+                            grid: {
+                                color: gridColor
+                            },
+                            ticks: {
+                                color: tickColor,
+                                font: {
+                                    family: 'Plus Jakarta Sans'
+                                },
+                                callback: function (value) {
+                                    return value + ' u';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Render Table Rows with filters applied
+        function applyFilters() {
+            const tbody = document.getElementById('carTableBody');
+            tbody.innerHTML = '';
+            const currentPeriod = document.getElementById('periodFilter').value;
+
+            const filteredCars = mockCars.filter(car => {
+                // Filter by status
+                const matchesStatus = (currentFilter === 'all') || (car.statusCode === currentFilter);
+
+                // Filter by search query
+                const fullName = `${car.brand} ${car.model} ${car.year}`.toLowerCase();
+                const matchesSearch = fullName.includes(currentSearchQuery.toLowerCase());
+
+                return matchesStatus && matchesSearch;
+            });
+
+            filteredCars.forEach((car) => {
+                const tr = document.createElement('tr');
+                tr.id = `car-row-${car.rank}`;
+                tr.onclick = () => selectCar(car);
+
+                if (selectedCar && selectedCar.rank === car.rank) {
+                    tr.classList.add('active-row');
+                }
+
+                let periodSales = car.sales;
+                if (currentPeriod === '7d') {
+                    periodSales = Math.max(1, Math.round(car.sales * 0.23));
+                } else if (currentPeriod === '90d') {
+                    periodSales = Math.round(car.sales * 3.0);
+                }
+
+                tr.innerHTML = `
+                    <td style="font-weight: 700; color: var(--accent-primary);">#${car.rank}</td>
+                    <td>
+                        <div class="car-info">
+                            <span class="car-model">${car.model}</span>
+                            <span class="car-brand">${car.brand} • ${car.year}</span>
+                        </div>
+                    </td>
+                    <td><strong>${car.tts} Dias</strong></td>
+                    <td><strong>${periodSales} Unid.</strong></td>
+                    <td>${car.density} lojas</td>
+                    <td>
+                        <span class="badge-status status-${car.statusCode}">${car.status}</span>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Select Car details
+        function selectCar(car) {
+            selectedCar = car;
+            const currentPeriod = document.getElementById('periodFilter').value;
+
+            document.getElementById('selected-name').innerText = `${car.brand} ${car.model}`;
+            document.getElementById('selected-category').innerText = `${car.category} • Ano ${car.year}`;
+            document.getElementById('selected-tts').innerText = `${car.tts} Dias`;
+
+            let periodSales = car.sales;
+            let periodLabel = 'Saídas (30d)';
+            if (currentPeriod === '7d') {
+                periodSales = Math.max(1, Math.round(car.sales * 0.23));
+                periodLabel = 'Saídas (7d)';
+            } else if (currentPeriod === '90d') {
+                periodSales = Math.round(car.sales * 3.0);
+                periodLabel = 'Saídas (3 meses)';
+            }
+
+            document.getElementById('selected-elasticity').innerText = `${periodSales} Unid.`;
+            document.getElementById('selected-elasticity-label').innerText = periodLabel;
+            document.getElementById('selected-density').innerText = `${car.density} Unid.`;
+            document.getElementById('selected-verdict').innerHTML = `<strong>Veredito:</strong> ${car.verdict}`;
+
+            const badge = document.getElementById('selected-liquidez');
+            badge.innerText = car.status.toUpperCase();
+            badge.className = `badge-status status-${car.statusCode}`;
+
+            updateChart(car);
+
+            // Highlight selected row
+            document.querySelectorAll('#carTableBody tr').forEach(row => {
+                row.classList.remove('active-row');
+            });
+            const activeRow = document.getElementById(`car-row-${car.rank}`);
+            if (activeRow) {
+                activeRow.classList.add('active-row');
+            }
+        }
+
+        // Filter status tab triggers
+        function filterStatus(status, element) {
+            currentFilter = status;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            element.classList.add('active');
+            applyFilters();
+        }
+
+        // Change Period Filter
+        function changePeriod(value) {
+            // Update table header text
+            const header = document.getElementById('salesHeader');
+            if (value === '7d') {
+                header.innerText = 'Saídas (7d)';
+            } else if (value === '90d') {
+                header.innerText = 'Saídas (3 meses)';
+            } else {
+                header.innerText = 'Saídas (30d)';
+            }
+
+            // Re-render table rows
+            applyFilters();
+
+            // Re-render detail card for currently selected car
+            if (selectedCar) {
+                selectCar(selectedCar);
+            }
+        }
+
+        // Search Input listeners
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            currentSearchQuery = e.target.value;
+            applyFilters();
+        });
+
+        // Toggle light / dark theme
+        function toggleTheme() {
+            const body = document.body;
+            const themeToggle = document.getElementById('themeToggle');
+
+            body.classList.toggle('dark-theme');
+            const isDark = body.classList.contains('dark-theme');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+
+            if (!isDark) {
+                themeToggle.innerHTML = '<i class="fa-solid fa-sun"></i>';
+            } else {
+                themeToggle.innerHTML = '<i class="fa-solid fa-moon"></i>';
+            }
+
+            if (selectedCar) {
+                updateChart(selectedCar);
+            }
+        }
+
+        // Init
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedTheme = localStorage.getItem('theme');
+            const themeToggle = document.getElementById('themeToggle');
+
+            if (savedTheme === 'dark') {
+                document.body.classList.add('dark-theme');
+                themeToggle.innerHTML = '<i class="fa-solid fa-sun"></i>';
+            } else {
+                document.body.classList.remove('dark-theme');
+                themeToggle.innerHTML = '<i class="fa-solid fa-moon"></i>';
+            }
+
+            applyFilters();
+            selectCar(mockCars[0]);
+        });
+    </script>
+</body>
+
+</html>
