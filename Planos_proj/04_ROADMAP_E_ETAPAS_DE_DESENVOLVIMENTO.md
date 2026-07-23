@@ -78,10 +78,10 @@ timeline
 ## 3. Detalhamento Tarefa a Tarefa
 
 ### 🔹 FASE 1: Domínio Core, CQRS & Infraestrutura (Estimativa: 2 dias)
-*   [ ] **1.1.** Estruturar solução .NET com Clean Architecture & TDD:
+*   [x] **1.1.** Estruturar solução .NET com Clean Architecture & TDD:
     *   Criar/organizar os projetos: `GiroRapido.Domain`, `GiroRapido.Application`, `GiroRapido.Infrastructure`, `GiroRapido.Api`, `GiroRapido.UnitTests`.
-    *   Instalar pacotes base: `Mediator.SourceGenerator` / `Mediator`, `FluentValidation`, `xUnit`, `FluentAssertions`, `NSubstitute`/`Moq`.
-*   [ ] **1.2.** Implementar entidades e Value Objects do domínio em `GiroRapido.Domain` via TDD:
+    *   Instalar pacotes base: `Mediator.SourceGenerator` / `Mediator.Abstractions`, `FluentValidation`, `xUnit`, `FluentAssertions`, `NSubstitute`.
+*   [x] **1.2.** Implementar entidades e Value Objects do domínio em `GiroRapido.Domain` via TDD:
     *   `VehicleModel` (ID, Brand, Model, Version, Year, FipeCode, Category)
     *   `DealerListing` (ID, SourcePortal, ExternalId, DealerName, Price, Mileage, RegionDDD, Status, FirstSeenAt, LastSeenAt)
     *   `GiroMetric` (ID, RegionDDD, VehicleModelId, TimeToSellDays, ActiveSupplyCount, SalesVolume30d, GiroScore)

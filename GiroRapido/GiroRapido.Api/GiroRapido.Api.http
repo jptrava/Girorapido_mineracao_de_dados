@@ -1,0 +1,6 @@
+@GiroRapido.Api_HostAddress = http://localhost:5267
+
+GET {{GiroRapido.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
