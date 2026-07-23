@@ -9,7 +9,7 @@ namespace GiroRapido.UnitTests.Domain;
 public class DealerListingTests
 {
     [Fact]
-    public void Create_WithValidData_ShouldCreateActiveListing()
+    public void Create_WithValidData_ShouldCreateActiveListingWithCityAndNeighborhood()
     {
         // Arrange
         var vehicleModelId = Guid.NewGuid();
@@ -22,7 +22,11 @@ public class DealerListingTests
             price: 45000m,
             mileage: 50000,
             regionDDD: 11,
-            vehicleModelId: vehicleModelId
+            vehicleModelId: vehicleModelId,
+            city: "São Paulo",
+            neighborhood: "Alto do Ipiranga",
+            state: "SP",
+            zipCode: "04200-000"
         );
 
         // Assert
@@ -34,9 +38,26 @@ public class DealerListingTests
         listing.Price.Should().Be(45000m);
         listing.Mileage.Should().Be(50000);
         listing.RegionDDD.Should().Be(11);
+        listing.City.Should().Be("São Paulo");
+        listing.Neighborhood.Should().Be("Alto do Ipiranga");
+        listing.State.Should().Be("SP");
+        listing.ZipCode.Should().Be("04200-000");
         listing.VehicleModelId.Should().Be(vehicleModelId);
         listing.Status.Should().Be(ListingStatus.Active);
         listing.FirstSeenAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public void Create_WithoutCity_ShouldFallbackToDDD()
+    {
+        // Act
+        var listing = DealerListing.Create("OLX", "OLX-999", "Dealer", 35000m, 20000, 12, Guid.NewGuid());
+
+        // Assert
+        listing.City.Should().BeNull();
+        listing.Neighborhood.Should().BeNull();
+        listing.RegionDDD.Should().Be(12);
+        listing.State.Should().Be("SP");
     }
 
     [Fact]

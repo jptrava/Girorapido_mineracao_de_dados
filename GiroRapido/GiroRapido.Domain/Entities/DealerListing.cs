@@ -11,6 +11,10 @@ public class DealerListing
     public string DealerName { get; private set; } = string.Empty;
     public decimal Price { get; private set; }
     public int Mileage { get; private set; }
+    public string State { get; private set; } = "SP";
+    public string? City { get; private set; }
+    public string? Neighborhood { get; private set; }
+    public string? ZipCode { get; private set; }
     public int RegionDDD { get; private set; }
     public Guid VehicleModelId { get; private set; }
     public ListingStatus Status { get; private set; }
@@ -26,7 +30,11 @@ public class DealerListing
         decimal price,
         int mileage,
         int regionDDD,
-        Guid vehicleModelId)
+        Guid vehicleModelId,
+        string? city = null,
+        string? neighborhood = null,
+        string state = "SP",
+        string? zipCode = null)
     {
         if (price < 0)
             throw new ArgumentOutOfRangeException(nameof(price), "Preço não pode ser negativo.");
@@ -47,6 +55,10 @@ public class DealerListing
             DealerName = dealerName?.Trim() ?? string.Empty,
             Price = price,
             Mileage = mileage,
+            State = string.IsNullOrWhiteSpace(state) ? "SP" : state.Trim().ToUpperInvariant(),
+            City = string.IsNullOrWhiteSpace(city) ? null : city.Trim(),
+            Neighborhood = string.IsNullOrWhiteSpace(neighborhood) ? null : neighborhood.Trim(),
+            ZipCode = string.IsNullOrWhiteSpace(zipCode) ? null : zipCode.Trim(),
             RegionDDD = regionDDD,
             VehicleModelId = vehicleModelId,
             Status = ListingStatus.Active,
