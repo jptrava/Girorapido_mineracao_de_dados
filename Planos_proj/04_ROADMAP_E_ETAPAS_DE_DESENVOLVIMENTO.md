@@ -1,7 +1,7 @@
 # Roadmap e Etapas de Desenvolvimento - GiroRápido
 
 > [!IMPORTANT]
-> **Metodologia de Engenharia:** Este projeto segue rigorosamente os princípios de **Clean Architecture**, **CQRS com MediatR**, **Desenvolvimento Guiado por Testes (TDD)** e **Desenvolvimento Guiado a Documentos (DDD / SDD)**.
+> **Metodologia de Engenharia:** Este projeto segue rigorosamente os princípios de **Clean Architecture**, **CQRS com Mediator (Source Generator)**, **Desenvolvimento Guiado por Testes (TDD)** e **Desenvolvimento Guiado a Documentos (DDD / SDD)**.
 
 ---
 
@@ -11,14 +11,14 @@
 graph TD
     subgraph Core["Core (Sem Dependências Externas)"]
         Domain["GiroRapido.Domain\n(Entidades, Value Objects, Eventos de Domínio)"]
-        Application["GiroRapido.Application\n(CQRS: Commands, Queries, Handlers MediatR, DTOs)"]
+        Application["GiroRapido.Application\n(CQRS: Commands, Queries, Handlers Mediator, DTOs)"]
         Application --> Domain
     end
 
     subgraph External["Camadas Externas"]
         Infra["GiroRapido.Infrastructure\n(EF Core, PostgreSQL, Redis, APIs Externa)"]
-        Api["GiroRapido.Api\n(Controllers REST, Middlewares, MediatR Ingestion)"]
-        Tests["GiroRapido.UnitTests / IntegrationTests\n(xUnit, FluentAssertions, Moq/NSubstitute - TDD)"]
+        Api["GiroRapido.Api\n(Controllers REST, Middlewares, Mediator Ingestion)"]
+        Tests["GiroRapido.UnitTests / IntegrationTests\n(xUnit, FluentAssertions, NSubstitute/Moq - TDD)"]
     end
 
     Infra --> Application
@@ -30,7 +30,7 @@ graph TD
 
 ### Padrões Estabelecidos:
 1. **Clean Architecture**: Separação estrita de responsabilidades em camadas (Domain -> Application -> Infrastructure -> Api).
-2. **CQRS + MediatR**: Separação clara de Comandos (mutação de estado) e Consultas (leitura de dados), desacoplados via `IMediator`.
+2. **CQRS + Mediator**: Separação clara de Comandos (mutação de estado) e Consultas (leitura de dados), desacoplados via a biblioteca **Mediator** (de alta performance baseada em Source Generator).
 3. **Desenvolvimento Guiado por Testes (TDD)**:
    - 🔴 **Red**: Escrever os testes unitários/integrados que falham descrevendo o comportamento esperado.
    - 🟢 **Green**: Escrever a implementação mínima necessária em Domain/Application/Infrastructure para aprovar o teste.
@@ -52,7 +52,7 @@ timeline
     section Fase 1: Domínio Core & CQRS Setup
         Setup da Solução & Testes TDD : Criar projetos Clean Arch (Domain, Application, Infra, Tests)
         Modelagem de Entidades & Value Objects : Aggregates VehicleModel, DealerListing, GiroMetric
-        Commands & Handlers de Domínio : Handlers MediatR com validação e TDD
+        Commands & Handlers de Domínio : Handlers Mediator com validação e TDD
         Configuração EF Core & Postgres : DbContext, Mappings Fluent API e Migrations
     section Fase 2: API Ingestão & Buffer Redis
         Command IngestListings : CQRS Command para rajada de anúncios
@@ -67,7 +67,7 @@ timeline
         Time-to-Sell Detector : Detecção de anúncios removidos / vendidos
     section Fase 5: Motor de Inteligência & Dashboard REST
         GiroScoreCalculator : CQRS Query Handler do cálculo de Giro
-        Endpoints REST BuyList & Search : Controllers REST consumindo MediatR
+        Endpoints REST BuyList & Search : Controllers REST consumindo Mediator
     section Fase 6: Frontend & Conexão UI
         Integração Dashboard UI : React/UI conectada com a API .NET
         Validação End-to-End : Testes de aceitação do lojista
@@ -80,17 +80,17 @@ timeline
 ### 🔹 FASE 1: Domínio Core, CQRS & Infraestrutura (Estimativa: 2 dias)
 *   [ ] **1.1.** Estruturar solução .NET com Clean Architecture & TDD:
     *   Criar/organizar os projetos: `GiroRapido.Domain`, `GiroRapido.Application`, `GiroRapido.Infrastructure`, `GiroRapido.Api`, `GiroRapido.UnitTests`.
-    *   Instalar pacotes base: `MediatR`, `FluentValidation`, `xUnit`, `FluentAssertions`, `NSubstitute`/`Moq`.
+    *   Instalar pacotes base: `Mediator.SourceGenerator` / `Mediator`, `FluentValidation`, `xUnit`, `FluentAssertions`, `NSubstitute`/`Moq`.
 *   [ ] **1.2.** Implementar entidades e Value Objects do domínio em `GiroRapido.Domain` via TDD:
     *   `VehicleModel` (ID, Brand, Model, Version, Year, FipeCode, Category)
     *   `DealerListing` (ID, SourcePortal, ExternalId, DealerName, Price, Mileage, RegionDDD, Status, FirstSeenAt, LastSeenAt)
     *   `GiroMetric` (ID, RegionDDD, VehicleModelId, TimeToSellDays, ActiveSupplyCount, SalesVolume30d, GiroScore)
-*   [ ] **1.3.** Implementar casos de uso base (CQRS Commands/Queries) em `GiroRapido.Application` via TDD.
+*   [ ] **1.3.** Implementar casos de uso base (CQRS Commands/Queries) em `GiroRapido.Application` via TDD usando `Mediator`.
 *   [ ] **1.4.** Configurar `GiroDbContext`, Mappings (Fluent API) e Entity Framework Core PostgreSQL em `GiroRapido.Infrastructure`.
 *   [ ] **1.5.** Gerar e aplicar Initial Migration do banco de dados.
 
 ### 🔹 FASE 2: API de Ingestão & Buffer Redis (Estimativa: 1.5 dias)
-*   [ ] **2.1.** Criar `IngestListingsCommand` e Handler com MediatR para receber rajadas do n8n via TDD.
+*   [ ] **2.1.** Criar `IngestListingsCommand` e Handler com `Mediator` para receber rajadas do n8n via TDD.
 *   [ ] **2.2.** Implementar middleware de validação de API Key na camada `GiroRapido.Api`.
 *   [ ] **2.3.** Configurar conexão com Redis Stream e serviço `IRedisQueueService` em `GiroRapido.Infrastructure`.
 
@@ -107,11 +107,11 @@ timeline
 *   [ ] **4.4.** Implementar regra de isolamento de "Anúncios Fantasmas" (> 60 dias).
 
 ### 🔹 FASE 5: Motor de Inteligência & Endpoints REST (Estimativa: 2 dias)
-*   [ ] **5.1.** Implementar `CalculateGiroScoreQueryHandler` (cruzamento Frota + Oferta + Tempo de Pátio) via TDD.
+*   [ ] **5.1.** Implementar `CalculateGiroScoreQueryHandler` com `Mediator` (cruzamento Frota + Oferta + Tempo de Pátio) via TDD.
 *   [ ] **5.2.** Criar endpoint `GET /api/v1/buylist/recommendations` (ranking dos 20 mais quentes).
 *   [ ] **5.3.** Criar endpoint `GET /api/v1/vehicles/search` (consulta reativa de modelo).
 
 ### 🔹 FASE 6: Frontend & Conexão com Dashboard (Estimativa: 2 dias)
 *   [ ] **6.1.** Conectar componentes do [dashboard_preview.html](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/Planos_dados_soltos/dashboard_preview.html) às rotas da API.
-*   [.] **6.2.** Validar exibição dos dados reais de Buy List e Time-to-Sell regional.
+*   [ ] **6.2.** Validar exibição dos dados reais de Buy List e Time-to-Sell regional.
 *   [ ] **6.3.** Realizar testes end-to-end de uso do lojista.
