@@ -1,0 +1,16 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using GiroRapido.Domain.Entities;
+
+namespace GiroRapido.Application.Common.Interfaces;
+
+public interface IDealerListingRepository
+{
+    Task<DealerListing?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<DealerListing?> GetByExternalIdAsync(string sourcePortal, string externalId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<DealerListing>> GetActiveByLocationAsync(int regionDDD, string? city = null, string? neighborhood = null, CancellationToken cancellationToken = default);
+    Task AddAsync(DealerListing listing, CancellationToken cancellationToken = default);
+    Task UpdateAsync(DealerListing listing, CancellationToken cancellationToken = default);
+}

@@ -85,7 +85,7 @@ timeline
     *   `VehicleModel` (ID, Brand, Model, Version, Year, FipeCode, Category)
     *   `DealerListing` (ID, SourcePortal, ExternalId, DealerName, Price, Mileage, RegionDDD, Status, FirstSeenAt, LastSeenAt)
     *   `GiroMetric` (ID, RegionDDD, VehicleModelId, TimeToSellDays, ActiveSupplyCount, SalesVolume30d, GiroScore)
-*   [ ] **1.3.** Implementar casos de uso base (CQRS Commands/Queries) em `GiroRapido.Application` via TDD usando `Mediator`.
+*   [x] **1.3.** Implementar casos de uso base (CQRS Commands/Queries) em `GiroRapido.Application` via TDD usando `Mediator`.
 *   [ ] **1.4.** Configurar `GiroDbContext`, Mappings (Fluent API) e Entity Framework Core PostgreSQL em `GiroRapido.Infrastructure`.
 *   [ ] **1.5.** Gerar e aplicar Initial Migration do banco de dados.
 
