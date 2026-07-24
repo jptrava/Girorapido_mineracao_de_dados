@@ -25,6 +25,7 @@
     <ProjectReference Include="..\GiroRapido.Domain\GiroRapido.Domain.csproj" />
     <ProjectReference Include="..\GiroRapido.Application\GiroRapido.Application.csproj" />
     <ProjectReference Include="..\GiroRapido.Infrastructure\GiroRapido.Infrastructure.csproj" />
+    <ProjectReference Include="..\GiroRapido.Api\GiroRapido.Api.csproj" />
   </ItemGroup>
 
 </Project>

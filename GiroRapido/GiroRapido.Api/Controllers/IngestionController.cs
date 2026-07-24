@@ -4,9 +4,12 @@ using GiroRapido.Application.Ingestion.Commands.IngestListings;
 using Mediator;
 using Microsoft.AspNetCore.Mvc;
 
+using GiroRapido.Api.Attributes;
+
 namespace GiroRapido.Api.Controllers;
 
 [ApiController]
+[ApiKey]
 [Route("api/v1/ingest")]
 public class IngestionController : ControllerBase
 {
