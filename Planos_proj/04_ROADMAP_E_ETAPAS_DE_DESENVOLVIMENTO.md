@@ -86,7 +86,7 @@ timeline
     *   `DealerListing` (ID, SourcePortal, ExternalId, DealerName, Price, Mileage, RegionDDD, Status, FirstSeenAt, LastSeenAt)
     *   `GiroMetric` (ID, RegionDDD, VehicleModelId, TimeToSellDays, ActiveSupplyCount, SalesVolume30d, GiroScore)
 *   [x] **1.3.** Implementar casos de uso base (CQRS Commands/Queries) em `GiroRapido.Application` via TDD usando `Mediator`.
-*   [ ] **1.4.** Configurar `GiroDbContext`, Mappings (Fluent API) e Entity Framework Core PostgreSQL em `GiroRapido.Infrastructure`.
+*   [x] **1.4.** Configurar `GiroDbContext`, Mappings (Fluent API) e Entity Framework Core PostgreSQL em `GiroRapido.Infrastructure`.
 *   [ ] **1.5.** Gerar e aplicar Initial Migration do banco de dados.
 
 ### 🔹 FASE 2: API de Ingestão & Buffer Redis (Estimativa: 1.5 dias)
