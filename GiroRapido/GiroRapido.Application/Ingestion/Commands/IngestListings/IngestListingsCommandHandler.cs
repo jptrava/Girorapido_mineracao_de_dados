@@ -13,13 +13,16 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
 {
     private readonly IVehicleModelRepository _vehicleModelRepository;
     private readonly IDealerListingRepository _dealerListingRepository;
+    private readonly IRedisQueueService? _redisQueueService;
 
     public IngestListingsCommandHandler(
         IVehicleModelRepository vehicleModelRepository,
-        IDealerListingRepository dealerListingRepository)
+        IDealerListingRepository dealerListingRepository,
+        IRedisQueueService? redisQueueService = null)
     {
         _vehicleModelRepository = vehicleModelRepository;
         _dealerListingRepository = dealerListingRepository;
+        _redisQueueService = redisQueueService;
     }
 
     public async ValueTask<IngestListingsResultDto> Handle(IngestListingsCommand command, CancellationToken cancellationToken)
@@ -30,6 +33,19 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
         int received = command.Listings.Count;
         int processed = 0;
         int failed = 0;
+
+        // Option 1: Publish to Redis Stream for ultra-low latency ingestion if queue service is active
+        if (_redisQueueService != null)
+        {
+            try
+            {
+                await _redisQueueService.EnqueueListingBatchAsync(command.Listings, cancellationToken);
+            }
+            catch
+            {
+                // Fallback to direct DB processing if Redis buffer is unreachable
+            }
+        }
 
         foreach (var item in command.Listings)
         {

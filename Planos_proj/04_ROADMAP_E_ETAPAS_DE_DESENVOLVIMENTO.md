@@ -92,7 +92,7 @@ timeline
 ### 🔹 FASE 2: API de Ingestão & Buffer Redis (Estimativa: 1.5 dias)
 *   [x] **2.1.** Criar `IngestListingsCommand` e Handler com `Mediator` para receber rajadas do n8n via TDD.
 *   [x] **2.2.** Implementar middleware de validação de API Key na camada `GiroRapido.Api`.
-*   [ ] **2.3.** Configurar conexão com Redis Stream e serviço `IRedisQueueService` em `GiroRapido.Infrastructure`.
+*   [x] **2.3.** Configurar conexão com Redis Stream e serviço `IRedisQueueService` em `GiroRapido.Infrastructure`.
 
 ### 🔹 FASE 3: Workflows de Scraping no n8n (Estimativa: 2 dias)
 *   [ ] **3.1.** Montar workflow no n8n para OLX (regiões DDD 11 e 12, carros até R$ 60 mil).

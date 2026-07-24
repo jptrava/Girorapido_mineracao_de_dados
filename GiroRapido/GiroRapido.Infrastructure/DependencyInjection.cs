@@ -1,9 +1,11 @@
 using GiroRapido.Application.Common.Interfaces;
 using GiroRapido.Infrastructure.Persistence;
 using GiroRapido.Infrastructure.Persistence.Repositories;
+using GiroRapido.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using StackExchange.Redis;
 
 namespace GiroRapido.Infrastructure;
 
@@ -21,6 +23,11 @@ public static class DependencyInjection
         services.AddScoped<IVehicleModelRepository, VehicleModelRepository>();
         services.AddScoped<IDealerListingRepository, DealerListingRepository>();
         services.AddScoped<IGiroMetricRepository, GiroMetricRepository>();
+
+        // Redis Stream Configuration
+        var redisConnectionString = configuration.GetConnectionString("Redis") ?? "localhost:6379";
+        services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisConnectionString));
+        services.AddSingleton<IRedisQueueService, RedisQueueService>();
 
         return services;
     }
