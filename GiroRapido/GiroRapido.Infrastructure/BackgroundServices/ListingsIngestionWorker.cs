@@ -1,6 +1,4 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
+
 using GiroRapido.Application.Common.Interfaces;
 using GiroRapido.Application.Ingestion.Commands.IngestListings;
 using Mediator;
@@ -39,7 +37,7 @@ public class ListingsIngestionWorker : BackgroundService
             using var scope = _serviceProvider.CreateScope();
             var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
 
-            var command = new IngestListingsCommand(batch.Listings);
+            var command = new IngestListingsCommand(batch.Listings, DirectProcessing: true);
             var result = await mediator.Send(command, cancellationToken);
 
             await _redisQueue.AcknowledgeMessageAsync(batch.MessageId, cancellationToken: cancellationToken);

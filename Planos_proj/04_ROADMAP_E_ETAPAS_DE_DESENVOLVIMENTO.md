@@ -107,7 +107,7 @@ timeline
 *   [x] **4.4.** Implementar regra de isolamento de "Anúncios Fantasmas" (> 60 dias).
 
 ### 🔹 FASE 5: Motor de Inteligência & Endpoints REST (Estimativa: 2 dias)
-*   [ ] **5.1.** Implementar `CalculateGiroScoreQueryHandler` com `Mediator` (cruzamento Frota + Oferta + Tempo de Pátio) via TDD.
+*   [x] **5.1.** Implementar `CalculateGiroScoreQueryHandler` com `Mediator` (cruzamento Frota + Oferta + Tempo de Pátio) via TDD.
 *   [ ] **5.2.** Criar endpoint `GET /api/v1/buylist/recommendations` (ranking dos 20 mais quentes).
 *   [ ] **5.3.** Criar endpoint `GET /api/v1/vehicles/search` (consulta reativa de modelo).
 

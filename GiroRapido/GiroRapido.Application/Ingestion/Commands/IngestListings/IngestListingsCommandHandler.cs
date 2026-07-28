@@ -37,12 +37,13 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
         int processed = 0;
         int failed = 0;
 
-        // Option 1: Publish to Redis Stream for ultra-low latency ingestion if queue service is active
-        if (_redisQueueService != null)
+        // Option 1: Publish to Redis Stream for ultra-low latency ingestion if queue service is active and not direct processing
+        if (!command.DirectProcessing && _redisQueueService != null)
         {
             try
             {
                 await _redisQueueService.EnqueueListingBatchAsync(command.Listings, cancellationToken);
+                return new IngestListingsResultDto(received, received, 0);
             }
             catch
             {

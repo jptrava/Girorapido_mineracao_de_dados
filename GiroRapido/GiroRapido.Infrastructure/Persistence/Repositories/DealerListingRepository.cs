@@ -49,6 +49,22 @@ public class DealerListingRepository : IDealerListingRepository
         return await query.ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<DealerListing>> GetActiveByRegionAndModelAsync(int regionDDD, Guid vehicleModelId, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.DealerListings
+            .Where(l => l.Status == ListingStatus.Active && l.RegionDDD == regionDDD && l.VehicleModelId == vehicleModelId)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DealerListing>> GetSoldByRegionAndModelAsync(int regionDDD, Guid vehicleModelId, int daysPeriod = 30, CancellationToken cancellationToken = default)
+    {
+        var cutoffDate = DateTime.UtcNow.AddDays(-daysPeriod);
+
+        return await _dbContext.DealerListings
+            .Where(l => l.Status == ListingStatus.Sold && l.RegionDDD == regionDDD && l.VehicleModelId == vehicleModelId && l.LastSeenAt >= cutoffDate)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(DealerListing listing, CancellationToken cancellationToken = default)
     {
         await _dbContext.DealerListings.AddAsync(listing, cancellationToken);
