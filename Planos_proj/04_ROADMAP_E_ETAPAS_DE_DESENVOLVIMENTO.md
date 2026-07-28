@@ -120,7 +120,7 @@ timeline
 *   [x] **6.2.** Componentização & Portabilidade Visual do [dashboard_preview.html](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/Planos_dados_soltos/dashboard_preview.html):
     *   Criar componentes React modulares: `Sidebar`, `Header`, `KPICards`, `BuyListTable`, `VehicleSearchModal` e gráficos de liquidez.
     *   Refatorar o CSS/estilização para componentes React mantendo o visual escuro e badges de alto giro.
-*   [ ] **6.3.** Camada de Serviços HTTP & Integração REST:
+*   [x] **6.3.** Camada de Serviços HTTP & Integração REST:
     *   Definir DTOs/Interfaces TypeScript mapeando as respostas da API .NET.
     *   Implementar `apiService` para os endpoints `GET /api/v1/buylist/recommendations` e `GET /api/v1/vehicles/search`.
 *   [ ] **6.4.** Gerenciamento de Estado & Filtros de Negócio:
