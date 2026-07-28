@@ -103,8 +103,8 @@ timeline
 ### 🔹 FASE 4: Worker Service de Processamento & Regras (Estimativa: 2.5 dias)
 *   [x] **4.1.** Criar `BackgroundService` (.NET Worker) para consumo contínuo da fila Redis.
 *   [x] **4.2.** Desenvolver o serviço de higienização e normalização de strings de veículos via TDD.
-*   [ ] **4.3.** Implementar rotina de detecção de anúncios removidos (cálculo de Time-to-Sell) via TDD.
-*   [ ] **4.4.** Implementar regra de isolamento de "Anúncios Fantasmas" (> 60 dias).
+*   [x] **4.3.** Implementar rotina de detecção de anúncios removidos (cálculo de Time-to-Sell) via TDD.
+*   [x] **4.4.** Implementar regra de isolamento de "Anúncios Fantasmas" (> 60 dias).
 
 ### 🔹 FASE 5: Motor de Inteligência & Endpoints REST (Estimativa: 2 dias)
 *   [ ] **5.1.** Implementar `CalculateGiroScoreQueryHandler` com `Mediator` (cruzamento Frota + Oferta + Tempo de Pátio) via TDD.

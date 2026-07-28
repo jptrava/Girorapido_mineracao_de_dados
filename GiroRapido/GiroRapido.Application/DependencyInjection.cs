@@ -13,6 +13,7 @@ public static class DependencyInjection
     {
         services.AddMediator();
         services.AddSingleton<IVehicleNormalizerService, VehicleNormalizerService>();
+        services.AddSingleton<ITimeToSellCalculatorService, TimeToSellCalculatorService>();
         return services;
     }
 }
