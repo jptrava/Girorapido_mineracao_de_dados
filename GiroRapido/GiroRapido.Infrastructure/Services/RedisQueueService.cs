@@ -39,4 +39,47 @@ public class RedisQueueService : IRedisQueueService
 
         return messageId.ToString();
     }
+
+    public async Task<RedisStreamBatchMessage?> DequeueListingBatchAsync(string consumerGroup = "giro:ingestion:group", string consumerName = "worker-1", CancellationToken cancellationToken = default)
+    {
+        var db = _redis.GetDatabase();
+
+        var entries = await db.StreamReadGroupAsync(
+            StreamKey,
+            consumerGroup,
+            consumerName,
+            StreamPosition.NewMessages,
+            count: 1
+        );
+
+        if (entries == null || entries.Length == 0)
+            return null;
+
+        var entry = entries[0];
+        string? payloadJson = null;
+
+        foreach (var nameValue in entry.Values)
+        {
+            if (nameValue.Name == "payload")
+            {
+                payloadJson = nameValue.Value;
+                break;
+            }
+        }
+
+        if (string.IsNullOrEmpty(payloadJson))
+            return null;
+
+        var listings = JsonSerializer.Deserialize<List<IngestListingItemDto>>(payloadJson);
+        if (listings == null || listings.Count == 0)
+            return null;
+
+        return new RedisStreamBatchMessage(entry.Id.ToString(), listings);
+    }
+
+    public async Task AcknowledgeMessageAsync(string messageId, string consumerGroup = "giro:ingestion:group", CancellationToken cancellationToken = default)
+    {
+        var db = _redis.GetDatabase();
+        await db.StreamAcknowledgeAsync(StreamKey, consumerGroup, messageId);
+    }
 }

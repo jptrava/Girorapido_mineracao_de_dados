@@ -1,3 +1,4 @@
+using GiroRapido.Application;
 using GiroRapido.Infrastructure;
 using GiroRapido.Infrastructure.Persistence;
 using Mediator;
@@ -10,9 +11,9 @@ builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 
-// Add Clean Architecture Infrastructure & Mediator
+// Add Clean Architecture Application, Infrastructure & Mediator
+builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddMediator();
 
 var app = builder.Build();
 

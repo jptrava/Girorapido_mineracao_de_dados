@@ -1,4 +1,5 @@
 using GiroRapido.Application.Common.Interfaces;
+using GiroRapido.Infrastructure.BackgroundServices;
 using GiroRapido.Infrastructure.Persistence;
 using GiroRapido.Infrastructure.Persistence.Repositories;
 using GiroRapido.Infrastructure.Services;
@@ -28,6 +29,9 @@ public static class DependencyInjection
         var redisConnectionString = configuration.GetConnectionString("Redis") ?? "localhost:6379";
         services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redisConnectionString));
         services.AddSingleton<IRedisQueueService, RedisQueueService>();
+
+        // Background Worker
+        services.AddHostedService<ListingsIngestionWorker>();
 
         return services;
     }

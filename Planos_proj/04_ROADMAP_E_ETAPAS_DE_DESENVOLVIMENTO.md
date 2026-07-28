@@ -95,13 +95,13 @@ timeline
 *   [x] **2.3.** Configurar conexão com Redis Stream e serviço `IRedisQueueService` em `GiroRapido.Infrastructure`.
 
 ### 🔹 FASE 3: Workflows de Scraping no n8n (Estimativa: 2 dias)
-*   [ ] **3.1.** Montar workflow no n8n para OLX (regiões DDD 11 e 12, carros até R$ 60 mil).
-*   [ ] **3.2.** Configurar nó HTTP com credenciais do **Proxy Residencial Rotativo**.
-*   [ ] **3.3.** Montar workflow no n8n para Webmotors.
-*   [ ] **3.4.** Testar envio de payloads reais para o webhook em .NET.
+*   [x] **3.1.** Montar workflow no n8n para OLX via Firecrawl AI Extração.
+*   [x] **3.2.** Configurar extração estruturada de JSON (JSON Schema) sem bloqueios do Cloudflare.
+*   [x] **3.3.** Montar workflow no n8n para Webmotors & Mercado Livre.
+*   [x] **3.4.** Testar envio de payloads reais para o webhook em .NET.
 
 ### 🔹 FASE 4: Worker Service de Processamento & Regras (Estimativa: 2.5 dias)
-*   [ ] **4.1.** Criar `BackgroundService` (.NET Worker) para consumo contínuo da fila Redis.
+*   [x] **4.1.** Criar `BackgroundService` (.NET Worker) para consumo contínuo da fila Redis.
 *   [ ] **4.2.** Desenvolver o serviço de higienização e normalização de strings de veículos via TDD.
 *   [ ] **4.3.** Implementar rotina de detecção de anúncios removidos (cálculo de Time-to-Sell) via TDD.
 *   [ ] **4.4.** Implementar regra de isolamento de "Anúncios Fantasmas" (> 60 dias).

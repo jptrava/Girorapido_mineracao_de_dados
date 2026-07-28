@@ -63,18 +63,18 @@ Para evitar distorções estatísticas decorrentes de textos mal formatados nos 
     *   `UnifiedKey`: `VW_POLO_1.0_MPI`
 
 ### B. Cálculo de Time-to-Sell (Tempo de Pátio B2C)
-1.  **Primeira Aparição ($T_{start}$):** O sistema registra a data do primeiro scraping em que o anúncio do lojista foi capturado.
-2.  **Monitoramento Diário:** O anúncio é marcado como `STATUS = ACTIVE`.
-3.  **Remoção / Venda ($T_{end}$):** Se o anúncio deixar de aparecer no scraping por 3 dias consecutivos:
-    *   `STATUS = SOLD`
-    *   $\text{DaysOnLot} = T_{end} - T_{start}$
+> *Para o detalhamento completo dos algoritmos, consulte [06_INSIGHTS_E_REGRAS_MONITORAMENTO_TIME_TO_SELL.md](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/Planos_proj/06_INSIGHTS_E_REGRAS_MONITORAMENTO_TIME_TO_SELL.md)*
+
+1.  **Primeira Aparição ($T_{start}$):** O sistema prioriza a data de criação nativa `create_date` / `publish_date` do payload JSON retornado pelo portal.
+2.  **Monitoramento Leve (HTTP HEAD):** Em vez de raspagem completa diária, o sistema efetua chamadas de cabeçalho `HEAD` para validar a URL do anúncio com consumo mínimo de dados.
+3.  **Remoção / Venda ($T_{end}$):** Se o anúncio retornar `404 / 302 Redirect` por 3 checagens consecutivas, é marcado como `STATUS = SOLD` com $T_{end}$ retroativo à primeira falha.
 4.  **Corte Estatístico:** Anúncios vendidos com menos de 24 horas são isolados (possível erro de postagem do anunciante).
 
-### C. Mapeamento de Re-Publicação (Anúncio Recriado)
-*   **Regra:** Se uma loja deleta um anúncio de um *Onix 2021 (Placa/KM similar)* e cria outro anúncio idêntico 3 dias depois, o algoritmo unifica os registros, mantendo o $T_{start}$ original para não zerar erroneamente o tempo de pátio acumulado.
+### C. Mapeamento de Re-Publicação (Anúncio Recriado / Dealer Bumping)
+*   **Regra:** Se uma loja deleta um anúncio (ex: *Onix 2021*) e cria outro anúncio idêntico (mesmo Seller, Marca, Modelo, Placa e KM similar) dentro de 5 a 7 dias, o algoritmo unifica os registros, mantendo o $T_{start}$ original para não zerar erroneamente o tempo de pátio acumulado.
 
 ### D. Filtro de Anúncios Fantasmas
-*   **Regra:** Anúncios que permanecem ativos sem nenhuma alteração de preço ou fotos por mais de 60 dias são marcados como `IS_GHOST = true` e excluídos do cálculo da mediana de giro da região.
+*   **Regra:** Anúncios que permanecem ativos sem nenhuma alteração de preço ou fotos por mais de 60-90 dias são marcados como `IS_GHOST = true` e excluídos do cálculo da mediana de giro da região.
 
 ---
 

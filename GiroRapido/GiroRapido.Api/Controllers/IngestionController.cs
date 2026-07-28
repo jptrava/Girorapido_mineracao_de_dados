@@ -1,5 +1,3 @@
-using System.Threading;
-using System.Threading.Tasks;
 using GiroRapido.Application.Ingestion.Commands.IngestListings;
 using Mediator;
 using Microsoft.AspNetCore.Mvc;
