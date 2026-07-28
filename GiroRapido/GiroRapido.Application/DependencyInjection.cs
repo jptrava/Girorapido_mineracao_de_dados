@@ -1,3 +1,5 @@
+using GiroRapido.Application.Common.Interfaces;
+using GiroRapido.Application.Common.Services;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,6 +12,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddMediator();
+        services.AddSingleton<IVehicleNormalizerService, VehicleNormalizerService>();
         return services;
     }
 }

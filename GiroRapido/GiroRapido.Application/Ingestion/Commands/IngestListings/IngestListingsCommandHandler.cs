@@ -14,15 +14,18 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
     private readonly IVehicleModelRepository _vehicleModelRepository;
     private readonly IDealerListingRepository _dealerListingRepository;
     private readonly IRedisQueueService? _redisQueueService;
+    private readonly IVehicleNormalizerService? _vehicleNormalizer;
 
     public IngestListingsCommandHandler(
         IVehicleModelRepository vehicleModelRepository,
         IDealerListingRepository dealerListingRepository,
-        IRedisQueueService? redisQueueService = null)
+        IRedisQueueService? redisQueueService = null,
+        IVehicleNormalizerService? vehicleNormalizer = null)
     {
         _vehicleModelRepository = vehicleModelRepository;
         _dealerListingRepository = dealerListingRepository;
         _redisQueueService = redisQueueService;
+        _vehicleNormalizer = vehicleNormalizer;
     }
 
     public async ValueTask<IngestListingsResultDto> Handle(IngestListingsCommand command, CancellationToken cancellationToken)
@@ -51,6 +54,11 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
         {
             try
             {
+                var norm = _vehicleNormalizer?.Normalize(item.Brand, item.Model, item.Version);
+                string brand = norm?.NormalizedBrand ?? item.Brand;
+                string model = norm?.NormalizedModel ?? item.Model;
+                string version = norm?.NormalizedVersion ?? item.Version;
+
                 // 1. Resolve or create VehicleModel
                 VehicleModel? vehicleModel = null;
 
@@ -61,18 +69,18 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
 
                 if (vehicleModel == null)
                 {
-                    var searchResults = await _vehicleModelRepository.SearchAsync(item.Brand, item.Model, item.ModelYear, cancellationToken);
+                    var searchResults = await _vehicleModelRepository.SearchAsync(brand, model, item.ModelYear, cancellationToken);
                     vehicleModel = searchResults.FirstOrDefault();
                 }
 
                 if (vehicleModel == null)
                 {
                     vehicleModel = VehicleModel.Create(
-                        brand: item.Brand,
-                        model: item.Model,
-                        version: item.Version,
+                        brand: brand,
+                        model: model,
+                        version: version,
                         modelYear: item.ModelYear,
-                        fipeCode: item.FipeCode,
+                        fipeCode: item.FipeCode ?? "",
                         category: item.Category
                     );
 

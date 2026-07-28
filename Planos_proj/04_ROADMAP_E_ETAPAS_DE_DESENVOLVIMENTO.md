@@ -102,7 +102,7 @@ timeline
 
 ### 🔹 FASE 4: Worker Service de Processamento & Regras (Estimativa: 2.5 dias)
 *   [x] **4.1.** Criar `BackgroundService` (.NET Worker) para consumo contínuo da fila Redis.
-*   [ ] **4.2.** Desenvolver o serviço de higienização e normalização de strings de veículos via TDD.
+*   [x] **4.2.** Desenvolver o serviço de higienização e normalização de strings de veículos via TDD.
 *   [ ] **4.3.** Implementar rotina de detecção de anúncios removidos (cálculo de Time-to-Sell) via TDD.
 *   [ ] **4.4.** Implementar regra de isolamento de "Anúncios Fantasmas" (> 60 dias).
 
