@@ -68,9 +68,11 @@ timeline
     section Fase 5: Motor de Inteligência & Dashboard REST
         GiroScoreCalculator : CQRS Query Handler do cálculo de Giro
         Endpoints REST BuyList & Search : Controllers REST consumindo Mediator
-    section Fase 6: Frontend & Conexão UI
-        Integração Dashboard UI : React/UI conectada com a API .NET
-        Validação End-to-End : Testes de aceitação do lojista
+    section Fase 6: Dashboard React & Conexão UI
+        Setup React App (Vite/TS) : Estrutura base SPA React em TypeScript
+        Componentes & Design System : Portar layout e componentes do dashboard_preview.html
+        Integração API REST .NET : Consumo dos endpoints de Buy List e Search via Axios/Fetch
+        Validação End-to-End : Testes funcionais integrados e aceitação do lojista
 ```
 
 ---
@@ -111,7 +113,19 @@ timeline
 *   [x] **5.2.** Criar endpoint `GET /api/v1/buylist/recommendations` (ranking dos 20 mais quentes).
 *   [x] **5.3.** Criar endpoint `GET /api/v1/vehicles/search` (consulta reativa de modelo).
 
-### 🔹 FASE 6: Frontend & Conexão com Dashboard (Estimativa: 2 dias)
-*   [ ] **6.1.** Conectar componentes do [dashboard_preview.html](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/Planos_dados_soltos/dashboard_preview.html) às rotas da API.
-*   [ ] **6.2.** Validar exibição dos dados reais de Buy List e Time-to-Sell regional.
-*   [ ] **6.3.** Realizar testes end-to-end de uso do lojista.
+### 🔹 FASE 6: Dashboard React & Conexão com API (Estimativa: 2 dias)
+*   [x] **6.1.** Inicializar e estruturar a aplicação React (Vite + TypeScript):
+    *   Criar o projeto frontend React e organizar a estrutura (`src/components`, `src/services`, `src/pages`, `src/types`).
+    *   Instalar dependências visuais e de comunicação (ex: Lucide Icons, Axios/Fetch, Recharts/Chart.js).
+*   [ ] **6.2.** Componentização & Portabilidade Visual do [dashboard_preview.html](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/Planos_dados_soltos/dashboard_preview.html):
+    *   Criar componentes React modulares: `Sidebar`, `Header`, `KPICards`, `BuyListTable`, `VehicleSearchModal` e gráficos de liquidez.
+    *   Refatorar o CSS/estilização para componentes React mantendo o visual escuro e badges de alto giro.
+*   [ ] **6.3.** Camada de Serviços HTTP & Integração REST:
+    *   Definir DTOs/Interfaces TypeScript mapeando as respostas da API .NET.
+    *   Implementar `apiService` para os endpoints `GET /api/v1/buylist/recommendations` e `GET /api/v1/vehicles/search`.
+*   [ ] **6.4.** Gerenciamento de Estado & Filtros de Negócio:
+    *   Implementar filtros interativos de DDD (Região) e Faixa de Preço.
+    *   Integrar a busca reativa por marca/modelo/ano exibindo indicadores de Time-to-Sell e densidade concorrencial.
+*   [ ] **6.5.** Validação End-to-End & Experiência do Lojista:
+    *   Testar a SPA React conectada à API .NET local.
+    *   Validar fluxos de uso do lojista e tempos de carregamento/resposta do dashboard.
