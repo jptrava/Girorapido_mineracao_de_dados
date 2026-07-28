@@ -108,8 +108,8 @@ timeline
 
 ### 🔹 FASE 5: Motor de Inteligência & Endpoints REST (Estimativa: 2 dias)
 *   [x] **5.1.** Implementar `CalculateGiroScoreQueryHandler` com `Mediator` (cruzamento Frota + Oferta + Tempo de Pátio) via TDD.
-*   [ ] **5.2.** Criar endpoint `GET /api/v1/buylist/recommendations` (ranking dos 20 mais quentes).
-*   [ ] **5.3.** Criar endpoint `GET /api/v1/vehicles/search` (consulta reativa de modelo).
+*   [x] **5.2.** Criar endpoint `GET /api/v1/buylist/recommendations` (ranking dos 20 mais quentes).
+*   [x] **5.3.** Criar endpoint `GET /api/v1/vehicles/search` (consulta reativa de modelo).
 
 ### 🔹 FASE 6: Frontend & Conexão com Dashboard (Estimativa: 2 dias)
 *   [ ] **6.1.** Conectar componentes do [dashboard_preview.html](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/Planos_dados_soltos/dashboard_preview.html) às rotas da API.
