@@ -34,6 +34,7 @@ export interface GiroMetric {
 
 export interface BuyListRecommendation {
   vehicleModelId: string;
+  rank: number;
   brand: string;
   model: string;
   version: string;
@@ -47,4 +48,9 @@ export interface BuyListRecommendation {
   suggestedBuyPriceMin: number;
   suggestedBuyPriceMax: number;
   avgMarketPrice: number;
+  statusLabel: 'Alta Liquidez' | 'Médio Giro' | 'Saturado';
+  statusCode: 'hot' | 'medium' | 'cold';
+  fipeText: string;
+  verdict: string;
+  trendChartData: number[];
 }

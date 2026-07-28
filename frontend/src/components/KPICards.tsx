@@ -1,82 +1,110 @@
 import React from 'react';
-import { Flame, Clock, Car, TrendingUp } from 'lucide-react';
+import { Clock, ShoppingCart, Warehouse, TrendingUp, ArrowDown, ArrowUp } from 'lucide-react';
 
 interface KPICardsProps {
-  highGiroCount: number;
-  avgDaysToSell: number;
-  activeListingsCount: number;
+  avgGiroDays: number;
   sales30dCount: number;
+  activeStockCount: number;
+  giroScore: number;
+  selectedRegionName: string;
 }
 
 export const KPICards: React.FC<KPICardsProps> = ({
-  highGiroCount,
-  avgDaysToSell,
-  activeListingsCount,
+  avgGiroDays,
   sales30dCount,
+  activeStockCount,
+  giroScore,
+  selectedRegionName,
 }) => {
-  const cards = [
-    {
-      title: 'Modelos de Alto Giro (Score ≥ 80)',
-      value: highGiroCount,
-      unit: 'modelos recomendados',
-      icon: Flame,
-      color: 'var(--success)',
-      change: '+14% esta semana',
-    },
-    {
-      title: 'Tempo Médio de Venda (Time-to-Sell)',
-      value: `${avgDaysToSell} dias`,
-      unit: 'no DDD selecionado',
-      icon: Clock,
-      color: '#3b82f6',
-      change: '-3.5 dias vs média do mercado',
-    },
-    {
-      title: 'Oferta Ativa Monitorada',
-      value: activeListingsCount.toLocaleString('pt-BR'),
-      unit: 'anúncios únicos capturados',
-      icon: Car,
-      color: 'var(--warning)',
-      change: 'Atualizado em tempo real',
-    },
-    {
-      title: 'Volume Estimado de Vendas (30d)',
-      value: sales30dCount.toLocaleString('pt-BR'),
-      unit: 'unidades vendidas',
-      icon: TrendingUp,
-      color: 'var(--accent-primary)',
-      change: 'Alta liquidez regional',
-    },
-  ];
-
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
-      {cards.map((card, idx) => {
-        const Icon = card.icon;
-        return (
-          <div key={idx} className="glass-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                {card.title}
-              </span>
-              <div style={{ background: `${card.color}15`, border: `1px solid ${card.color}30`, padding: '8px', borderRadius: '10px', color: card.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon size={18} />
-              </div>
-            </div>
-            <div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 800, fontFamily: 'var(--font-display)', color: 'var(--text-main)' }}>
-                {card.value}
-              </div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                {card.unit}
-              </div>
-            </div>
-            <div style={{ fontSize: '0.75rem', fontWeight: 600, color: card.color, paddingTop: '8px', borderTop: '1px solid var(--border-color)' }}>
-              {card.change}
-            </div>
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+        gap: '1.5rem',
+      }}
+    >
+      {/* KPI 1: Giro Médio */}
+      <div className="glass-card" style={{ padding: '1.5rem', position: 'relative' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            GIRO MÉDIO DA REGIÃO
+          </span>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            <Clock size={16} />
           </div>
-        );
-      })}
+        </div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.85rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>
+          {avgGiroDays.toFixed(1)} Dias
+        </div>
+        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <span style={{ color: 'var(--success)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+            <ArrowDown size={12} /> -2.1 dias
+          </span>
+          <span>vs. média nacional (24d)</span>
+        </div>
+      </div>
+
+      {/* KPI 2: Vendas Regionais */}
+      <div className="glass-card" style={{ padding: '1.5rem', position: 'relative' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            VENDAS REGIONAIS (30D)
+          </span>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            <ShoppingCart size={16} />
+          </div>
+        </div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.85rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>
+          {sales30dCount.toLocaleString('pt-BR')}
+        </div>
+        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <span style={{ color: 'var(--success)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+            <ArrowUp size={12} /> +12.4%
+          </span>
+          <span>saídas (B2C) registradas</span>
+        </div>
+      </div>
+
+      {/* KPI 3: Estoque Ativo Concorrente */}
+      <div className="glass-card" style={{ padding: '1.5rem', position: 'relative' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            ESTOQUE ATIVO CONCORRENTE
+          </span>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            <Warehouse size={16} />
+          </div>
+        </div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.85rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>
+          {activeStockCount.toLocaleString('pt-BR')}
+        </div>
+        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <span style={{ color: 'var(--danger)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+            <ArrowDown size={12} /> -4.2%
+          </span>
+          <span>anúncios ativos na região</span>
+        </div>
+      </div>
+
+      {/* KPI 4: GiroRapido Score */}
+      <div className="glass-card" style={{ padding: '1.5rem', position: 'relative' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+          <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            GIRO RAPIDO SCORE
+          </span>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            <TrendingUp size={16} />
+          </div>
+        </div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.85rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.5rem', letterSpacing: '-0.02em' }}>
+          {Math.round(giroScore)}/100
+        </div>
+        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <span style={{ color: 'var(--success)', fontWeight: 600 }}>Mercado Aquecido</span>
+          <span>• {selectedRegionName}</span>
+        </div>
+      </div>
     </div>
   );
 };

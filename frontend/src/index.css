@@ -1,6 +1,29 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
 
 :root {
+  /* Light Theme (Default fallback) */
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-card: #ffffff;
+  --border-color: #e2e8f0;
+  --text-main: #0f172a;
+  --text-muted: #627d98;
+  --accent-primary: #f21b3f;
+  --accent-hover: rgba(242, 27, 63, 0.05);
+  --grid-line: rgba(15, 23, 42, 0.015);
+  --shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
+  --glow-primary: rgba(242, 27, 63, 0.02);
+
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+
+  --font-display: 'Outfit', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', sans-serif;
+}
+
+body.dark-theme {
+  /* Dark Theme */
   --bg-primary: #06070d;
   --bg-secondary: #0c0d16;
   --bg-card: rgba(15, 16, 26, 0.85);
@@ -12,13 +35,6 @@
   --grid-line: rgba(255, 255, 255, 0.03);
   --shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
   --glow-primary: rgba(242, 27, 63, 0.06);
-
-  --success: #10b981;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-
-  --font-display: 'Outfit', sans-serif;
-  --font-sans: 'Plus Jakarta Sans', sans-serif;
 }
 
 * {
@@ -26,6 +42,7 @@
   padding: 0;
   box-sizing: border-box;
   font-family: var(--font-sans);
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
 }
 
 body {
@@ -52,41 +69,145 @@ body {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: 20px;
   box-shadow: var(--shadow);
 }
 
-.badge {
+/* Pulse Dot Animation */
+.pulse-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background-color: var(--success);
+  border-radius: 50%;
+  animation: pulse 1.8s infinite;
+}
+
+@keyframes pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.95);
+    opacity: 0.5;
+  }
+}
+
+/* Badges */
+.badge-status {
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 0.75rem;
-  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
-.badge-high-giro {
-  background: rgba(16, 185, 129, 0.15);
+.status-hot {
+  background: rgba(16, 185, 129, 0.1);
   color: var(--success);
   border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
-.badge-warning {
-  background: rgba(245, 158, 11, 0.15);
+.status-medium {
+  background: rgba(245, 158, 11, 0.1);
   color: var(--warning);
   border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
-.badge-danger {
-  background: rgba(239, 68, 68, 0.15);
+.status-cold {
+  background: rgba(239, 68, 68, 0.1);
   color: var(--danger);
   border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
-/* Custom scrollbars */
+/* Detail Card & Stat Items */
+.stat-item {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  padding: 1.25rem 1rem;
+  border-radius: 16px;
+  text-align: center;
+}
+
+.stat-val {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 0.25rem;
+  letter-spacing: -0.02em;
+}
+
+.stat-lbl {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+
+.verdict-box {
+  font-size: 0.85rem;
+  color: var(--text-main);
+  opacity: 0.9;
+  line-height: 1.6;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  gap: 0.75rem;
+}
+
+/* Filter Tabs */
+.filter-tabs {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 9999px;
+  padding: 3px;
+  display: flex;
+  gap: 2px;
+}
+
+.filter-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  padding: 0.42rem 1.1rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.filter-btn:hover {
+  color: var(--text-main);
+}
+
+.filter-btn.active {
+  background: var(--bg-secondary);
+  color: var(--text-main);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+/* Active Row highlighting */
+tr.active-row td {
+  background-color: var(--accent-hover) !important;
+}
+
+tr.active-row td:first-child {
+  box-shadow: inset 4px 0 0 0 var(--accent-primary);
+}
+
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

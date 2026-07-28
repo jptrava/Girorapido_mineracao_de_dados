@@ -117,7 +117,7 @@ timeline
 *   [x] **6.1.** Inicializar e estruturar a aplicação React (Vite + TypeScript):
     *   Criar o projeto frontend React e organizar a estrutura (`src/components`, `src/services`, `src/pages`, `src/types`).
     *   Instalar dependências visuais e de comunicação (ex: Lucide Icons, Axios/Fetch, Recharts/Chart.js).
-*   [ ] **6.2.** Componentização & Portabilidade Visual do [dashboard_preview.html](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/Planos_dados_soltos/dashboard_preview.html):
+*   [x] **6.2.** Componentização & Portabilidade Visual do [dashboard_preview.html](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/Planos_dados_soltos/dashboard_preview.html):
     *   Criar componentes React modulares: `Sidebar`, `Header`, `KPICards`, `BuyListTable`, `VehicleSearchModal` e gráficos de liquidez.
     *   Refatorar o CSS/estilização para componentes React mantendo o visual escuro e badges de alto giro.
 *   [ ] **6.3.** Camada de Serviços HTTP & Integração REST:

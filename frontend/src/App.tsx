@@ -1,13 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './pages/Dashboard';
 import { VehicleSearchModal } from './components/VehicleSearchModal';
 
 export const App: React.FC = () => {
-  const [selectedRegion, setSelectedRegion] = useState('11');
+  const [selectedRegion, setSelectedRegion] = useState('alto-tiete');
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(true);
+
+  useEffect(() => {
+    if (isDarkMode) {
+      document.body.classList.add('dark-theme');
+    } else {
+      document.body.classList.remove('dark-theme');
+    }
+  }, [isDarkMode]);
+
+  const toggleTheme = () => {
+    setIsDarkMode((prev) => !prev);
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
@@ -15,6 +28,8 @@ export const App: React.FC = () => {
         selectedRegion={selectedRegion}
         onRegionChange={setSelectedRegion}
         onOpenSearch={() => setIsSearchOpen(true)}
+        isDarkMode={isDarkMode}
+        onToggleTheme={toggleTheme}
       />
 
       <div style={{ display: 'flex', flex: 1 }}>
@@ -25,7 +40,8 @@ export const App: React.FC = () => {
           {activeTab === 'search' && (
             <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
               Clique na barra de busca superior ou no botão abaixo para pesquisar modelos por marca ou código FIPE.
-              <br /><br />
+              <br />
+              <br />
               <button
                 onClick={() => setIsSearchOpen(true)}
                 style={{
