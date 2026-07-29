@@ -7,6 +7,8 @@ import type { BuyListRecommendation } from '../types';
 
 interface DashboardProps {
   selectedRegion: string;
+  selectedMaxPrice: number;
+  selectedRecommendationFromSearch?: BuyListRecommendation | null;
 }
 
 const MOCK_CARS: BuyListRecommendation[] = [
@@ -125,15 +127,52 @@ const MOCK_CARS: BuyListRecommendation[] = [
       'O Volkswagen Gol tem volume de vendas excelente, porém a concorrência concorrente local é extrema (92 unidades ativas). Risco de encalhe se houver super-representação no pátio.',
     trendChartData: [115, 112, 108, 105, 110],
   },
+  {
+    vehicleModelId: '6',
+    rank: 6,
+    brand: 'Toyota',
+    model: 'Corolla 2.0 XEi',
+    version: '2.0 Flex Direct',
+    modelYear: 2021,
+    category: 'Sedã Médio',
+    regionDDD: 'alto-tiete',
+    giroScore: 93,
+    timeToSellDays: 12,
+    activeSupplyCount: 28,
+    salesVolume30d: 64,
+    suggestedBuyPriceMin: 105000,
+    suggestedBuyPriceMax: 112000,
+    avgMarketPrice: 119800,
+    statusLabel: 'Alta Liquidez',
+    statusCode: 'hot',
+    fipeText: 'Tabela FIPE: R$ 119.800',
+    verdict:
+      'O Toyota Corolla XEi é uma das opções mais buscadas do segmento premium local com baixíssimo tempo de pátio.',
+    trendChartData: [50, 54, 58, 61, 64],
+  },
 ];
 
-export const Dashboard: React.FC<DashboardProps> = ({ selectedRegion }) => {
+export const Dashboard: React.FC<DashboardProps> = ({
+  selectedRegion,
+  selectedMaxPrice,
+  selectedRecommendationFromSearch,
+}) => {
   const [items, setItems] = useState<BuyListRecommendation[]>(MOCK_CARS);
   const [selectedItem, setSelectedItem] = useState<BuyListRecommendation>(MOCK_CARS[0]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [periodFilter, setPeriodFilter] = useState('30d');
   const [loading, setLoading] = useState(false);
+
+  // Sync recommendation selected from external search modal
+  useEffect(() => {
+    if (selectedRecommendationFromSearch) {
+      setSelectedItem(selectedRecommendationFromSearch);
+      if (!items.some((i) => i.vehicleModelId === selectedRecommendationFromSearch.vehicleModelId)) {
+        setItems((prev) => [selectedRecommendationFromSearch, ...prev]);
+      }
+    }
+  }, [selectedRecommendationFromSearch]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -159,13 +198,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedRegion }) => {
     fetchData();
   }, [selectedRegion]);
 
-  // Combined Filters
+  // Multicriteria combined filtering
   const filteredItems = items.filter((car) => {
-    // Status Filter
+    // 1. Max Price Filter
+    if (selectedMaxPrice > 0 && car.avgMarketPrice > selectedMaxPrice) {
+      return false;
+    }
+    // 2. Status Filter
     if (statusFilter !== 'all' && car.statusCode !== statusFilter) {
       return false;
     }
-    // Search Query Filter
+    // 3. Search Query Filter
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const matchName = `${car.brand} ${car.model} ${car.version} ${car.category}`.toLowerCase();
@@ -191,10 +234,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedRegion }) => {
     }
   };
 
-  const avgGiroDays = 17.4;
-  const sales30dTotal = 2840;
-  const activeStockTotal = 1482;
-  const regionGiroScore = 84;
+  // Dynamic KPI calculations based on filtered dataset
+  const activeItems = filteredItems.length > 0 ? filteredItems : items;
+  const avgGiroDays = Math.round(
+    activeItems.reduce((acc, curr) => acc + curr.timeToSellDays, 0) / (activeItems.length || 1)
+  );
+  const sales30dTotal = activeItems.reduce((acc, curr) => acc + curr.salesVolume30d, 0);
+  const activeStockTotal = activeItems.reduce((acc, curr) => acc + curr.activeSupplyCount, 0);
+  const regionGiroScore = Math.round(
+    activeItems.reduce((acc, curr) => acc + curr.giroScore, 0) / (activeItems.length || 1)
+  );
 
   return (
     <div style={{ flex: 1, padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
@@ -204,7 +253,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedRegion }) => {
         </div>
       )}
 
-      {/* KPI Cards */}
+      {/* Dynamic KPI Cards */}
       <KPICards
         avgGiroDays={avgGiroDays}
         sales30dCount={sales30dTotal}
@@ -213,10 +262,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ selectedRegion }) => {
         selectedRegionName={getRegionDisplayName(selectedRegion)}
       />
 
-      {/* Detail Inspection Card */}
+      {/* Selected Vehicle Inspection Card */}
       {selectedItem && <DetailCard item={selectedItem} />}
 
-      {/* Main Buy List Table */}
+      {/* Interactive BuyList Table */}
       <BuyListTable
         items={filteredItems}
         selectedItem={selectedItem}

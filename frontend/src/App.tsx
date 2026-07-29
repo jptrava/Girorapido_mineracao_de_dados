@@ -3,12 +3,16 @@ import { Header } from './components/Header';
 import { Sidebar } from './components/Sidebar';
 import { Dashboard } from './pages/Dashboard';
 import { VehicleSearchModal } from './components/VehicleSearchModal';
+import type { BuyListRecommendation } from './types';
 
 export const App: React.FC = () => {
   const [selectedRegion, setSelectedRegion] = useState('alto-tiete');
+  const [selectedMaxPrice, setSelectedMaxPrice] = useState(0);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(true);
+  const [selectedRecommendationFromSearch, setSelectedRecommendationFromSearch] =
+    useState<BuyListRecommendation | null>(null);
 
   useEffect(() => {
     if (isDarkMode) {
@@ -22,11 +26,18 @@ export const App: React.FC = () => {
     setIsDarkMode((prev) => !prev);
   };
 
+  const handleSelectRecommendationFromSearch = (rec: BuyListRecommendation) => {
+    setSelectedRecommendationFromSearch(rec);
+    setActiveTab('dashboard');
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <Header
         selectedRegion={selectedRegion}
         onRegionChange={setSelectedRegion}
+        selectedMaxPrice={selectedMaxPrice}
+        onMaxPriceChange={setSelectedMaxPrice}
         onOpenSearch={() => setIsSearchOpen(true)}
         isDarkMode={isDarkMode}
         onToggleTheme={toggleTheme}
@@ -35,11 +46,16 @@ export const App: React.FC = () => {
       <div style={{ display: 'flex', flex: 1 }}>
         <Sidebar activeTab={activeTab} onTabChange={setActiveTab} />
         <main style={{ flex: 1, minWidth: 0 }}>
-          {activeTab === 'dashboard' && <Dashboard selectedRegion={selectedRegion} />}
-          {activeTab === 'buylist' && <Dashboard selectedRegion={selectedRegion} />}
+          {(activeTab === 'dashboard' || activeTab === 'buylist') && (
+            <Dashboard
+              selectedRegion={selectedRegion}
+              selectedMaxPrice={selectedMaxPrice}
+              selectedRecommendationFromSearch={selectedRecommendationFromSearch}
+            />
+          )}
           {activeTab === 'search' && (
             <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-              Clique na barra de busca superior ou no botão abaixo para pesquisar modelos por marca ou código FIPE.
+              Clique no botão abaixo ou use a busca no cabeçalho para consultar a densidade concorrencial de qualquer modelo.
               <br />
               <br />
               <button
@@ -54,7 +70,7 @@ export const App: React.FC = () => {
                   fontWeight: 600,
                 }}
               >
-                Abrir Pesquisa de Modelos
+                Abrir Busca Reativa de Modelos
               </button>
             </div>
           )}
@@ -66,7 +82,11 @@ export const App: React.FC = () => {
         </main>
       </div>
 
-      <VehicleSearchModal isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
+      <VehicleSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onSelectRecommendation={handleSelectRecommendationFromSearch}
+      />
     </div>
   );
 };

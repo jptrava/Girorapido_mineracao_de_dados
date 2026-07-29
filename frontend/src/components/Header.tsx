@@ -1,9 +1,11 @@
 import React from 'react';
-import { Search, Zap, Moon, Sun, SlidersHorizontal } from 'lucide-react';
+import { Search, Zap, Moon, Sun, SlidersHorizontal, DollarSign } from 'lucide-react';
 
 interface HeaderProps {
   selectedRegion: string;
   onRegionChange: (region: string) => void;
+  selectedMaxPrice: number;
+  onMaxPriceChange: (price: number) => void;
   onOpenSearch: () => void;
   isDarkMode: boolean;
   onToggleTheme: () => void;
@@ -12,6 +14,8 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   selectedRegion,
   onRegionChange,
+  selectedMaxPrice,
+  onMaxPriceChange,
   onOpenSearch,
   isDarkMode,
   onToggleTheme,
@@ -65,8 +69,8 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Quick Search */}
-      <div style={{ flex: 1, maxWidth: '420px', position: 'relative' }}>
+      {/* Quick Search Trigger */}
+      <div style={{ flex: 1, maxWidth: '380px', position: 'relative' }}>
         <button
           onClick={onOpenSearch}
           style={{
@@ -85,7 +89,7 @@ export const Header: React.FC<HeaderProps> = ({
           }}
         >
           <Search size={16} color="var(--text-muted)" />
-          <span>Pesquisar marca, modelo ou código FIPE...</span>
+          <span>Pesquisar marca, modelo ou FIPE...</span>
           <span
             style={{
               marginLeft: 'auto',
@@ -102,8 +106,9 @@ export const Header: React.FC<HeaderProps> = ({
         </button>
       </div>
 
-      {/* Controls & Badges */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      {/* Controls & Filters */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+        {/* Scrapers Live Badge */}
         <div
           style={{
             background: 'var(--bg-card)',
@@ -120,10 +125,11 @@ export const Header: React.FC<HeaderProps> = ({
           }}
         >
           <span className="pulse-dot"></span>
-          <span>Scrapers B2C Ativos (OLX & Webmotors)</span>
+          <span>Scrapers B2C Ativos</span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', position: 'relative' }}>
+        {/* DDD Region Selector */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <SlidersHorizontal size={14} color="var(--text-muted)" />
           <select
             value={selectedRegion}
@@ -132,7 +138,7 @@ export const Header: React.FC<HeaderProps> = ({
               background: 'var(--bg-card)',
               border: '1px solid var(--border-color)',
               color: 'var(--text-main)',
-              padding: '8px 16px',
+              padding: '8px 14px',
               borderRadius: '9999px',
               fontSize: '0.75rem',
               fontWeight: 600,
@@ -143,12 +149,40 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <option value="alto-tiete">Alto Tietê (SP)</option>
             <option value="vale-paraiba">Vale do Paraíba (SP)</option>
-            <option value="11">DDD 11 (São Paulo Capital)</option>
-            <option value="19">DDD 19 (Campinas / RMC)</option>
+            <option value="11">DDD 11 (São Paulo)</option>
+            <option value="19">DDD 19 (Campinas)</option>
             <option value="21">DDD 21 (Rio de Janeiro)</option>
           </select>
         </div>
 
+        {/* Max Price Filter Selector */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <DollarSign size={14} color="var(--text-muted)" />
+          <select
+            value={selectedMaxPrice}
+            onChange={(e) => onMaxPriceChange(Number(e.target.value))}
+            style={{
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-color)',
+              color: 'var(--text-main)',
+              padding: '8px 14px',
+              borderRadius: '9999px',
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              outline: 'none',
+              cursor: 'pointer',
+              boxShadow: 'var(--shadow)',
+            }}
+          >
+            <option value={0}>Todos os Preços</option>
+            <option value={50000}>Até R$ 50.000</option>
+            <option value={75000}>Até R$ 75.000</option>
+            <option value={100000}>Até R$ 100.000</option>
+            <option value={150000}>Até R$ 150.000</option>
+          </select>
+        </div>
+
+        {/* Theme Toggle */}
         <button
           onClick={onToggleTheme}
           aria-label="Alternar Tema"

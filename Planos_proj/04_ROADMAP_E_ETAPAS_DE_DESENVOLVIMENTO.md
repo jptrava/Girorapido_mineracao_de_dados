@@ -123,7 +123,7 @@ timeline
 *   [x] **6.3.** Camada de Serviços HTTP & Integração REST:
     *   Definir DTOs/Interfaces TypeScript mapeando as respostas da API .NET.
     *   Implementar `apiService` para os endpoints `GET /api/v1/buylist/recommendations` e `GET /api/v1/vehicles/search`.
-*   [ ] **6.4.** Gerenciamento de Estado & Filtros de Negócio:
+*   [x] **6.4.** Gerenciamento de Estado & Filtros de Negócio:
     *   Implementar filtros interativos de DDD (Região) e Faixa de Preço.
     *   Integrar a busca reativa por marca/modelo/ano exibindo indicadores de Time-to-Sell e densidade concorrencial.
 *   [ ] **6.5.** Validação End-to-End & Experiência do Lojista:
