@@ -1,5 +1,5 @@
-import React from 'react';
-import { Info } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Info, Sparkles } from 'lucide-react';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -29,6 +29,14 @@ interface DetailCardProps {
 }
 
 export const DetailCard: React.FC<DetailCardProps> = ({ item }) => {
+  const [animateFlash, setAnimateFlash] = useState(false);
+
+  useEffect(() => {
+    setAnimateFlash(true);
+    const timer = setTimeout(() => setAnimateFlash(false), 850);
+    return () => clearTimeout(timer);
+  }, [item.vehicleModelId]);
+
   const getStatusClass = (code: string) => {
     switch (code) {
       case 'hot':
@@ -86,8 +94,19 @@ export const DetailCard: React.FC<DetailCardProps> = ({ item }) => {
   };
 
   return (
-    <div className="glass-card" style={{ padding: '2.25rem', marginBottom: '2rem' }}>
+    <div
+      id="inspection-detail-card"
+      className={`glass-card ${animateFlash ? 'detail-card-updated' : ''}`}
+      style={{
+        padding: '2.25rem',
+        marginBottom: '2rem',
+        scrollMarginTop: '100px',
+        borderLeft: '4px solid var(--accent-primary)',
+      }}
+    >
       <div
+        key={item.vehicleModelId}
+        className="row-fade-in"
         style={{
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 1fr)',
@@ -97,12 +116,13 @@ export const DetailCard: React.FC<DetailCardProps> = ({ item }) => {
       >
         {/* Detail Left Side */}
         <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span
-            className={`badge-status ${getStatusClass(item.statusCode)}`}
-            style={{ width: 'fit-content', marginBottom: '0.75rem' }}
-          >
-            {item.statusLabel}
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+            <span className={`badge-status ${getStatusClass(item.statusCode)}`}>
+              {item.statusLabel}
+            </span>
+
+          </div>
+
           <h2
             style={{
               fontFamily: 'var(--font-display)',

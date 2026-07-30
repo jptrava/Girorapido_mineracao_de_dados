@@ -74,7 +74,7 @@ export interface BuyListRecommendation {
   suggestedBuyPriceMin: number;
   suggestedBuyPriceMax: number;
   avgMarketPrice: number;
-  statusLabel: 'Alta Liquidez' | 'Médio Giro' | 'Saturado';
+  statusLabel: 'Alto Giro' | 'Médio Giro' | 'Baixo Giro';
   statusCode: 'hot' | 'medium' | 'cold';
   fipeText: string;
   verdict: string;
@@ -88,17 +88,17 @@ export function mapApiRecommendationToDomain(
   regionDDD: string
 ): BuyListRecommendation {
   let statusCode: 'hot' | 'medium' | 'cold' = 'hot';
-  let statusLabel: 'Alta Liquidez' | 'Médio Giro' | 'Saturado' = 'Alta Liquidez';
+  let statusLabel: 'Alto Giro' | 'Médio Giro' | 'Baixo Giro' = 'Alto Giro';
 
   if (dto.giroScore >= 75) {
     statusCode = 'hot';
-    statusLabel = 'Alta Liquidez';
+    statusLabel = 'Alto Giro';
   } else if (dto.giroScore >= 50) {
     statusCode = 'medium';
     statusLabel = 'Médio Giro';
   } else {
     statusCode = 'cold';
-    statusLabel = 'Saturado';
+    statusLabel = 'Baixo Giro';
   }
 
   const fipeText = dto.fipeCode ? `FIPE: ${dto.fipeCode}` : 'Tabela FIPE indisponível';

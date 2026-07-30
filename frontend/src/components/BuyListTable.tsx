@@ -62,7 +62,7 @@ export const BuyListTable: React.FC<BuyListTableProps> = ({
               letterSpacing: '-0.01em',
             }}
           >
-            Buy List Inteligente (Ranking do Giro)
+            Ranking de Giro Inteligente
           </h3>
           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
             Selecione um carro para inspecionar os detalhes e tendências de giro local
@@ -109,7 +109,7 @@ export const BuyListTable: React.FC<BuyListTableProps> = ({
               className={`filter-btn ${statusFilter === 'hot' ? 'active' : ''}`}
               onClick={() => onStatusFilterChange('hot')}
             >
-              Alta Liquidez
+              Alto Giro
             </button>
             <button
               className={`filter-btn ${statusFilter === 'medium' ? 'active' : ''}`}
@@ -121,7 +121,7 @@ export const BuyListTable: React.FC<BuyListTableProps> = ({
               className={`filter-btn ${statusFilter === 'cold' ? 'active' : ''}`}
               onClick={() => onStatusFilterChange('cold')}
             >
-              Saturado
+              Baixo Giro
             </button>
           </div>
 
@@ -188,7 +188,7 @@ export const BuyListTable: React.FC<BuyListTableProps> = ({
                 return (
                   <tr
                     key={car.vehicleModelId}
-                    className={isSelected ? 'active-row' : ''}
+                    className={`row-fade-in ${isSelected ? 'active-row' : ''}`}
                     onClick={() => onSelectModel(car)}
                     style={{
                       cursor: 'pointer',

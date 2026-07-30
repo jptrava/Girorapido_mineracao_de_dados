@@ -207,6 +207,71 @@ tr.active-row td:first-child {
   box-shadow: inset 4px 0 0 0 var(--accent-primary);
 }
 
+/* UI Micro-Animations & Smooth Transitions */
+@keyframes cardContentFade {
+  0% {
+    opacity: 0.35;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes borderPulse {
+  0% {
+    border-left-color: var(--accent-primary);
+    box-shadow: -3px 0 10px rgba(242, 27, 63, 0.25);
+  }
+  50% {
+    border-left-color: #ff4d6d;
+    box-shadow: -6px 0 16px rgba(242, 27, 63, 0.45);
+  }
+  100% {
+    border-left-color: var(--accent-primary);
+    box-shadow: var(--shadow);
+  }
+}
+
+@keyframes rowFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.detail-card-updated {
+  animation: cardContentFade 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards, borderPulse 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.row-fade-in {
+  animation: rowFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Active Filter Summary Chips */
+.filter-chip {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.filter-chip strong {
+  color: var(--accent-primary);
+}
+
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

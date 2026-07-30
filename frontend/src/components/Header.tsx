@@ -25,7 +25,7 @@ export const Header: React.FC<HeaderProps> = ({
       className="glass-card"
       style={{
         padding: '16px 28px',
-        margin: '20px 24px 0 24px',
+        marginBottom: '2rem',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',

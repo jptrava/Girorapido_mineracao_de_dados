@@ -28,7 +28,7 @@ const MOCK_CARS: BuyListRecommendation[] = [
     suggestedBuyPriceMin: 52000,
     suggestedBuyPriceMax: 54500,
     avgMarketPrice: 56400,
-    statusLabel: 'Alta Liquidez',
+    statusLabel: 'Alto Giro',
     statusCode: 'hot',
     fipeText: 'Tabela FIPE: R$ 56.400',
     verdict:
@@ -51,11 +51,11 @@ const MOCK_CARS: BuyListRecommendation[] = [
     suggestedBuyPriceMin: 49500,
     suggestedBuyPriceMax: 51800,
     avgMarketPrice: 53900,
-    statusLabel: 'Alta Liquidez',
+    statusLabel: 'Alto Giro',
     statusCode: 'hot',
     fipeText: 'Tabela FIPE: R$ 53.900',
     verdict:
-      'O Hyundai HB20 apresenta alta liquidez estável. Possui excelente fluxo de vendas regional e estoque ativo moderado nas lojas concorrentes.',
+      'O Hyundai HB20 apresenta alto giro estável. Possui excelente fluxo de vendas regional e estoque ativo moderado nas lojas concorrentes.',
     trendChartData: [80, 85, 89, 94, 98],
   },
   {
@@ -74,7 +74,7 @@ const MOCK_CARS: BuyListRecommendation[] = [
     suggestedBuyPriceMin: 40000,
     suggestedBuyPriceMax: 42500,
     avgMarketPrice: 44200,
-    statusLabel: 'Alta Liquidez',
+    statusLabel: 'Alto Giro',
     statusCode: 'hot',
     fipeText: 'Tabela FIPE: R$ 44.200',
     verdict:
@@ -120,11 +120,11 @@ const MOCK_CARS: BuyListRecommendation[] = [
     suggestedBuyPriceMin: 43000,
     suggestedBuyPriceMax: 46000,
     avgMarketPrice: 48900,
-    statusLabel: 'Saturado',
+    statusLabel: 'Baixo Giro',
     statusCode: 'cold',
     fipeText: 'Tabela FIPE: R$ 48.900',
     verdict:
-      'O Volkswagen Gol tem volume de vendas excelente, porém a concorrência concorrente local é extrema (92 unidades ativas). Risco de encalhe se houver super-representação no pátio.',
+      'O Volkswagen Gol tem volume de vendas bom, porém a concorrência concorrente local é extrema (92 unidades ativas). Risco de encalhe se houver super-representação no pátio.',
     trendChartData: [115, 112, 108, 105, 110],
   },
   {
@@ -143,12 +143,58 @@ const MOCK_CARS: BuyListRecommendation[] = [
     suggestedBuyPriceMin: 105000,
     suggestedBuyPriceMax: 112000,
     avgMarketPrice: 119800,
-    statusLabel: 'Alta Liquidez',
+    statusLabel: 'Alto Giro',
     statusCode: 'hot',
     fipeText: 'Tabela FIPE: R$ 119.800',
     verdict:
       'O Toyota Corolla XEi é uma das opções mais buscadas do segmento premium local com baixíssimo tempo de pátio.',
     trendChartData: [50, 54, 58, 61, 64],
+  },
+  {
+    vehicleModelId: '7',
+    rank: 7,
+    brand: 'Jeep',
+    model: 'Compass 1.3 T270 Longitude',
+    version: '1.3 Turbo Flex',
+    modelYear: 2022,
+    category: 'SUV Médio',
+    regionDDD: 'alto-tiete',
+    giroScore: 86,
+    timeToSellDays: 19,
+    activeSupplyCount: 39,
+    salesVolume30d: 48,
+    suggestedBuyPriceMin: 124000,
+    suggestedBuyPriceMax: 131000,
+    avgMarketPrice: 138500,
+    statusLabel: 'Alto Giro',
+    statusCode: 'hot',
+    fipeText: 'Tabela FIPE: R$ 138.500',
+    verdict:
+      'O Jeep Compass T270 apresenta demanda aquecida na categoria SUV na região. Liquidez consistente com boa margem.',
+    trendChartData: [32, 38, 41, 44, 48],
+  },
+  {
+    vehicleModelId: '8',
+    rank: 8,
+    brand: 'Honda',
+    model: 'Civic 2.0 EXL Flex',
+    version: '2.0 EXL CVT',
+    modelYear: 2020,
+    category: 'Sedã Médio',
+    regionDDD: 'alto-tiete',
+    giroScore: 58,
+    timeToSellDays: 29,
+    activeSupplyCount: 61,
+    salesVolume30d: 31,
+    suggestedBuyPriceMin: 98000,
+    suggestedBuyPriceMax: 104000,
+    avgMarketPrice: 112000,
+    statusLabel: 'Baixo Giro',
+    statusCode: 'cold',
+    fipeText: 'Tabela FIPE: R$ 112.000',
+    verdict:
+      'O Honda Civic EXL 2020 possui público cativo, porém a concorrência de seminovos da mesma faixa desvaloriza o tempo de permanência no pátio.',
+    trendChartData: [45, 41, 38, 35, 31],
   },
 ];
 
@@ -245,8 +291,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
     activeItems.reduce((acc, curr) => acc + curr.giroScore, 0) / (activeItems.length || 1)
   );
 
+  const handleSelectModel = (item: BuyListRecommendation) => {
+    setSelectedItem(item);
+    const cardElement = document.getElementById('inspection-detail-card');
+    if (cardElement) {
+      cardElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
+
   return (
-    <div style={{ flex: 1, padding: '24px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {loading && (
         <div style={{ fontSize: '0.75rem', color: 'var(--accent-primary)', fontWeight: 600 }}>
           Carregando inteligência de mercado para {getRegionDisplayName(selectedRegion)}...
@@ -269,7 +323,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <BuyListTable
         items={filteredItems}
         selectedItem={selectedItem}
-        onSelectModel={(item) => setSelectedItem(item)}
+        onSelectModel={handleSelectModel}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         statusFilter={statusFilter}
