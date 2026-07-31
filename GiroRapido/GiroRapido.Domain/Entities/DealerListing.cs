@@ -15,6 +15,7 @@ public class DealerListing
     public string? City { get; private set; }
     public string? Neighborhood { get; private set; }
     public string? ZipCode { get; private set; }
+    public string? Url { get; private set; }
     public int RegionDDD { get; private set; }
     public Guid VehicleModelId { get; private set; }
     public ListingStatus Status { get; private set; }
@@ -34,7 +35,8 @@ public class DealerListing
         string? city = null,
         string? neighborhood = null,
         string state = "SP",
-        string? zipCode = null)
+        string? zipCode = null,
+        string? url = null)
     {
         if (price < 0)
             throw new ArgumentOutOfRangeException(nameof(price), "Preço não pode ser negativo.");
@@ -59,6 +61,7 @@ public class DealerListing
             City = string.IsNullOrWhiteSpace(city) ? null : city.Trim(),
             Neighborhood = string.IsNullOrWhiteSpace(neighborhood) ? null : neighborhood.Trim(),
             ZipCode = string.IsNullOrWhiteSpace(zipCode) ? null : zipCode.Trim(),
+            Url = string.IsNullOrWhiteSpace(url) ? null : url.Trim(),
             RegionDDD = regionDDD,
             VehicleModelId = vehicleModelId,
             Status = ListingStatus.Active,

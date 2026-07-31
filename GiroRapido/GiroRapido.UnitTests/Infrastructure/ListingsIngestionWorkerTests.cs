@@ -56,7 +56,7 @@ public class ListingsIngestionWorkerTests
             .Returns(Task.FromResult<RedisStreamBatchMessage?>(batchMessage));
 
         _mediatorMock.Send(Arg.Any<IngestListingsCommand>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new IngestListingsResultDto(1, 1, 0)));
+            .Returns(new ValueTask<IngestListingsResultDto>(new IngestListingsResultDto(1, 1, 0)));
 
         // Act
         var processed = await _worker.ProcessNextBatchAsync(CancellationToken.None);

@@ -109,7 +109,8 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
                         city: item.City,
                         neighborhood: item.Neighborhood,
                         state: item.State,
-                        zipCode: item.ZipCode
+                        zipCode: item.ZipCode,
+                        url: item.Url
                     );
 
                     await _dealerListingRepository.AddAsync(newListing, cancellationToken);

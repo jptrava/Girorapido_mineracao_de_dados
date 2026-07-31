@@ -38,7 +38,7 @@ public class GetBuyListRecommendationsQueryHandlerTests
         var metric1 = GiroMetric.Create(11, modelId1, timeToSellDays: 12.0, activeSupplyCount: 5, salesVolume30d: 8, giroScore: 92.5m);
         var metric2 = GiroMetric.Create(11, modelId2, timeToSellDays: 20.0, activeSupplyCount: 10, salesVolume30d: 4, giroScore: 78.0m);
 
-        _metricRepositoryMock.GetByLocationAndModelAsync(11, null, null, Arg.Any<CancellationToken>())
+        _metricRepositoryMock.GetByLocationAndModelAsync(11, null, null, cancellationToken: Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<GiroMetric>>(new[] { metric1, metric2 }));
 
         var vehicleModel1 = VehicleModel.Create("Volkswagen", "Polo", "1.0 MPI", 2023, "001452-1");

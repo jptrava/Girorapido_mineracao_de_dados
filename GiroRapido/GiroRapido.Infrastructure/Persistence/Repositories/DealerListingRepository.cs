@@ -49,6 +49,21 @@ public class DealerListingRepository : IDealerListingRepository
         return await query.ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<DealerListing>> GetActiveListingsByRegionAsync(int regionDDD, string? sourcePortal = null, int limit = 2000, CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.DealerListings
+            .Where(l => l.Status == ListingStatus.Active && l.RegionDDD == regionDDD);
+
+        if (!string.IsNullOrWhiteSpace(sourcePortal))
+        {
+            query = query.Where(l => l.SourcePortal.ToLower() == sourcePortal.Trim().ToLower());
+        }
+
+        return await query
+            .Take(Math.Clamp(limit, 1, 10000))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<DealerListing>> GetActiveByRegionAndModelAsync(int regionDDD, Guid vehicleModelId, CancellationToken cancellationToken = default)
     {
         return await _dbContext.DealerListings
