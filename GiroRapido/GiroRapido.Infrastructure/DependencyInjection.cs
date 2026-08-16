@@ -18,8 +18,11 @@ public static class DependencyInjection
             ?? "Host=localhost;Database=girorapido_db;Username=postgres;Password=postgres";
 
         services.AddDbContext<GiroDbContext>(options =>
+        {
             options.UseNpgsql(connectionString, npgsqlOptions =>
-                npgsqlOptions.MigrationsAssembly(typeof(GiroDbContext).Assembly.FullName)));
+                npgsqlOptions.MigrationsAssembly(typeof(GiroDbContext).Assembly.FullName));
+            options.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
+        });
 
         services.AddScoped<IVehicleModelRepository, VehicleModelRepository>();
         services.AddScoped<IDealerListingRepository, DealerListingRepository>();

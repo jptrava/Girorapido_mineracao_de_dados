@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using GiroRapido.Application.Common.Interfaces;
 using GiroRapido.Domain.Entities;
 using Mediator;
+using Microsoft.Extensions.Logging;
 
 namespace GiroRapido.Application.Ingestion.Commands.IngestListings;
 
@@ -15,17 +16,20 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
     private readonly IDealerListingRepository _dealerListingRepository;
     private readonly IRedisQueueService? _redisQueueService;
     private readonly IVehicleNormalizerService? _vehicleNormalizer;
+    private readonly ILogger<IngestListingsCommandHandler>? _logger;
 
     public IngestListingsCommandHandler(
         IVehicleModelRepository vehicleModelRepository,
         IDealerListingRepository dealerListingRepository,
         IRedisQueueService? redisQueueService = null,
-        IVehicleNormalizerService? vehicleNormalizer = null)
+        IVehicleNormalizerService? vehicleNormalizer = null,
+        ILogger<IngestListingsCommandHandler>? logger = null)
     {
         _vehicleModelRepository = vehicleModelRepository;
         _dealerListingRepository = dealerListingRepository;
         _redisQueueService = redisQueueService;
         _vehicleNormalizer = vehicleNormalizer;
+        _logger = logger;
     }
 
     public async ValueTask<IngestListingsResultDto> Handle(IngestListingsCommand command, CancellationToken cancellationToken)
@@ -118,8 +122,9 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
 
                 processed++;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger?.LogError(ex, "[IngestListings] Erro ao processar anúncio {SourcePortal}/{ExternalId}: {Message}", item.SourcePortal, item.ExternalId, ex.Message);
                 failed++;
             }
         }
