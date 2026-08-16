@@ -89,6 +89,11 @@ namespace GiroRapido.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("status");
 
+                    b.Property<string>("Url")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("url");
+
                     b.Property<Guid>("VehicleModelId")
                         .HasColumnType("uuid")
                         .HasColumnName("vehicle_model_id");

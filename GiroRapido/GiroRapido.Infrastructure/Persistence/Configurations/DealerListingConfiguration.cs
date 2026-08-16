@@ -56,6 +56,10 @@ public class DealerListingConfiguration : IEntityTypeConfiguration<DealerListing
             .HasColumnName("zip_code")
             .HasMaxLength(10);
 
+        builder.Property(l => l.Url)
+            .HasColumnName("url")
+            .HasMaxLength(500);
+
         builder.Property(l => l.RegionDDD)
             .HasColumnName("region_ddd")
             .IsRequired();
