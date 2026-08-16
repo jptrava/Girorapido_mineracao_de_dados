@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { KPICards } from '../components/KPICards';
 import { DetailCard } from '../components/DetailCard';
 import { BuyListTable } from '../components/BuyListTable';
-import { getBuyListRecommendations } from '../services/api';
+import { getBuyListRecommendations, USE_MOCK_DATA } from '../services/api';
 import type { BuyListRecommendation } from '../types';
 
 interface DashboardProps {
@@ -203,8 +203,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
   selectedMaxPrice,
   selectedRecommendationFromSearch,
 }) => {
-  const [items, setItems] = useState<BuyListRecommendation[]>(MOCK_CARS);
-  const [selectedItem, setSelectedItem] = useState<BuyListRecommendation>(MOCK_CARS[0]);
+  const [items, setItems] = useState<BuyListRecommendation[]>(USE_MOCK_DATA ? MOCK_CARS : []);
+  const [selectedItem, setSelectedItem] = useState<BuyListRecommendation | null>(
+    USE_MOCK_DATA ? MOCK_CARS[0] : null
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [periodFilter, setPeriodFilter] = useState('30d');
@@ -229,13 +231,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
           setItems(apiData);
           setSelectedItem(apiData[0]);
         } else {
-          setItems(MOCK_CARS);
-          setSelectedItem(MOCK_CARS[0]);
+          setItems(USE_MOCK_DATA ? MOCK_CARS : []);
+          setSelectedItem(USE_MOCK_DATA ? MOCK_CARS[0] : null);
         }
       } catch (err) {
-        console.warn('API backend em standby. Utilizando dados de inspeção regional.', err);
-        setItems(MOCK_CARS);
-        setSelectedItem(MOCK_CARS[0]);
+        console.warn('API backend em standby.', err);
+        setItems(USE_MOCK_DATA ? MOCK_CARS : []);
+        setSelectedItem(USE_MOCK_DATA ? MOCK_CARS[0] : null);
       } finally {
         setLoading(false);
       }
@@ -282,14 +284,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
   // Dynamic KPI calculations based on filtered dataset
   const activeItems = filteredItems.length > 0 ? filteredItems : items;
-  const avgGiroDays = Math.round(
-    activeItems.reduce((acc, curr) => acc + curr.timeToSellDays, 0) / (activeItems.length || 1)
-  );
+  const avgGiroDays = activeItems.length > 0 ? Math.round(
+    activeItems.reduce((acc, curr) => acc + curr.timeToSellDays, 0) / activeItems.length
+  ) : 0;
   const sales30dTotal = activeItems.reduce((acc, curr) => acc + curr.salesVolume30d, 0);
   const activeStockTotal = activeItems.reduce((acc, curr) => acc + curr.activeSupplyCount, 0);
-  const regionGiroScore = Math.round(
-    activeItems.reduce((acc, curr) => acc + curr.giroScore, 0) / (activeItems.length || 1)
-  );
+  const regionGiroScore = activeItems.length > 0 ? Math.round(
+    activeItems.reduce((acc, curr) => acc + curr.giroScore, 0) / activeItems.length
+  ) : 0;
 
   const handleSelectModel = (item: BuyListRecommendation) => {
     setSelectedItem(item);
@@ -317,12 +319,32 @@ export const Dashboard: React.FC<DashboardProps> = ({
       />
 
       {/* Selected Vehicle Inspection Card */}
-      {selectedItem && <DetailCard item={selectedItem} />}
+      {selectedItem ? (
+        <DetailCard item={selectedItem} />
+      ) : (
+        <div
+          style={{
+            padding: '2rem',
+            textAlign: 'center',
+            backgroundColor: 'var(--card-bg)',
+            borderRadius: '12px',
+            border: '1px dashed var(--border-color)',
+            color: 'var(--text-muted)',
+          }}
+        >
+          <div style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '0.5rem', color: 'var(--text-main)' }}>
+            Nenhum veículo em monitoramento nesta região
+          </div>
+          <div style={{ fontSize: '0.85rem' }}>
+            Dispare a ingestão de anúncios via API para carregar a inteligência de mercado de {getRegionDisplayName(selectedRegion)}.
+          </div>
+        </div>
+      )}
 
       {/* Interactive BuyList Table */}
       <BuyListTable
         items={filteredItems}
-        selectedItem={selectedItem}
+        selectedItem={selectedItem || MOCK_CARS[0]}
         onSelectModel={handleSelectModel}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
