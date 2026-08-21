@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Mediator;
 
 namespace GiroRapido.Application.VehicleModels.Queries.SearchVehicleModels;

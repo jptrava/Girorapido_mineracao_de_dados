@@ -62,9 +62,9 @@ public class RedisQueueService : IRedisQueueService
 
             foreach (var nameValue in entry.Values)
             {
-                if (nameValue.Name == "payload")
+                if (string.Equals((string?)nameValue.Name, "payload", StringComparison.OrdinalIgnoreCase))
                 {
-                    payloadJson = nameValue.Value;
+                    payloadJson = (string?)nameValue.Value;
                     break;
                 }
             }
@@ -72,7 +72,8 @@ public class RedisQueueService : IRedisQueueService
             if (string.IsNullOrEmpty(payloadJson))
                 return null;
 
-            var listings = JsonSerializer.Deserialize<List<IngestListingItemDto>>(payloadJson);
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            var listings = JsonSerializer.Deserialize<List<IngestListingItemDto>>(payloadJson, options);
             if (listings == null || listings.Count == 0)
                 return null;
 

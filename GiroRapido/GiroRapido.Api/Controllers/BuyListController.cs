@@ -1,6 +1,3 @@
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using GiroRapido.Api.Attributes;
 using GiroRapido.Application.GiroMetrics.Queries.GetBuyListRecommendations;
 using Mediator;

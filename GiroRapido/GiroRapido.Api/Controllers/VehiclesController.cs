@@ -34,4 +34,5 @@ public class VehiclesController : ControllerBase
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);
     }
+
 }

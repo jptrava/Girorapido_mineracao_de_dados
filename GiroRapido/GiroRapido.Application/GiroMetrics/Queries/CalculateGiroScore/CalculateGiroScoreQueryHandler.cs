@@ -49,6 +49,10 @@ public class CalculateGiroScoreQueryHandler : IQueryHandler<CalculateGiroScoreQu
             {
                 timeToSellDays = validDays.Average();
             }
+            else
+            {
+                timeToSellDays = 60.0;
+            }
         }
 
         decimal salesScore = Math.Min(40.0m, salesVolume30d * 20.0m);

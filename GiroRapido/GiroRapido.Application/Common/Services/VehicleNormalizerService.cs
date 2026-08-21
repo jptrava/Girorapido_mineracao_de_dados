@@ -47,15 +47,17 @@ public class VehicleNormalizerService : IVehicleNormalizerService
             keyParts.Add(normalizedVersion);
         }
 
-        var unifiedKey = string.Join("_", keyParts)
+        // Preserve decimal numbers (e.g., 1.0, 1.4) by temporarily replacing their dots
+        var keyWithPreservedDots = Regex.Replace(string.Join("_", keyParts), @"(?<=\d)\.(?=\d)", "__DECIMAL_DOT__");
+
+        var unifiedKey = keyWithPreservedDots
             .Replace(" ", "_")
             .Replace("-", "_")
             .Replace(".", "_")
-            .Replace("__", "_")
+            .Replace("__DECIMAL_DOT__", ".")
             .Trim('_');
 
-        // Fix engine size underscore back to dot (e.g. 1_0 -> 1.0, 1_4 -> 1.4)
-        unifiedKey = Regex.Replace(unifiedKey, @"\b(\d+)_(\d+)\b", "$1.$2");
+        unifiedKey = Regex.Replace(unifiedKey, @"_{2,}", "_");
 
         return new NormalizedVehicleResult(
             normalizedBrand,

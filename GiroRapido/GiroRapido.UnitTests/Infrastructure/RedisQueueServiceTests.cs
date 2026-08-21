@@ -20,7 +20,7 @@ public class RedisQueueServiceTests
     {
         _redisMock = Substitute.For<IConnectionMultiplexer>();
         _dbMock = Substitute.For<IDatabase>();
-        _redisMock.GetDatabase(Arg.Any<int>(), Arg.Any<object>()).Returns(_dbMock);
+        _redisMock.GetDatabase(Arg.Any<int>(), Arg.Any<object?>()).ReturnsForAnyArgs(_dbMock);
         _service = new RedisQueueService(_redisMock);
     }
 
@@ -61,8 +61,8 @@ public class RedisQueueServiceTests
     public async Task DequeueListingBatchAsync_WhenStreamEmpty_ShouldReturnNull()
     {
         // Arrange
-        _dbMock.StreamReadGroupAsync(Arg.Any<RedisKey>(), Arg.Any<RedisValue>(), Arg.Any<RedisValue>(), Arg.Any<RedisValue>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CommandFlags>())
-            .Returns(Task.FromResult(Array.Empty<StreamEntry>()));
+        _dbMock.StreamReadGroupAsync((RedisKey)default!, default!, default!, default!)
+            .ReturnsForAnyArgs(Task.FromResult(Array.Empty<StreamEntry>()));
 
         // Act
         var result = await _service.DequeueListingBatchAsync();
@@ -76,7 +76,11 @@ public class RedisQueueServiceTests
     {
         // Arrange
         var messageId = "1700000000001-0";
-        var payloadJson = "[{\"SourcePortal\":\"OLX\",\"ExternalId\":\"123\",\"DealerName\":\"Loja X\",\"Price\":100000,\"Mileage\":5000,\"Brand\":\"VW\",\"Model\":\"Polo\",\"Version\":\"TSI\",\"ModelYear\":2023,\"FipeCode\":null,\"RegionDDD\":11}]";
+        var items = new List<IngestListingItemDto>
+        {
+            new IngestListingItemDto("OLX", "123", "Loja X", 100000m, 5000, "VW", "Polo", "TSI", 2023, null, 11)
+        };
+        var payloadJson = System.Text.Json.JsonSerializer.Serialize(items);
         var entries = new[]
         {
             new StreamEntry(messageId, new NameValueEntry[]
@@ -87,8 +91,8 @@ public class RedisQueueServiceTests
             })
         };
 
-        _dbMock.StreamReadGroupAsync(Arg.Any<RedisKey>(), Arg.Any<RedisValue>(), Arg.Any<RedisValue>(), Arg.Any<RedisValue>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CommandFlags>())
-            .Returns(Task.FromResult(entries));
+        _dbMock.StreamReadGroupAsync((RedisKey)default!, default!, default!, default!)
+            .ReturnsForAnyArgs(Task.FromResult(entries));
 
         // Act
         var result = await _service.DequeueListingBatchAsync();
