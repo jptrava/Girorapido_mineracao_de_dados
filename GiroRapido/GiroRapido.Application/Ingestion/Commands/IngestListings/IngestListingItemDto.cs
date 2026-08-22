@@ -17,5 +17,6 @@ public record IngestListingItemDto(
     string State = "SP",
     string? ZipCode = null,
     string? Url = null,
-    string? Category = null
+    string? Category = null,
+    DateTime? ScrapedAt = null
 );
