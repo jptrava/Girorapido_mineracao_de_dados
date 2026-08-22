@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: girorapido-postgres
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-girorapido_db}"
+      POSTGRES_USER: "${POSTGRES_USER:-postgres}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Erro: POSTGRES_PASSWORD é obrigatório}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-girorapido_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - giro-internal
+
+  redis:
+    image: redis:7-alpine
+    container_name: girorapido-redis
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - giro-internal
+
+  api:
+    build:
+      context: ./GiroRapido
+      dockerfile: Dockerfile
+    image: girorapido-api:latest
+    container_name: girorapido-api
+    ports:
+      - "${API_PORT:-8080}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "Host=postgres;Database=${POSTGRES_DB:-girorapido_db};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD}"
+      ConnectionStrings__Redis: "redis:6379"
+      ApiKeySettings__SecretKey: "${API_SECRET_KEY:?Erro: API_SECRET_KEY é obrigatório}"
+      Cors__AllowedOrigins__0: "${FRONTEND_URL:-https://app.girorapido.com.br}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/health/live || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      - giro-internal
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  giro-internal:
+    driver: bridge

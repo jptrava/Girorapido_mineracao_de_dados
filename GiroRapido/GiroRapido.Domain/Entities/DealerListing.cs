@@ -80,4 +80,28 @@ public class DealerListing
     {
         LastSeenAt = seenAt;
     }
+
+    public void UpdateDetails(
+        decimal price,
+        int mileage,
+        DateTime seenAt,
+        string? dealerName = null,
+        string? url = null)
+    {
+        if (price < 0)
+            throw new ArgumentOutOfRangeException(nameof(price), "Preço não pode ser negativo.");
+
+        if (mileage < 0)
+            throw new ArgumentOutOfRangeException(nameof(mileage), "Quilometragem não pode ser negativa.");
+
+        Price = price;
+        Mileage = mileage;
+        LastSeenAt = seenAt;
+
+        if (!string.IsNullOrWhiteSpace(dealerName))
+            DealerName = dealerName.Trim();
+
+        if (!string.IsNullOrWhiteSpace(url))
+            Url = url.Trim();
+    }
 }

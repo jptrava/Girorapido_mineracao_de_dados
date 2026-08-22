@@ -60,6 +60,7 @@ public class DealerListingRepository : IDealerListingRepository
         }
 
         return await query
+            .OrderByDescending(l => l.LastSeenAt)
             .Take(Math.Clamp(limit, 1, 10000))
             .ToListAsync(cancellationToken);
     }
@@ -77,6 +78,30 @@ public class DealerListingRepository : IDealerListingRepository
 
         return await _dbContext.DealerListings
             .Where(l => l.Status == ListingStatus.Sold && l.RegionDDD == regionDDD && l.VehicleModelId == vehicleModelId && l.LastSeenAt >= cutoffDate)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<(int RegionDDD, Guid VehicleModelId)>> GetDistinctRegionModelsAsync(int? specificRegionDDD = null, CancellationToken cancellationToken = default)
+    {
+        var query = _dbContext.DealerListings.AsNoTracking();
+
+        if (specificRegionDDD.HasValue)
+        {
+            query = query.Where(l => l.RegionDDD == specificRegionDDD.Value);
+        }
+
+        var results = await query
+            .Select(l => new { l.RegionDDD, l.VehicleModelId })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return results.Select(r => (r.RegionDDD, r.VehicleModelId)).ToList();
+    }
+
+    public async Task<IReadOnlyList<DealerListing>> GetInactiveActiveListingsAsync(DateTime cutoffDate, CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.DealerListings
+            .Where(l => l.Status == ListingStatus.Active && l.LastSeenAt < cutoffDate)
             .ToListAsync(cancellationToken);
     }
 

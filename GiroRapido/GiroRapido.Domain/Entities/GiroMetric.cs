@@ -47,4 +47,17 @@ public class GiroMetric
             CalculatedAt = DateTime.UtcNow
         };
     }
+
+    public void Update(
+        double timeToSellDays,
+        int activeSupplyCount,
+        int salesVolume30d,
+        decimal giroScore)
+    {
+        TimeToSellDays = timeToSellDays;
+        ActiveSupplyCount = activeSupplyCount;
+        SalesVolume30d = salesVolume30d;
+        GiroScore = giroScore;
+        CalculatedAt = DateTime.UtcNow;
+    }
 }

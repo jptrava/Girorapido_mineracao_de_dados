@@ -74,7 +74,7 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
 
                 if (vehicleModel == null)
                 {
-                    var searchResults = await _vehicleModelRepository.SearchAsync(brand, model, item.ModelYear, cancellationToken);
+                    var searchResults = await _vehicleModelRepository.SearchAsync(brand, model, item.EffectiveModelYear, cancellationToken);
                     vehicleModel = searchResults.FirstOrDefault();
                 }
 
@@ -84,7 +84,7 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
                         brand: brand,
                         model: model,
                         version: version,
-                        modelYear: item.ModelYear,
+                        modelYear: item.EffectiveModelYear,
                         fipeCode: item.FipeCode ?? "",
                         category: item.Category
                     );
@@ -97,7 +97,7 @@ public class IngestListingsCommandHandler : ICommandHandler<IngestListingsComman
 
                 if (existingListing != null)
                 {
-                    existingListing.Touch(DateTime.UtcNow);
+                    existingListing.UpdateDetails(item.Price, item.Mileage, DateTime.UtcNow, item.DealerName, item.Url);
                     await _dealerListingRepository.UpdateAsync(existingListing, cancellationToken);
                 }
                 else

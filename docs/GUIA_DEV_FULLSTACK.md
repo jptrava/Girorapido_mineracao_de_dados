@@ -24,91 +24,113 @@ flowchart TD
     end
 
     subgraph Aplicacao["3. Métricas & Interface"]
+        ENGINE["GiroEngineWorker (Background)"] -->|Calcula & Grava| PG
         PG --> MEDIATOR["Mediator (Queries / Giro Engine)"]
         MEDIATOR --> API_REST["Web API REST"]
         API_REST --> UI["Frontend React / Vite"]
     end
 ```
 
-### Arquivos-Chave do Projeto para você estudar:
+### Arquivos-Chave do Projeto para Estudo:
 1. **Infraestrutura e Banco:**
-   * Docker Compose: [`docker-compose.yml`](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/docker-compose.yml)
-   * Injeção de Dependências (Infra): [`GiroRapido.Infrastructure/DependencyInjection.cs`](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/GiroRapido/GiroRapido.Infrastructure/DependencyInjection.cs)
-   * DbContext e Mapeamentos: [`GiroRapido.Infrastructure/Persistence/GiroDbContext.cs`](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/GiroRapido/GiroRapido.Infrastructure/Persistence/GiroDbContext.cs)
+   * Docker Compose de Desenvolvimento: [`docker-compose.yml`](../docker-compose.yml)
+   * Docker Compose de Produção: [`docker-compose.prod.yml`](../docker-compose.prod.yml)
+   * Injeção de Dependências (Infra): [`GiroRapido.Infrastructure/DependencyInjection.cs`](../GiroRapido/GiroRapido.Infrastructure/DependencyInjection.cs)
+   * DbContext e Mapeamentos: [`GiroRapido.Infrastructure/Persistence/GiroDbContext.cs`](../GiroRapido/GiroRapido.Infrastructure/Persistence/GiroDbContext.cs)
 2. **API & Endpoints:**
-   * Configuração da API: [`GiroRapido.Api/Program.cs`](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/GiroRapido/GiroRapido.Api/Program.cs)
-   * Controller de Ingestão: [`GiroRapido.Api/Controllers/IngestionController.cs`](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/GiroRapido/GiroRapido.Api/Controllers/IngestionController.cs)
-   * Controller da BuyList: [`GiroRapido.Api/Controllers/BuyListController.cs`](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/GiroRapido/GiroRapido.Api/Controllers/BuyListController.cs)
+   * Configuração da API & Health Checks: [`GiroRapido.Api/Program.cs`](../GiroRapido/GiroRapido.Api/Program.cs)
+   * Controller de Ingestão: [`GiroRapido.Api/Controllers/IngestionController.cs`](../GiroRapido/GiroRapido.Api/Controllers/IngestionController.cs)
+   * Controller da BuyList: [`GiroRapido.Api/Controllers/BuyListController.cs`](../GiroRapido/GiroRapido.Api/Controllers/BuyListController.cs)
+   * Controller de Busca de Veículos: [`GiroRapido.Api/Controllers/VehiclesController.cs`](../GiroRapido/GiroRapido.Api/Controllers/VehiclesController.cs)
 3. **Serviços de Background & Mensageria:**
-   * Workers em Segundo Plano: [`GiroRapido.Infrastructure/BackgroundServices`](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/GiroRapido/GiroRapido.Infrastructure/BackgroundServices)
+   * Workers em Segundo Plano: [`GiroRapido.Infrastructure/BackgroundServices`](../GiroRapido/GiroRapido.Infrastructure/BackgroundServices)
 4. **Frontend (React / TypeScript / Vite):**
-   * Ponto de Entrada: [`frontend/src/App.tsx`](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/frontend/src/App.tsx)
-   * Cliente HTTP (Axios): [`frontend/src/services/api.ts`](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/frontend/src/services/api.ts)
-   * Tela Principal: [`frontend/src/pages/Dashboard.tsx`](file:///c:/Users/Leonardo%20de%20Oliveira/Tecnologia/Projetos/GiroRapido/frontend/src/pages/Dashboard.tsx)
+   * Ponto de Entrada: [`frontend/src/App.tsx`](../frontend/src/App.tsx)
+   * Cliente HTTP (Axios): [`frontend/src/services/api.ts`](../frontend/src/services/api.ts)
+   * Tela Principal: [`frontend/src/pages/Dashboard.tsx`](../frontend/src/pages/Dashboard.tsx)
 
 ---
 
 ## 🛠️ 2. Como Rodar a Stack Completa Localmente
 
-### Passo 1: Subir os Contêineres de Infra
+### Modo Produção via Docker Compose (Recomendado)
 ```bash
-docker compose up -d
+cp .env.example .env
+docker compose -f docker-compose.prod.yml up -d --build
 ```
-* Sobe PostgreSQL 16 (porta `5432`) e Redis 7 (porta `6379`).
+Isso inicia:
+* **PostgreSQL 16** (com healthcheck interno)
+* **Redis 7** (com healthcheck interno)
+* **GiroRapido API (.NET 9)** rodando na porta `8080` com endpoints `/health`, `/health/live` e `/health/ready`.
 
-### Passo 2: Executar as Migrations e Iniciar a API Backend
+### Validação E2E da Ingestão:
 ```bash
-cd GiroRapido
-dotnet ef database update --project GiroRapido.Infrastructure --startup-project GiroRapido.Api
-dotnet run --project GiroRapido.Api
-```
-
-### Passo 3: Iniciar o Frontend
-Em outro terminal:
-```bash
-cd frontend
-npm install
-npm run dev
+./scripts/test-ingest.sh http://localhost:8080 SUA_CHAVE_SECRETA
 ```
 
 ---
 
-## 📋 3. Backlog de Tarefas Práticas (Tasks para Execução)
+## 📋 3. Backlog de Tarefas Práticas
 
-### 📌 Card FULLSTACK-01: Teste e Validação do Fluxo End-to-End de Ingestão
-* **Objetivo:** Garantir que o ciclo completo de ingestão e processamento funciona sem perda de pacotes ou exceções.
-* **Tarefas:**
-  1. Enviar um payload de teste via `POST /api/v1/ingest/listings` (usar Postman, Insomnia ou curl) com o cabeçalho `X-Api-Key: giro_secret_key_n8n_2026`.
-  2. Monitorar o Redis Stream (`XRANGE` ou via CLI) para verificar se o evento foi enfileirado com sucesso.
-  3. Verificar se o Worker em segundo plano consumiu a mensagem, executou a normalização e gravou na tabela `DealerListings` do PostgreSQL.
-  4. Testar a atualização de anúncio (quando o mesmo `PortalListingId` é enviado novamente com alteração de preço).
-* **Critério de Aceite:** O fluxo de ingestão rodar de ponta a ponta em menos de 100ms no buffer e processar no background de forma idempotente.
+### ✅ FASE 1: CONCLUÍDA
+
+#### 📌 Card FULLSTACK-01: Ingestão E2E e Idempotência
+* **Status:** ✅ Concluído
+* **Entrega:**
+  * Implementado método `UpdateDetails` na entidade `DealerListing`.
+  * Upsert idempotente no `IngestListingsCommandHandler` por `(SourcePortal, ExternalId)`.
+  * Criação do script de teste de carga e upsert `scripts/test-ingest.sh`.
+
+#### 📌 Card FULLSTACK-02: Auditoria de Segurança, CORS e Variáveis de Ambiente
+* **Status:** ✅ Concluído
+* **Entrega:**
+  * Política CORS configurável via `Cors:AllowedOrigins` ou fallback de dev.
+  * Validação fail-fast no startup da API para `ApiKeySettings:SecretKey` e `ConnectionStrings:DefaultConnection`.
+  * `ApiKeyAttribute` atualizado retornando `401 Unauthorized` (ausente) e `403 Forbidden` (inválido).
+  * Criação de `appsettings.Production.json` e `.env.example`.
+
+#### 📌 Card FULLSTACK-03: Dockerfile & Orquestração de Produção
+* **Status:** ✅ Concluído
+* **Entrega:**
+  * Dockerfile multi-stage Alpine para .NET 9 (tamanho final ~190 MB, usuário não-root `giro`, `curl` instalado).
+  * Criação de `docker-compose.prod.yml` com health checks integrados.
+
+#### 📌 Card FULLSTACK-04: Health Checks & Resiliência
+* **Status:** ✅ Concluído
+* **Entrega:**
+  * Endpoints `/health` (JSON detalhado), `/health/live` e `/health/ready` integrados com PostgreSQL e Redis.
+  * Política de retry exponencial Polly na conexão com o Redis.
+  * Dead-letter / max-retries (3 tentativas) e descarte seguro no `ListingsIngestionWorker`.
 
 ---
 
-### 📌 Card FULLSTACK-02: Auditoria de Segurança, CORS e Variáveis de Ambiente
-* **Objetivo:** Blindar a aplicação para ambiente de produção.
-* **Tarefas:**
-  1. Revisar as políticas de CORS no `Program.cs` para permitir a origem do frontend em produção de forma restrita e configurável via `appsettings.json` ou variáveis de ambiente.
-  2. Externalizar segredos (`ApiKeySettings:SecretKey`, Connection Strings) utilizando variáveis de ambiente padrão (.NET Environment Variables).
-  3. No frontend, configurar `.env.production` e `.env.development` com `VITE_API_URL` e `VITE_API_KEY`.
-* **Critério de Aceite:** Nenhuma credencial ou chave sensível hardcoded no código fonte e CORS devidamente restringido.
+### ✅ FASE 2: FINALIZAÇÃO DEPLOY-READY (CONCLUÍDA)
 
----
+#### 📌 Card FULLSTACK-05: Limpeza de Segurança e Correção de Queries EF Core
+* **Status:** ✅ Concluído ([`PROMPT/01-security-cleanup-and-query-fixes.md`](../PROMPT/01-security-cleanup-and-query-fixes.md))
+* **Entrega:**
+  * Removido `VehicleTesteController.cs` (eliminação de endpoint sem autenticação).
+  * Adicionada ordenação determinística `.OrderByDescending(l => l.LastSeenAt)` em `DealerListingRepository.GetActiveListingsByRegionAsync`.
+  * Removido atributo `version: '3.8'` obsoleto do `docker-compose.prod.yml`.
 
-### 📌 Card FULLSTACK-03: Criação dos Dockerfiles & Preparação para Deploy
-* **Objetivo:** Conteinerizar a aplicação completa e viabilizar deploy automatizado.
-* **Tarefas:**
-  1. Criar `Dockerfile` multi-stage para o Backend (`.NET 9 SDK` $\rightarrow$ `.NET 9 Runtime Alpine`).
-  2. Criar `Dockerfile` para o Frontend (`Node build` $\rightarrow$ `Nginx Alpine` servindo os estáticos com proxy/SPA routing).
-  3. Atualizar o `docker-compose.yml` (ou criar `docker-compose.prod.yml`) para permitir subir a stack completa (Postgres + Redis + API + Frontend) com um único comando: `docker compose -f docker-compose.prod.yml up -d`.
-* **Critério de Aceite:** A aplicação subir integralmente via Docker em uma VPS limpa, com frontend acessando a API e o banco comunicando sem intervenção manual.
+#### 📌 Card FULLSTACK-06: GiroEngineWorker e Persistência de Métricas (CRÍTICO)
+* **Status:** ✅ Concluído ([`PROMPT/02-giro-engine-worker-and-persistence.md`](../PROMPT/02-giro-engine-worker-and-persistence.md))
+* **Entrega:**
+  * Implementado `RecalculateGiroMetricsCommand` e handler na Application.
+  * Implementado `GiroEngineWorker` (BackgroundService periódico) na Infrastructure gravando em `giro_metrics`.
+  * Criado `AdminController.cs` com rota `POST /api/v1/admin/recalculate-metrics`.
+  * BuyList (`GET /api/v1/buylist/recommendations`) 100% operacional com dados reais e tags `HOT_BUY` / `GOOD_GIRO` / `SLOW_GIRO`.
 
----
+#### 📌 Card FULLSTACK-07: Detecção de Remoção de Anúncios (Time-to-Sell Real)
+* **Status:** ✅ Concluído ([`PROMPT/03-listing-removal-detection-worker.md`](../PROMPT/03-listing-removal-detection-worker.md))
+* **Entrega:**
+  * Criado `DetectRemovedListingsCommand` marcando anúncios inativos (>48h sem scraping) como `Sold` via `MarkAsSold`.
+  * Implementado `ListingRemovalDetectionWorker` em background.
+  * Exposta rota administrativa `POST /api/v1/admin/detect-removals`.
 
-### 📌 Card FULLSTACK-04: Health Checks & Resiliência a Quedas
-* **Objetivo:** Adicionar monitoramento básico para a infraestrutura.
-* **Tarefas:**
-  1. Adicionar endpoint `/health` na API .NET checando o status da conexão com PostgreSQL e Redis (`AspNetCore.HealthChecks`).
-  2. Adicionar política de retry e circuit breaker na conexão com o Redis.
-* **Critério de Aceite:** Requisição em `GET /health` respondendo `200 OK` com status do banco e cache.
+#### 📌 Card FULLSTACK-08: Logging JSON Estruturado e Resiliência de Migrations
+* **Status:** ✅ Concluído ([`PROMPT/04-logging-and-fleet-provider-stub.md`](../PROMPT/04-logging-and-fleet-provider-stub.md))
+* **Entrega:**
+  * Configurado formatador de console JSON estruturado para ambiente de produção.
+  * Adicionado loop de retry com backoff exponencial na auto-execução de migrations no startup.
+  * Formalizado `StubFleetProvider` com logs de transparência e configuração no `appsettings.json`.

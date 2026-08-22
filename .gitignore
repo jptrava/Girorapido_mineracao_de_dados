@@ -78,3 +78,6 @@ Desktop.ini
 .env.test.local
 .env.production.local
 
+# Prompts
+
+PROMPT/

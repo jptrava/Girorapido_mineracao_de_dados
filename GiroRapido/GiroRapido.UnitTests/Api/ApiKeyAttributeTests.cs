@@ -68,7 +68,7 @@ public class ApiKeyAttributeTests
     }
 
     [Fact]
-    public async Task OnActionExecutionAsync_WithInvalidApiKeyHeader_ShouldReturn401Unauthorized()
+    public async Task OnActionExecutionAsync_WithInvalidApiKeyHeader_ShouldReturn403Forbidden()
     {
         // Arrange
         var serviceProviderMock = Substitute.For<IServiceProvider>();
@@ -90,7 +90,9 @@ public class ApiKeyAttributeTests
 
         // Assert
         nextDelegateCalled.Should().BeFalse();
-        context.Result.Should().BeOfType<UnauthorizedObjectResult>();
+        context.Result.Should().BeOfType<ObjectResult>();
+        var objectResult = context.Result as ObjectResult;
+        objectResult!.StatusCode.Should().Be(403);
     }
 
     [Fact]

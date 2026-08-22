@@ -13,6 +13,8 @@ public class ListingsIngestionWorker : BackgroundService
     private readonly IRedisQueueService _redisQueue;
     private readonly IServiceProvider _serviceProvider;
     private readonly ILogger<ListingsIngestionWorker> _logger;
+    private readonly Dictionary<string, int> _failureCount = new();
+    private const int MaxRetriesPerMessage = 3;
 
     public ListingsIngestionWorker(
         IRedisQueueService redisQueue,
@@ -41,6 +43,7 @@ public class ListingsIngestionWorker : BackgroundService
             var result = await mediator.Send(command, cancellationToken);
 
             await _redisQueue.AcknowledgeMessageAsync(batch.MessageId, cancellationToken: cancellationToken);
+            _failureCount.Remove(batch.MessageId);
 
             _logger.LogInformation(
                 "[ListingsIngestionWorker] Batch {MessageId} com {Total} anúncios processado com sucesso. (Sucesso: {ProcessedCount}, Falhas: {FailedCount})",
@@ -49,11 +52,40 @@ public class ListingsIngestionWorker : BackgroundService
                 result.ProcessedCount,
                 result.FailedCount);
 
+            if (result.FailedCount > 0)
+            {
+                _logger.LogWarning(
+                    "[ListingsIngestionWorker] Batch {MessageId} teve {FailedCount} falhas parciais de persistência.",
+                    batch.MessageId,
+                    result.FailedCount);
+            }
+
             return true;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "[ListingsIngestionWorker] Erro ao processar batch {MessageId} do Redis Stream.", batch.MessageId);
+            _failureCount.TryGetValue(batch.MessageId, out var count);
+            count++;
+            _failureCount[batch.MessageId] = count;
+
+            if (count >= MaxRetriesPerMessage)
+            {
+                _logger.LogError(ex,
+                    "[ListingsIngestionWorker] Batch {MessageId} excedeu {Max} tentativas. Descartando (XACK sem reprocessar).",
+                    batch.MessageId,
+                    MaxRetriesPerMessage);
+                await _redisQueue.AcknowledgeMessageAsync(batch.MessageId, cancellationToken: cancellationToken);
+                _failureCount.Remove(batch.MessageId);
+            }
+            else
+            {
+                _logger.LogWarning(ex,
+                    "[ListingsIngestionWorker] Erro ao processar batch {MessageId} do Redis Stream. Tentativa {Count}/{Max}.",
+                    batch.MessageId,
+                    count,
+                    MaxRetriesPerMessage);
+            }
+
             return false;
         }
     }

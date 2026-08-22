@@ -14,7 +14,7 @@ public static class DependencyInjection
         services.AddMediator();
         services.AddSingleton<IVehicleNormalizerService, VehicleNormalizerService>();
         services.AddSingleton<ITimeToSellCalculatorService, TimeToSellCalculatorService>();
-        services.AddSingleton<IFleetProvider, MockFleetProvider>();
+        services.AddSingleton<IFleetProvider, StubFleetProvider>();
         return services;
     }
 }

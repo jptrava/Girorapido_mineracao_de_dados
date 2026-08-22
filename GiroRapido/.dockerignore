@@ -1,0 +1,12 @@
+# Binários e artefatos de build locais
+**/bin/
+**/obj/
+**/publish/
+
+# Pacotes NuGet locais
+**/.nuget/
+
+# Dados de desenvolvimento
+**/*.user
+**/*.suo
+**/.vs/

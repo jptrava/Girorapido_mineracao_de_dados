@@ -54,4 +54,10 @@ public class GiroMetricRepository : IGiroMetricRepository
         await _dbContext.GiroMetrics.AddAsync(giroMetric, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task UpdateAsync(GiroMetric giroMetric, CancellationToken cancellationToken = default)
+    {
+        _dbContext.GiroMetrics.Update(giroMetric);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+    }
 }

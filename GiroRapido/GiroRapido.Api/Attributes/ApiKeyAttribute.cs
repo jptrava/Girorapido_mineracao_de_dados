@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Configuration;
@@ -15,9 +16,9 @@ public class ApiKeyAttribute : Attribute, IAsyncActionFilter
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var configuration = context.HttpContext.RequestServices.GetRequiredService<IConfiguration>();
-        var configuredKey = configuration["ApiKeySettings:SecretKey"] ?? "giro_secret_key_n8n_2026";
+        var configuredKey = configuration["ApiKeySettings:SecretKey"] ?? string.Empty;
 
-        if (!context.HttpContext.Request.Headers.TryGetValue(HeaderName, out var extractedApiKey))
+        if (!context.HttpContext.Request.Headers.TryGetValue(HeaderName, out var extractedApiKey) || string.IsNullOrWhiteSpace(extractedApiKey))
         {
             context.Result = new UnauthorizedObjectResult(new { message = "Cabeçalho X-Api-Key é obrigatório." });
             return;
@@ -25,7 +26,10 @@ public class ApiKeyAttribute : Attribute, IAsyncActionFilter
 
         if (!string.Equals(configuredKey, extractedApiKey.ToString(), StringComparison.Ordinal))
         {
-            context.Result = new UnauthorizedObjectResult(new { message = "API Key inválida." });
+            context.Result = new ObjectResult(new { message = "API Key inválida." })
+            {
+                StatusCode = StatusCodes.Status403Forbidden
+            };
             return;
         }
 
