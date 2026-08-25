@@ -78,6 +78,14 @@ Desktop.ini
 .env.test.local
 .env.production.local
 
-# Prompts
+# Agentic content
 
+.agents/*
+.claude/*
+!.agents/
+!.agents/AGENTS.md
+!.claude/
+!.claude/CLAUDE.md
+CLAUDE.md
+AGENTS.md
 PROMPT/
