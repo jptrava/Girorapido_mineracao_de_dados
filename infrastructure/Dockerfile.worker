@@ -1,0 +1,47 @@
+# ============================================================
+# STAGE 1: Build
+# ============================================================
+FROM mcr.microsoft.com/dotnet/sdk:9.0-alpine AS build
+WORKDIR /src
+
+# Copy solution and project files for layer caching
+COPY GiroRapido.sln .
+COPY apps/backend/src/Domain/Domain.csproj                         apps/backend/src/Domain/
+COPY apps/backend/src/Application/Application.csproj             apps/backend/src/Application/
+COPY apps/backend/src/Infrastructure/Infrastructure.csproj       apps/backend/src/Infrastructure/
+COPY apps/backend/src/Api/Api.csproj                             apps/backend/src/Api/
+COPY apps/data-processing/src/DataProcessing/DataProcessing.csproj apps/data-processing/src/DataProcessing/
+COPY apps/worker/src/Worker/Worker.csproj                         apps/worker/src/Worker/
+COPY apps/backend/tests/GiroRapido.UnitTests.csproj               apps/backend/tests/
+
+# Restore dependencies
+RUN dotnet restore apps/worker/src/Worker/Worker.csproj
+
+# Copy source code
+COPY apps/backend/src/ apps/backend/src/
+COPY apps/data-processing/src/ apps/data-processing/src/
+COPY apps/worker/src/ apps/worker/src/
+
+# Publish Worker
+RUN dotnet publish apps/worker/src/Worker/Worker.csproj \
+    -c Release \
+    -o /app/publish \
+    --no-restore \
+    /p:UseAppHost=false
+
+# ============================================================
+# STAGE 2: Runtime
+# ============================================================
+FROM mcr.microsoft.com/dotnet/runtime:9.0-alpine AS runtime
+WORKDIR /app
+
+# Seguranca: rodar como usuario nao-root
+RUN addgroup -S giro && adduser -S giro -G giro
+USER giro
+
+# Copiar artefatos publicados
+COPY --from=build --chown=giro:giro /app/publish .
+
+ENV DOTNET_ENVIRONMENT=Production
+
+ENTRYPOINT ["dotnet", "Worker.dll"]
