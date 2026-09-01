@@ -1,0 +1,60 @@
+# ============================================================
+# Dockerfile.scraper — Node.js 20 Alpine
+# Stack: Node.js 20 + TypeScript (Playwright headless)
+# Context: raiz do monorepo (build context = ../)
+# ============================================================
+
+# ── STAGE 1: Dependências de produção ──────────────────────
+FROM node:20-alpine AS deps
+WORKDIR /app
+
+# Copia apenas os manifests para aproveitar cache de camadas
+COPY apps/scraper/package*.json ./
+
+# Instala dependências de produção + Playwright (com browsers)
+RUN npm ci --omit=dev && \
+    npx playwright install --with-deps chromium
+
+# ── STAGE 2: Build TypeScript ───────────────────────────────
+FROM node:20-alpine AS build
+WORKDIR /app
+
+COPY apps/scraper/package*.json ./
+RUN npm ci
+
+# Copia fonte e configs
+COPY apps/scraper/tsconfig.json ./
+COPY apps/scraper/src/ ./src/
+
+# Compila TypeScript → dist/
+RUN npm run build
+
+# ── STAGE 3: Runtime ────────────────────────────────────────
+FROM node:20-alpine AS runtime
+WORKDIR /app
+
+# Segurança: usuário não-root
+RUN addgroup -S giro && adduser -S giro -G giro
+
+# Instala dependências nativas do Playwright (Chromium headless)
+RUN apk add --no-cache \
+    chromium \
+    nss \
+    freetype \
+    harfbuzz \
+    ca-certificates \
+    ttf-freefont
+
+# Variável esperada pelo Playwright quando o browser já está instalado no SO
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
+ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium-browser
+
+# Copia node_modules de produção + build compilado
+COPY --from=deps   --chown=giro:giro /app/node_modules ./node_modules
+COPY --from=build  --chown=giro:giro /app/dist         ./dist
+
+USER giro
+
+ENV NODE_ENV=production
+
+ENTRYPOINT ["node", "dist/index.js"]

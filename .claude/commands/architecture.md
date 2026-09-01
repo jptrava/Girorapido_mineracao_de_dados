@@ -1,0 +1,1 @@
+# Varre o repo procurando desvio das convenções (camadas, Mediator, etc.)

@@ -1,47 +1,45 @@
 # ============================================================
-# STAGE 1: Build
+# Dockerfile.worker — Java 21 + Spring Boot (Temurin)
+# Stack: Java 21, Maven, Spring Boot 3
+# Context: raiz do monorepo (build context = ../)
 # ============================================================
-FROM mcr.microsoft.com/dotnet/sdk:9.0-alpine AS build
+
+# ── STAGE 1: Build Maven ─────────────────────────────────────
+FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /src
 
-# Copy solution and project files for layer caching
-COPY GiroRapido.sln .
-COPY apps/backend/src/Domain/Domain.csproj                         apps/backend/src/Domain/
-COPY apps/backend/src/Application/Application.csproj             apps/backend/src/Application/
-COPY apps/backend/src/Infrastructure/Infrastructure.csproj       apps/backend/src/Infrastructure/
-COPY apps/backend/src/Api/Api.csproj                             apps/backend/src/Api/
-COPY apps/data-processing/src/DataProcessing/DataProcessing.csproj apps/data-processing/src/DataProcessing/
-COPY apps/worker/src/Worker/Worker.csproj                         apps/worker/src/Worker/
-COPY apps/backend/tests/GiroRapido.UnitTests.csproj               apps/backend/tests/
+# Instala Maven
+RUN apk add --no-cache maven
 
-# Restore dependencies
-RUN dotnet restore apps/worker/src/Worker/Worker.csproj
+# Copia pom.xml primeiro para cache de dependências Maven
+COPY apps/worker/pom.xml ./apps/worker/
+# Se houver módulo compartilhado, copie também:
+# COPY shared/common/ ./shared/common/
 
-# Copy source code
-COPY apps/backend/src/ apps/backend/src/
-COPY apps/data-processing/src/ apps/data-processing/src/
-COPY apps/worker/src/ apps/worker/src/
+# Baixa dependências (cache de camada isolado do código-fonte)
+RUN mvn -f apps/worker/pom.xml dependency:go-offline -B
 
-# Publish Worker
-RUN dotnet publish apps/worker/src/Worker/Worker.csproj \
-    -c Release \
-    -o /app/publish \
-    --no-restore \
-    /p:UseAppHost=false
+# Copia código-fonte
+COPY apps/worker/src/ ./apps/worker/src/
 
-# ============================================================
-# STAGE 2: Runtime
-# ============================================================
-FROM mcr.microsoft.com/dotnet/runtime:9.0-alpine AS runtime
+# Compila e empacota (sem rodar testes — testes rodam na CI)
+RUN mvn -f apps/worker/pom.xml package -DskipTests -B
+
+# ── STAGE 2: Runtime ────────────────────────────────────────
+FROM eclipse-temurin:21-jre-alpine AS runtime
 WORKDIR /app
 
-# Seguranca: rodar como usuario nao-root
+# Segurança: usuário não-root
 RUN addgroup -S giro && adduser -S giro -G giro
+
+# Copia o JAR publicado
+COPY --from=build --chown=giro:giro \
+    /src/apps/worker/target/*.jar ./worker.jar
+
 USER giro
 
-# Copiar artefatos publicados
-COPY --from=build --chown=giro:giro /app/publish .
+# Ajustes de JVM para container (limita heap ao limite do cgroup)
+ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom"
+ENV SPRING_PROFILES_ACTIVE=production
 
-ENV DOTNET_ENVIRONMENT=Production
-
-ENTRYPOINT ["dotnet", "Worker.dll"]
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar worker.jar"]

@@ -1,0 +1,1 @@
+# Especialista React/TS, componentes e types

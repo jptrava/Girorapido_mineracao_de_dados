@@ -1,0 +1,1 @@
+# Especialista em Worker+API Java/Spring, cobra arquitetura achatada

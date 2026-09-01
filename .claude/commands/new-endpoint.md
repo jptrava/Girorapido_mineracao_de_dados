@@ -1,0 +1,1 @@
+# Scaffold de um novo Controller+Service+Repository na API

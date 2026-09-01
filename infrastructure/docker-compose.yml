@@ -1,3 +1,12 @@
+# ============================================================
+# docker-compose.yml — Ambiente de Desenvolvimento Local
+# Sobe apenas a infraestrutura (Postgres + Redis).
+# Os serviços Java/Node rodam localmente com hot-reload.
+#
+# Uso:
+#   docker compose -f infrastructure/docker-compose.yml up -d
+# ============================================================
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -10,15 +19,27 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d girorapido_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
   redis:
     image: redis:7-alpine
     container_name: girorapido-redis
+    # appendonly yes garante durabilidade básica mesmo em dev
+    command: redis-server --appendonly yes
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     restart: unless-stopped
 
 volumes:

@@ -1,0 +1,1 @@
+# Roda lint/format antes de commit (eslint no scraper/front, checkstyle no Java)
