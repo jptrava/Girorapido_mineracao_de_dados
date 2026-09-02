@@ -159,9 +159,9 @@ GiroRapido/
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                                   MAPEAMENTO DE ATUAÇÃO                                │
 ├───────────────────────────────┬────────────────────────────────────────────────────────┤
-│ PERFIL                        │ DIRETÓRIOS & ESCOPO DE CÓDIGO                         │
+│ PERFIL                        │ DIRETÓRIOS & ESCOPO DE CÓDIGO                          │
 ├───────────────────────────────┼────────────────────────────────────────────────────────┤
-│ 🚀 DevOps / Infraestrutura    │ • infrastructure/ (Dockerfiles, compose, redes)       │
+│ 🚀 DevOps / Infraestrutura    │ • infrastructure/ (Dockerfiles, compose, redes)        │
 │                               │ • Scripts de CI/CD e automação                         │
 │                               │ • Gerenciamento de segredos e .env.example             │
 ├───────────────────────────────┼────────────────────────────────────────────────────────┤
@@ -172,12 +172,12 @@ GiroRapido/
 ├───────────────────────────────┼────────────────────────────────────────────────────────┤
 │ 🧑‍💻 Dev 02 - Leo               │ • apps/scraper/ (Node/TS, pouca sobreposição com Java) │
 │                               │ • apps/frontend/ (apoio pontual, se necessário)        │
-│                               │                                                         │
+│                               │                                                        │
 ├───────────────────────────────┼────────────────────────────────────────────────────────┤
-│ 📊 Dev Dados - Herba          │ • apps/worker/src/.../processing/ (normalização,        │
-│                               │   métricas, GiroScore) — módulos simples, sem padrões   │
-│                               │   corporativos pesados                                  │
-│                               │ • apps/backend/.../Migrations (schema, junto ao time)   │
+│ 📊 Dev Dados - Herba          │ • apps/worker/src/.../processing/ (normalização,       │
+│                               │   métricas, GiroScore) — módulos simples, sem padrões  │
+│                               │   corporativos pesados                                 │
+│                               │ • apps/backend/.../Migrations (schema, junto ao time)  │
 ├───────────────────────────────┼────────────────────────────────────────────────────────┤
 │ 🎨 Frontend (todos, com apoio)│ • apps/frontend/src/ (Componentes, Páginas, CSS)       │
 │                               │ • apps/frontend/src/services/api.ts (Endpoints Axios)  │
@@ -199,6 +199,8 @@ GiroRapido/
 ---
 
 ### Opção 1: Modo Produção Completo via Docker Compose (Recomendado)
+
+**OBS: com docker-compose não é necessário preencher cada .env individualmente no serviços, e vice-versa**
 
 Sobe todos os serviços (Postgres 16, Redis 7, Scraper, Backend API e Worker) com health checks automáticos:
 
