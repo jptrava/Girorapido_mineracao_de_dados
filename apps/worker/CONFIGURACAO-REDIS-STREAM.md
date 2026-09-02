@@ -71,5 +71,11 @@ public class ListingsIngestionJob {
 
 Injeção de .env
 
-1. Carregar com shell antes `export $(grep -v '^#' .env | xargs)`
-2. Rodar `mvn spring-boot:run`
+(rodar o postgres e redis caso estejam parados)
+1. docker compose -f infrastructure/docker-compose.yml up -d postgres redis
+2. export $(grep -v '^#' .env | xargs)
+3. mvn spring-boot:run
+
+## Rodando todos os containers
+
+1. docker compose -f infrastructure/docker-compose.yml up -d
