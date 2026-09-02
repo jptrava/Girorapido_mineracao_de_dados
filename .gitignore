@@ -80,3 +80,5 @@ Desktop.ini
 !**/.env.example
 
 PROMPT/
+
+.gitkeep
