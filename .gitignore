@@ -35,6 +35,14 @@ project.assets.json
 packages/
 *.nupkg
 
+## Java / Maven Build Outputs
+target/
+*.class
+*.jar
+!**/src/**/*.jar
+hs_err_pid*
+replay_pid*
+
 ## Node / Frontend / Tooling Caches & Builds
 node_modules/
 dist/
