@@ -51,7 +51,23 @@ apps/worker/src/main/java/com/girorapido/worker/processing/
 - A constante de suavização evita divisão por zero ou scores absurdos quando `average_days_on_lot` é muito baixo (poucos dados). Testar com dados reais antes de fixar os pesos.
 - **Esse é o ponto onde mais vale iteração** — não precisa acertar de primeira, é esperado ajustar a fórmula depois de ver a Tier List real com dados de mercado.
 
-### 3. Contrato de dados (payload do Scraper)
+### 3. Expansão do schema `model_market_metrics` (nova demanda — dashboard)
+
+A tela principal do dashboard (Ranking de Giro por Modelo) precisa de campos e de um modelo de agregação que a tabela atual não cobre. Isso é uma **nova migration Flyway** no schema do Worker, e a lógica de preenchimento desses campos entra no `GiroEngineJob`/`processing/metrics/` junto com o que já foi mapeado na seção 2.
+
+**Campos que faltam:**
+- `brand` e `model` separados (hoje existe só `normalized_model` único, ex: "Chevrolet Onix" junto). Avaliar com o Dev 02 se isso significa dividir o campo existente ou adicionar dois novos.
+- `sample_size` — quantidade de anúncios finalizados (SOLD) que entraram na média do período.
+- `avg_price` — preço médio dos anúncios daquele modelo no período.
+- Suporte a **período selecionável**, ao invés de só janelas fixas de 7/30 dias: a tela permite escolher "Atual (30 dias)", "Esta semana", "Este mês", "Mês passado". Isso muda a agregação de "uma linha por modelo/região sempre atualizada" para "uma linha por modelo/região/período", recalculada e mantendo histórico dos períodos fechados (não só o mais recente).
+- Sinalização de amostra pequena: a tela precisa indicar quando `sample_size < 3` (ex: "amostra pequena"), então esse threshold deve ficar em algum lugar acessível (constante ou campo calculado).
+
+**Decisões em aberto (alinhar com Dev 02 antes de migrar):**
+1. Divide `normalized_model` em `brand` + `model`, ou mantém como está e adiciona os dois novos campos por cima?
+2. Como fica o cálculo de "variação vs. período anterior" — é um campo persistido na tabela, ou calculado on-the-fly pela API comparando duas linhas (período atual vs. anterior)? Recomendo calculado na API (menos duplicação, mais simples de manter), mas confirmar.
+3. Estratégia de armazenamento de períodos históricos (uma linha por período fechado) muda o `DELETE+INSERT` que tínhamos combinado antes — precisa virar um INSERT append-only por período, sem apagar o histórico. Rever isso ao implementar.
+
+### 4. Contrato de dados (payload do Scraper)
 
 - Hoje existe um DTO provisório (`RawListingPayload`) com um chute dos campos mínimos: `externalId`, `portal`, `model` (bruto), `price`, `location`, `seenAt`.
 - **Ação necessária:** validar com quem está no Scraper (Node/TS) se esse é de fato o formato real que vem do OLX/Webmotors, ou se precisa de campos adicionais (ex: ano do veículo, quilometragem — que podem ajudar a normalização a ser mais precisa).
@@ -77,3 +93,6 @@ apps/worker/src/main/java/com/girorapido/worker/processing/
 2. Qual o critério de corte quando o fuzzy match não tem confiança suficiente?
 3. Quais campos exatos o Scraper realmente envia (validar contrato real vs. o DTO provisório)?
 4. Pesos iniciais da fórmula de `RankingScore` — quem valida se o resultado "faz sentido" pro negócio?
+5. `brand`/`model` separados ou campos novos além do `normalized_model` existente?
+6. `variação vs. período anterior` calculada na API ou persistida na tabela?
+7. Confirmar a mudança de estratégia de escrita (append-on ly por período em vez de recalcular a linha mais recente)
