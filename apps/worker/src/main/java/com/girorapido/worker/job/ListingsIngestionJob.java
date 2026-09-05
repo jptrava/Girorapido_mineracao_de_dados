@@ -1,14 +1,11 @@
 package com.girorapido.worker.job;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.girorapido.worker.dto.RawListingPayload;
 import com.girorapido.worker.entity.DealerListing;
 import com.girorapido.worker.repository.DealerListingRepository;
-import org.springframework.data.redis.connection.stream.Consumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
-import org.springframework.data.redis.connection.stream.ReadOffset;
-import org.springframework.data.redis.connection.stream.StreamOffset;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.stream.StreamListener;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -17,36 +14,15 @@ import java.util.Optional;
 @Component
 public class ListingsIngestionJob {
 
-    private final RedisTemplate<String, String> redisTemplate;
+    private final Logger logger = LoggerFactory.getLogger(ListingsIngestionJob.class);
+
     private final DealerListingRepository dealerListingRepository;
 
-    private final String streamName;
-    private final String consumerGroup;
-    private final String consumerName;
-
-    public ListingsIngestionJob(RedisTemplate<String, String> redisTemplate, DealerListingRepository dealerListingRepository) {
-        this.redisTemplate = redisTemplate;
+    public ListingsIngestionJob(DealerListingRepository dealerListingRepository) {
         this.dealerListingRepository = dealerListingRepository;
-
-        this.streamName = "listings";
-        this.consumerGroup = "listing-workers";
-        this.consumerName = "worker-1";
     }
 
-    public void process() {
-
-        var records = redisTemplate.opsForStream().read(Consumer.from(consumerGroup, consumerName), StreamOffset.create(streamName, ReadOffset.lastConsumed()));
-
-        if (records == null || records.isEmpty()) {
-            return;
-        }
-
-        for (MapRecord<String, String, String> record : records) {
-            processRecord(record);
-        }
-    }
-
-    private void processRecord(MapRecord<String, String, String> record) {
+    public void process(MapRecord<String, String, String> record) {
 
         RawListingPayload payload = deserialize(record);
 
@@ -56,23 +32,18 @@ public class ListingsIngestionJob {
 
         if (existingListing.isPresent()) {
             DealerListing listing = existingListing.get();
-            listing.markSeen(now);
+            listing.updateFrom(payload, now);
             dealerListingRepository.save(listing);
         } else {
-            DealerListing listing = DealerListing.create(payload.externalId(), payload.portal(), payload.model(), payload.price(), payload.location(), now);
+            DealerListing listing = DealerListing.create(payload.externalId(), payload.portal(), payload.model(), payload.price(), payload.location(), payload.seenAt());
             dealerListingRepository.save(listing);
         }
 
-        redisTemplate.opsForStream().acknowledge(streamName, consumerGroup, record.getId());
+        logger.info("Message saved in database: {}", record);
     }
 
     private RawListingPayload deserialize(MapRecord<String, String, String> record) {
-        /*
-         * Temporariamente simplificado.
-         *
-         * Aqui posteriormente vamos transformar
-         * o payload Redis -> RawListingPayload.
-         */
+        // TODO: posteriormente alinhar com o payload necessário caso haja mudanças
         return new RawListingPayload(
                 record.getValue().get("externalId"),
                 record.getValue().get("portal"),

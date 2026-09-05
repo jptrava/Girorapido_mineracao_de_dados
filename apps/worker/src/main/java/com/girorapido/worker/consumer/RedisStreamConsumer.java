@@ -1,5 +1,6 @@
 package com.girorapido.worker.consumer;
 
+import com.girorapido.worker.job.ListingsIngestionJob;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import jakarta.annotation.PostConstruct;
@@ -29,10 +30,12 @@ public class RedisStreamConsumer {
     private String CONSUMER_NAME;
 
     private final StringRedisTemplate redisTemplate;
+    private final ListingsIngestionJob listingsIngestionJob;
 
     private StreamMessageListenerContainer<String, MapRecord<String, String, String>> container;
 
-    public RedisStreamConsumer(StringRedisTemplate redisTemplate) {
+    public RedisStreamConsumer(StringRedisTemplate redisTemplate, ListingsIngestionJob listingsIngestionJob) {
+        this.listingsIngestionJob = listingsIngestionJob;
         this.redisTemplate = redisTemplate;
     }
 
@@ -60,10 +63,7 @@ public class RedisStreamConsumer {
         try {
             logger.info("Redis Stream message received. id={}, message={}", message.getId(), message);
 
-            // TODO: processar a mensagem aqui
-            // Recomendado: usar threads em processamento pesado que permita paralelismo
-
-            // TODO: salvar no banco de dados Postgres no final do processamento
+            listingsIngestionJob.process(message);
 
             acknowledge(message);
         } catch (Exception e) {

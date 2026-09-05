@@ -1,5 +1,6 @@
 package com.girorapido.worker.entity;
 
+import com.girorapido.worker.dto.RawListingPayload;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -47,14 +48,7 @@ public class DealerListing {
     protected DealerListing() {
     }
 
-    public static DealerListing create(
-            String externalId,
-            String portal,
-            String normalizedModel,
-            BigDecimal price,
-            String location,
-            Instant seenAt
-    ) {
+    public static DealerListing create(String externalId, String portal, String normalizedModel, BigDecimal price, String location, Instant seenAt) {
         DealerListing listing = new DealerListing();
 
         listing.externalId = externalId;
@@ -70,7 +64,33 @@ public class DealerListing {
         return listing;
     }
 
-    public void markSeen(Instant seenAt) {
+    public void updateFrom(RawListingPayload payload, Instant seenAt) {
+        this.normalizedModel = payload.model();
+        this.price = payload.price();
+        this.location = payload.location();
         this.lastSeenAt = seenAt;
+        // TODO: No futuro, registrar a evolução de preço do anúncio em uma tabela própria (ex.: listing_price_history).
+        // Por enquanto, mantemos somente o preço atual em listings.
     }
+
+    public void markSold(Instant soldAt) {
+        this.status = ListingStatus.SOLD;
+        this.soldAt = soldAt;
+    }
+
+    public void markGhost() {
+        this.isGhost = true;
+    }
+
+    public UUID getId()               { return id; }
+    public String getExternalId()     { return externalId; }
+    public String getPortal()         { return portal; }
+    public String getNormalizedModel(){ return normalizedModel; }
+    public BigDecimal getPrice()      { return price; }
+    public String getLocation()       { return location; }
+    public Instant getFirstSeenAt()   { return firstSeenAt; }
+    public Instant getLastSeenAt()    { return lastSeenAt; }
+    public ListingStatus getStatus()  { return status; }
+    public Instant getSoldAt()        { return soldAt; }
+    public boolean isGhost()          { return isGhost; }
 }

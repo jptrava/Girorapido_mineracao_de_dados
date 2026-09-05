@@ -1,5 +1,6 @@
 package com.girorapido.worker.consumer;
 
+import com.girorapido.worker.repository.DealerListingRepository;
 import com.redis.testcontainers.RedisContainer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -7,32 +8,34 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.RecordId;
-import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
-import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 
 /**
  * Testes de integração do {@link RedisStreamConsumer} usando um Redis real
  * provisionado pelo Testcontainers.
  *
- * <p>O consumer é iniciado via {@code @PostConstruct} no contexto Spring,
- * portanto basta publicar mensagens no stream e verificar o comportamento
- * esperado (ACK das mensagens).
+ * <p>O consumer é iniciado via {@code @PostConstruct} no contexto Spring.
+ * O {@link DealerListingRepository} é mockado para isolar o Redis do banco.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -40,21 +43,36 @@ import static org.awaitility.Awaitility.await;
 @DisplayName("RedisStreamConsumer – integração")
 class RedisStreamConsumerIntegrationTest {
 
-    static final String STREAM_KEY   = "test-stream";
-    static final String GROUP_NAME   = "test-group";
+    static final String STREAM_KEY    = "test-stream";
+    static final String GROUP_NAME    = "test-group";
     static final String CONSUMER_NAME = "test-consumer";
 
     @Container
     static final RedisContainer REDIS =
             new RedisContainer(DockerImageName.parse("redis:7-alpine"));
 
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES =
+            new PostgreSQLContainer<>(DockerImageName.parse("postgres:16-alpine"))
+                    .withDatabaseName("girorapido_test")
+                    .withUsername("test")
+                    .withPassword("test");
+
     @DynamicPropertySource
-    static void redisProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.data.redis.url", REDIS::getRedisURI);
-        registry.add("app.redis.stream-name",  () -> STREAM_KEY);
-        registry.add("app.redis.consumer-group", () -> GROUP_NAME);
-        registry.add("app.redis.consumer-name",  () -> CONSUMER_NAME);
+    static void containerProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.data.redis.url",      REDIS::getRedisURI);
+        registry.add("app.redis.stream-name",       () -> STREAM_KEY);
+        registry.add("app.redis.consumer-group",    () -> GROUP_NAME);
+        registry.add("app.redis.consumer-name",     () -> CONSUMER_NAME);
+        registry.add("spring.datasource.url",       POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username",  POSTGRES::getUsername);
+        registry.add("spring.datasource.password",  POSTGRES::getPassword);
+        registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
     }
+
+    /** Mock do repositório: evita chamar banco real e isola o teste de Redis. */
+    @MockBean
+    private DealerListingRepository dealerListingRepository;
 
     @Autowired
     private StringRedisTemplate redisTemplate;
@@ -67,7 +85,7 @@ class RedisStreamConsumerIntegrationTest {
     // ------------------------------------------------------------------ //
 
     @BeforeEach
-    void createGroupIfNeeded() {
+    void setUp() {
         // O RedisStreamInitializer já cria o grupo ao subir o contexto;
         // este bloco é apenas uma garantia caso o contexto seja compartilhado.
         try {
@@ -75,6 +93,12 @@ class RedisStreamConsumerIntegrationTest {
         } catch (Exception ignored) {
             // BUSYGROUP – grupo já existe, sem problema
         }
+
+        // Stub padrão: nenhuma listagem existente no banco (evita NPE no job)
+        when(dealerListingRepository.findByPortalAndExternalId(anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(dealerListingRepository.save(org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(inv -> inv.getArgument(0));
     }
 
     @AfterEach

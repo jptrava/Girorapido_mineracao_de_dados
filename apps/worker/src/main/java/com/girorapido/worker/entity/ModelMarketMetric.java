@@ -32,4 +32,12 @@ public class ModelMarketMetric {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    public ModelMarketMetricId getId()        { return id; }
+    public BigDecimal getAverageDaysOnLot()   { return averageDaysOnLot; }
+    public Integer getActiveListingsCount()   { return activeListingsCount; }
+    public Integer getSoldLast7Days()         { return soldLast7Days; }
+    public Integer getSoldLast30Days()        { return soldLast30Days; }
+    public BigDecimal getRankingScore()       { return rankingScore; }
+    public Instant getUpdatedAt()             { return updatedAt; }
 }
