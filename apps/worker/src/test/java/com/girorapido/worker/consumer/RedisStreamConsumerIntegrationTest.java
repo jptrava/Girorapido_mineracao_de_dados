@@ -70,9 +70,12 @@ class RedisStreamConsumerIntegrationTest {
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
     }
 
-    /** Mock do repositório: evita chamar banco real e isola o teste de Redis. */
+    /** Mocks dos repositórios JPA: isolam o Redis do banco de dados. */
     @MockBean
     private DealerListingRepository dealerListingRepository;
+
+    @MockBean
+    private com.girorapido.worker.repository.ModelMarketMetricRepository modelMarketMetricRepository;
 
     @Autowired
     private StringRedisTemplate redisTemplate;
