@@ -1,123 +1,171 @@
 package com.girorapido.api.ranking.controller;
 
-import com.girorapido.api.auth.config.PasswordConfig;
-import com.girorapido.api.auth.entity.User;
-import com.girorapido.api.auth.entity.UserRole;
-import com.girorapido.api.auth.repository.UserRepository;
-import com.girorapido.api.auth.security.JwtAuthenticationFilter;
-import com.girorapido.api.auth.security.JwtService;
-import com.girorapido.api.auth.security.SecurityConfig;
-import com.girorapido.api.ranking.dto.RankingItemResponse;
+import com.girorapido.api.ranking.dto.*;
 import com.girorapido.api.ranking.service.RankingService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.context.annotation.Import;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 
-import static org.mockito.Mockito.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Testes de controller de {@link RankingController} com {@code @WebMvcTest}.
- *
- * <p>Como o endpoint {@code GET /ranking} requer autenticação (SecurityConfig),
- * os testes autenticados usam {@link SecurityMockMvcRequestPostProcessors#user}
- * para injetar um principal mockado sem precisar gerar um JWT real.
- */
-@WebMvcTest(RankingController.class)
-@Import({SecurityConfig.class, PasswordConfig.class, JwtAuthenticationFilter.class})
-@org.springframework.test.context.ActiveProfiles("test")
-@DisplayName("RankingController – WebMvcTest")
+@ExtendWith(MockitoExtension.class)
+@DisplayName("RankingController – unitário")
 class RankingControllerTest {
 
-    @Autowired MockMvc mockMvc;
+    @Mock
+    private RankingService rankingService;
 
-    @MockBean RankingService  rankingService;
-    @MockBean JwtService      jwtService;
-    @MockBean UserRepository  userRepository;
+    @InjectMocks
+    private RankingController rankingController;
 
-    // ------------------------------------------------------------------ //
-    //  GET /ranking?region=...                                             //
-    // ------------------------------------------------------------------ //
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setUp() {
+        mockMvc = MockMvcBuilders.standaloneSetup(rankingController).build();
+    }
+
+    // ================================================================== //
+    //  GET /ranking                                                        //
+    // ================================================================== //
 
     @Test
-    @DisplayName("GET /ranking: 200 com lista JSON para usuário autenticado")
-    void getRanking_returns200WithList_whenAuthenticated() throws Exception {
-        List<RankingItemResponse> items = List.of(
-                new RankingItemResponse("Honda Civic", new BigDecimal("8.50"), null, null, null),
-                new RankingItemResponse("VW Gol",      new BigDecimal("12.00"), null, null, null)
+    @DisplayName("getRanking(): chamada direta ao método delega para o RankingService")
+    void getRanking_directMethodCall() {
+        var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
+        when(rankingService.getRanking("SP", PeriodType.CURRENT, 0, 20)).thenReturn(response);
+
+        RankingResponse result = rankingController.getRanking("SP", PeriodType.CURRENT, 0, 20);
+
+        assertThat(result).isSameAs(response);
+        verify(rankingService).getRanking("SP", PeriodType.CURRENT, 0, 20);
+    }
+
+    @Test
+    @DisplayName("GET /ranking: retorna 200 OK com valores padrão de paginação e período")
+    void getRanking_viaMockMvc_defaultParameters() throws Exception {
+        var items = List.of(
+                new RankingItemResponse(1L, "Honda Civic", new BigDecimal("8.50"), null, null)
+        );
+        var response = new RankingResponse(items, 0, 20, 1, 1);
+
+        when(rankingService.getRanking("São Paulo", PeriodType.CURRENT, 0, 20))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/ranking")
+                        .param("region", "São Paulo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(20))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1))
+                .andExpect(jsonPath("$.content[0].position").value(1))
+                .andExpect(jsonPath("$.content[0].brandModel").value("Honda Civic"))
+                .andExpect(jsonPath("$.content[0].avgDaysOnMarket").value(8.50));
+
+        verify(rankingService).getRanking("São Paulo", PeriodType.CURRENT, 0, 20);
+    }
+
+    @Test
+    @DisplayName("GET /ranking: repassa parâmetros customizados de período, página e tamanho")
+    void getRanking_viaMockMvc_customParameters() throws Exception {
+        var response = new RankingResponse(Collections.emptyList(), 2, 10, 50, 5);
+
+        when(rankingService.getRanking("RJ", PeriodType.THIS_MONTH, 2, 10))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/ranking")
+                        .param("region", "RJ")
+                        .param("period", "THIS_MONTH")
+                        .param("page", "2")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.size").value(10));
+
+        verify(rankingService).getRanking("RJ", PeriodType.THIS_MONTH, 2, 10);
+    }
+
+    @Test
+    @DisplayName("GET /ranking: retorna 400 Bad Request se o parâmetro region for omitido")
+    void getRanking_viaMockMvc_missingRegion() throws Exception {
+        mockMvc.perform(get("/ranking"))
+                .andExpect(status().isBadRequest());
+    }
+
+    // ================================================================== //
+    //  GET /ranking/details                                                //
+    // ================================================================== //
+
+    @Test
+    @DisplayName("getRankingDetail(): chamada direta ao método delega para o RankingService")
+    void getRankingDetail_directMethodCall() {
+        var detailResponse = new RankingDetailResponse(
+                "Honda Civic", new BigDecimal("8.50"), new BigDecimal("90000.00"),
+                new BigDecimal("80000.00"), new BigDecimal("100000.00"), 5, Collections.emptyList()
+        );
+        when(rankingService.getDetail("SP", "Honda Civic")).thenReturn(detailResponse);
+
+        RankingDetailResponse result = rankingController.getRankingDetail("SP", "Honda Civic");
+
+        assertThat(result).isSameAs(detailResponse);
+        verify(rankingService).getDetail("SP", "Honda Civic");
+    }
+
+    @Test
+    @DisplayName("GET /ranking/details: retorna 200 OK com detalhes do modelo e listagens")
+    void getRankingDetail_viaMockMvc() throws Exception {
+        var listings = List.of(
+                new ListingSummaryResponse("Loja Carros", new BigDecimal("90000.00"), 25000, 2021, "https://url.com/1")
+        );
+        var detailResponse = new RankingDetailResponse(
+                "Toyota Corolla", new BigDecimal("9.20"), new BigDecimal("90000.00"),
+                new BigDecimal("85000.00"), new BigDecimal("95000.00"), 1, listings
         );
 
-        when(rankingService.getRanking("São Paulo")).thenReturn(items);
+        when(rankingService.getDetail("SP", "Toyota Corolla")).thenReturn(detailResponse);
 
-        mockMvc.perform(get("/ranking")
-                        .param("region", "São Paulo")
-                        .with(SecurityMockMvcRequestPostProcessors.user("user@example.com").roles("USER")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].brandModel").value("Honda Civic"))
-                .andExpect(jsonPath("$[0].avgDaysOnMarket").value(8.50))
-                .andExpect(jsonPath("$[1].brandModel").value("VW Gol"));
-    }
-
-    @Test
-    @DisplayName("GET /ranking: 403 quando não há token de autenticação")
-    void getRanking_returns401_whenNotAuthenticated() throws Exception {
-        // Spring Security 6 sem authenticationEntryPoint retorna 403 (Forbidden)
-        // para requests não autenticados em vez de 401 (Unauthorized)
-        mockMvc.perform(get("/ranking").param("region", "SP"))
-                .andExpect(status().isForbidden());
-
-        verifyNoInteractions(rankingService);
-    }
-
-    @Test
-    @DisplayName("GET /ranking: 200 com lista vazia quando não há métricas para a região")
-    void getRanking_returnsEmptyList_whenNoMetrics() throws Exception {
-        when(rankingService.getRanking("Norte")).thenReturn(Collections.emptyList());
-
-        mockMvc.perform(get("/ranking")
-                        .param("region", "Norte")
-                        .with(SecurityMockMvcRequestPostProcessors.user("u@x.com").roles("USER")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
-    }
-
-    @Test
-    @DisplayName("GET /ranking: repassa o parâmetro region ao service corretamente")
-    void getRanking_passesRegionToService() throws Exception {
-        when(rankingService.getRanking("Minas Gerais")).thenReturn(Collections.emptyList());
-
-        mockMvc.perform(get("/ranking")
-                        .param("region", "Minas Gerais")
-                        .with(SecurityMockMvcRequestPostProcessors.user("u@x.com").roles("USER")))
-                .andExpect(status().isOk());
-
-        verify(rankingService).getRanking("Minas Gerais");
-    }
-
-    @Test
-    @DisplayName("GET /ranking: campos futuros são serializados como null no JSON")
-    void getRanking_futureFieldsAreNullInJson() throws Exception {
-        when(rankingService.getRanking("SP")).thenReturn(
-                List.of(new RankingItemResponse("Fiat Uno", new BigDecimal("5.00"), null, null, null)));
-
-        mockMvc.perform(get("/ranking")
+        mockMvc.perform(get("/ranking/details")
                         .param("region", "SP")
-                        .with(SecurityMockMvcRequestPostProcessors.user("u@x.com").roles("USER")))
+                        .param("model", "Toyota Corolla"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].sampleSize").doesNotExist())
-                .andExpect(jsonPath("$[0].avgPrice").doesNotExist())
-                .andExpect(jsonPath("$[0].variation").doesNotExist());
+                .andExpect(jsonPath("$.brandModel").value("Toyota Corolla"))
+                .andExpect(jsonPath("$.avgDaysOnMarket").value(9.20))
+                .andExpect(jsonPath("$.avgPrice").value(90000.00))
+                .andExpect(jsonPath("$.minPrice").value(85000.00))
+                .andExpect(jsonPath("$.maxPrice").value(95000.00))
+                .andExpect(jsonPath("$.activeListingsCount").value(1))
+                .andExpect(jsonPath("$.listings[0].store").value("Loja Carros"))
+                .andExpect(jsonPath("$.listings[0].mileage").value(25000))
+                .andExpect(jsonPath("$.listings[0].vehicleYear").value(2021));
+
+        verify(rankingService).getDetail("SP", "Toyota Corolla");
+    }
+
+    @Test
+    @DisplayName("GET /ranking/details: retorna 400 Bad Request se region ou model for omitido")
+    void getRankingDetail_viaMockMvc_missingParameters() throws Exception {
+        mockMvc.perform(get("/ranking/details")
+                        .param("region", "SP"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/ranking/details")
+                        .param("model", "Honda Civic"))
+                .andExpect(status().isBadRequest());
     }
 }

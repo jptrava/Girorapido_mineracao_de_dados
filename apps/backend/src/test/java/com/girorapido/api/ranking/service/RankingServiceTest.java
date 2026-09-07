@@ -1,8 +1,11 @@
 package com.girorapido.api.ranking.service;
 
-import com.girorapido.api.ranking.dto.RankingItemResponse;
+import com.girorapido.api.ranking.dto.*;
+import com.girorapido.api.ranking.entity.Listing;
+import com.girorapido.api.ranking.entity.ListingStatus;
 import com.girorapido.api.ranking.entity.ModelMarketMetric;
 import com.girorapido.api.ranking.entity.ModelMarketMetricId;
+import com.girorapido.api.ranking.repository.ListingRepository;
 import com.girorapido.api.ranking.repository.ModelMarketMetricRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -10,182 +13,265 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /**
  * Testes unitários de {@link RankingService} com Mockito.
  *
- * <p>{@link ModelMarketMetric} e {@link ModelMarketMetricId} têm construtores
- * {@code protected}, por isso as fixtures são criadas via reflexão.
+ * <p>{@link ModelMarketMetric} e {@link Listing} têm construtores {@code protected},
+ * por isso as fixtures são criadas via reflexão.
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("RankingService – unitário")
 class RankingServiceTest {
 
-    @Mock
-    ModelMarketMetricRepository repository;
+    @Mock ModelMarketMetricRepository metricRepository;
+    @Mock ListingRepository           listingRepository;
 
-    @InjectMocks
-    RankingService rankingService;
+    @InjectMocks RankingService rankingService;
 
-    // ------------------------------------------------------------------ //
+    // ================================================================== //
     //  Helpers de fixture                                                  //
-    // ------------------------------------------------------------------ //
+    // ================================================================== //
 
-    /**
-     * Cria um {@link ModelMarketMetric} via reflexão, já que o construtor é protected.
-     */
-    private static ModelMarketMetric buildMetric(String normalizedModel, String location, BigDecimal avgDays) {
+    private static ModelMarketMetric buildMetric(String model, String location, BigDecimal avgDays) {
         try {
-            // --- ModelMarketMetricId ---
-            var idCtor = ModelMarketMetricId.class.getDeclaredConstructor();
-            idCtor.setAccessible(true);
-            var id = (ModelMarketMetricId) idCtor.newInstance();
+            var id = new ModelMarketMetricId(model, location);
 
-            var modelField = ModelMarketMetricId.class.getDeclaredField("normalizedModel");
-            modelField.setAccessible(true);
-            modelField.set(id, normalizedModel);
-
-            var locationField = ModelMarketMetricId.class.getDeclaredField("location");
-            locationField.setAccessible(true);
-            locationField.set(id, location);
-
-            // --- ModelMarketMetric ---
             var metricCtor = ModelMarketMetric.class.getDeclaredConstructor();
             metricCtor.setAccessible(true);
-            var metric = (ModelMarketMetric) metricCtor.newInstance();
-
-            var idField = ModelMarketMetric.class.getDeclaredField("id");
-            idField.setAccessible(true);
-            idField.set(metric, id);
-
-            var avgField = ModelMarketMetric.class.getDeclaredField("averageDaysOnLot");
-            avgField.setAccessible(true);
-            avgField.set(metric, avgDays);
-
-            var activeField = ModelMarketMetric.class.getDeclaredField("activeListingsCount");
-            activeField.setAccessible(true);
-            activeField.set(metric, 10);
-
-            var sold7Field = ModelMarketMetric.class.getDeclaredField("soldLast7Days");
-            sold7Field.setAccessible(true);
-            sold7Field.set(metric, 3);
-
-            var sold30Field = ModelMarketMetric.class.getDeclaredField("soldLast30Days");
-            sold30Field.setAccessible(true);
-            sold30Field.set(metric, 5);
-
-            var scoreField = ModelMarketMetric.class.getDeclaredField("rankingScore");
-            scoreField.setAccessible(true);
-            scoreField.set(metric, new BigDecimal("3.8000"));
-
-            var updatedAtField = ModelMarketMetric.class.getDeclaredField("updatedAt");
-            updatedAtField.setAccessible(true);
-            updatedAtField.set(metric, Instant.now());
-
-            return metric;
-
+            var m = (ModelMarketMetric) metricCtor.newInstance();
+            set(m, ModelMarketMetric.class, "id", id);
+            set(m, ModelMarketMetric.class, "averageDaysOnLot", avgDays);
+            set(m, ModelMarketMetric.class, "activeListingsCount", 5);
+            set(m, ModelMarketMetric.class, "soldLast7Days", 1);
+            set(m, ModelMarketMetric.class, "soldLast30Days", 3);
+            set(m, ModelMarketMetric.class, "rankingScore", new BigDecimal("1.8"));
+            set(m, ModelMarketMetric.class, "updatedAt", Instant.now());
+            return m;
         } catch (Exception e) {
-            throw new RuntimeException("Falha ao criar fixture de ModelMarketMetric via reflexão", e);
+            throw new RuntimeException(e);
         }
     }
 
-    // ------------------------------------------------------------------ //
+    private static Listing buildListing(String model, String location, BigDecimal price,
+                                        String store, Integer mileage, Integer year) {
+        try {
+            var ctor = Listing.class.getDeclaredConstructor();
+            ctor.setAccessible(true);
+            var l = (Listing) ctor.newInstance();
+            set(l, Listing.class, "normalizedModel", model);
+            set(l, Listing.class, "location", location);
+            set(l, Listing.class, "price", price);
+            set(l, Listing.class, "store", store);
+            set(l, Listing.class, "mileage", mileage);
+            set(l, Listing.class, "vehicleYear", year);
+            set(l, Listing.class, "originalUrl", "https://example.com/" + model);
+            set(l, Listing.class, "status", ListingStatus.ACTIVE);
+            set(l, Listing.class, "ghost", false);
+            set(l, Listing.class, "firstSeenAt", Instant.now());
+            set(l, Listing.class, "lastSeenAt", Instant.now());
+            return l;
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static void set(Object obj, Class<?> clazz, String field, Object value) throws Exception {
+        var f = clazz.getDeclaredField(field);
+        f.setAccessible(true);
+        f.set(obj, value);
+    }
+
+    // ================================================================== //
     //  getRanking()                                                        //
-    // ------------------------------------------------------------------ //
+    // ================================================================== //
 
     @Test
-    @DisplayName("getRanking(): retorna lista mapeada corretamente a partir do repositório")
-    void getRanking_returnsMappedList() {
-        ModelMarketMetric metric = buildMetric("Honda Civic", "São Paulo", new BigDecimal("8.50"));
+    @DisplayName("getRanking(): mapeia métricas para RankingItemResponse com posição correta")
+    void getRanking_mapsMetricsWithCorrectPosition() {
+        var m1 = buildMetric("Honda Civic", "SP", new BigDecimal("8.50"));
+        var m2 = buildMetric("VW Gol",      "SP", new BigDecimal("12.00"));
+        var page = new PageImpl<>(List.of(m1, m2), PageRequest.of(0, 20), 2);
 
-        when(repository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc("São Paulo"))
-                .thenReturn(List.of(metric));
+        when(metricRepository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
+                eq("SP"), any())).thenReturn(page);
 
-        List<RankingItemResponse> result = rankingService.getRanking("São Paulo");
+        RankingResponse result = rankingService.getRanking("SP", PeriodType.CURRENT, 0, 20);
 
-        assertThat(result).hasSize(1);
-        RankingItemResponse item = result.get(0);
-        assertThat(item.brandModel()).isEqualTo("Honda Civic");
-        assertThat(item.avgDaysOnMarket()).isEqualByComparingTo("8.50");
+        assertThat(result.content()).hasSize(2);
+        assertThat(result.content().get(0).position()).isEqualTo(1);
+        assertThat(result.content().get(0).brandModel()).isEqualTo("Honda Civic");
+        assertThat(result.content().get(0).avgDaysOnMarket()).isEqualByComparingTo("8.50");
+        assertThat(result.content().get(1).position()).isEqualTo(2);
+        assertThat(result.content().get(1).brandModel()).isEqualTo("VW Gol");
     }
 
     @Test
-    @DisplayName("getRanking(): campos futuros (sampleSize, avgPrice, variation) são null")
+    @DisplayName("getRanking(): campos futuros (sampleSize, avgPrice) são null")
     void getRanking_futureFieldsAreNull() {
-        ModelMarketMetric metric = buildMetric("Honda Civic", "São Paulo", new BigDecimal("8.50"));
+        var m = buildMetric("Fiat Uno", "RJ", new BigDecimal("5.00"));
+        var page = new PageImpl<>(List.of(m), PageRequest.of(0, 20), 1);
 
-        when(repository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc("São Paulo"))
-                .thenReturn(List.of(metric));
+        when(metricRepository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
+                any(), any())).thenReturn(page);
 
-        RankingItemResponse item = rankingService.getRanking("São Paulo").get(0);
+        RankingItemResponse item = rankingService.getRanking("RJ", PeriodType.CURRENT, 0, 20).content().get(0);
 
         assertThat(item.sampleSize()).isNull();
         assertThat(item.avgPrice()).isNull();
-        assertThat(item.variation()).isNull();
     }
 
     @Test
-    @DisplayName("getRanking(): retorna lista vazia quando repositório não encontra resultados")
-    void getRanking_returnsEmptyList_whenNoResults() {
-        when(repository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc("Amazonas"))
-                .thenReturn(Collections.emptyList());
+    @DisplayName("getRanking(): retorna paginação correta na RankingResponse")
+    void getRanking_returnsPaginationMetadata() {
+        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList(), PageRequest.of(0, 10), 42L);
+        when(metricRepository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
+                any(), any())).thenReturn(page);
 
-        List<RankingItemResponse> result = rankingService.getRanking("Amazonas");
+        RankingResponse result = rankingService.getRanking("SP", PeriodType.CURRENT, 0, 10);
 
-        assertThat(result).isEmpty();
+        assertThat(result.page()).isEqualTo(0);
+        assertThat(result.size()).isEqualTo(10);
+        assertThat(result.totalElements()).isEqualTo(42L);
+        assertThat(result.totalPages()).isEqualTo(5); // 42 / 10 = 5 (ceil)
     }
 
     @Test
-    @DisplayName("getRanking(): preserva a ordem retornada pelo repositório (já ordenada por avgDays ASC)")
-    void getRanking_preservesRepositoryOrder() {
-        ModelMarketMetric fast  = buildMetric("VW Gol",      "SP", new BigDecimal("5.00"));
-        ModelMarketMetric slow  = buildMetric("Toyota Hilux","SP", new BigDecimal("30.00"));
+    @DisplayName("getRanking(): posição é absoluta, não reinicia em páginas subsequentes")
+    void getRanking_absolutePositionInPage2() {
+        // página 1 (0-indexed), size=5 → posições 6,7
+        var m1 = buildMetric("Modelo A", "SP", new BigDecimal("1.00"));
+        var m2 = buildMetric("Modelo B", "SP", new BigDecimal("2.00"));
+        var page = new PageImpl<>(List.of(m1, m2), PageRequest.of(1, 5), 7L);
 
-        when(repository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc("SP"))
-                .thenReturn(List.of(fast, slow)); // repositório já ordena
+        when(metricRepository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
+                any(), any())).thenReturn(page);
 
-        List<RankingItemResponse> result = rankingService.getRanking("SP");
+        RankingResponse result = rankingService.getRanking("SP", PeriodType.CURRENT, 1, 5);
 
-        assertThat(result).extracting(RankingItemResponse::brandModel)
-                .containsExactly("VW Gol", "Toyota Hilux");
+        assertThat(result.content().get(0).position()).isEqualTo(6);
+        assertThat(result.content().get(1).position()).isEqualTo(7);
     }
 
     @Test
-    @DisplayName("getRanking(): mapeia todos os modelos presentes na lista")
-    void getRanking_mapsAllModels() {
-        List<ModelMarketMetric> metrics = List.of(
-                buildMetric("Fiat Uno",    "RJ", new BigDecimal("3.00")),
-                buildMetric("Honda Fit",   "RJ", new BigDecimal("7.00")),
-                buildMetric("Chevrolet Onix", "RJ", new BigDecimal("12.00"))
+    @DisplayName("getRanking(): lista vazia quando não há métricas para a região")
+    void getRanking_emptyContentForUnknownRegion() {
+        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
+        when(metricRepository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
+                any(), any())).thenReturn(page);
+
+        RankingResponse result = rankingService.getRanking("Roraima", PeriodType.CURRENT, 0, 20);
+
+        assertThat(result.content()).isEmpty();
+    }
+
+    // ================================================================== //
+    //  getDetail()                                                         //
+    // ================================================================== //
+
+    @Test
+    @DisplayName("getDetail(): calcula avgPrice, minPrice e maxPrice corretamente")
+    void getDetail_calculatesPricesCorrectly() {
+        List<Listing> listings = List.of(
+                buildListing("Honda Civic", "SP", new BigDecimal("80000"), "Loja A", 30000, 2020),
+                buildListing("Honda Civic", "SP", new BigDecimal("90000"), "Loja B", 20000, 2021),
+                buildListing("Honda Civic", "SP", new BigDecimal("100000"), "Loja C", 10000, 2022)
         );
+        when(listingRepository.findByNormalizedModelAndLocationAndStatusAndGhostFalseOrderByPriceAsc(
+                "Honda Civic", "SP", ListingStatus.ACTIVE)).thenReturn(listings);
+        when(metricRepository.findById(any())).thenReturn(Optional.empty());
 
-        when(repository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc("RJ"))
-                .thenReturn(metrics);
+        RankingDetailResponse result = rankingService.getDetail("SP", "Honda Civic");
 
-        List<RankingItemResponse> result = rankingService.getRanking("RJ");
-
-        assertThat(result).hasSize(3);
-        assertThat(result).extracting(RankingItemResponse::brandModel)
-                .containsExactlyInAnyOrder("Fiat Uno", "Honda Fit", "Chevrolet Onix");
+        assertThat(result.avgPrice()).isEqualByComparingTo("90000.00");
+        assertThat(result.minPrice()).isEqualByComparingTo("80000");
+        assertThat(result.maxPrice()).isEqualByComparingTo("100000");
+        assertThat(result.activeListingsCount()).isEqualTo(3);
     }
 
     @Test
-    @DisplayName("getRanking(): repassa o parâmetro region corretamente ao repositório")
-    void getRanking_passesRegionToRepository() {
-        when(repository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc("Minas Gerais"))
-                .thenReturn(Collections.emptyList());
+    @DisplayName("getDetail(): mapeia listings para ListingSummaryResponse corretamente")
+    void getDetail_mapsListingsToSummary() {
+        Listing l = buildListing("VW Gol", "RJ", new BigDecimal("40000"), "Minha Loja", 50000, 2018);
+        when(listingRepository.findByNormalizedModelAndLocationAndStatusAndGhostFalseOrderByPriceAsc(
+                any(), any(), any())).thenReturn(List.of(l));
+        when(metricRepository.findById(any())).thenReturn(Optional.empty());
 
-        rankingService.getRanking("Minas Gerais");
+        RankingDetailResponse result = rankingService.getDetail("RJ", "VW Gol");
 
-        verify(repository).findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc("Minas Gerais");
-        verifyNoMoreInteractions(repository);
+        assertThat(result.listings()).hasSize(1);
+        ListingSummaryResponse summary = result.listings().get(0);
+        assertThat(summary.store()).isEqualTo("Minha Loja");
+        assertThat(summary.price()).isEqualByComparingTo("40000");
+        assertThat(summary.mileage()).isEqualTo(50000);
+        assertThat(summary.vehicleYear()).isEqualTo(2018);
+    }
+
+    @Test
+    @DisplayName("getDetail(): avgDaysOnMarket vem da métrica quando disponível")
+    void getDetail_avgDaysFromMetricWhenAvailable() {
+        Listing l = buildListing("Fiat Uno", "BH", new BigDecimal("30000"), "Loja", 0, 2019);
+        ModelMarketMetric metric = buildMetric("Fiat Uno", "BH", new BigDecimal("7.50"));
+
+        when(listingRepository.findByNormalizedModelAndLocationAndStatusAndGhostFalseOrderByPriceAsc(
+                any(), any(), any())).thenReturn(List.of(l));
+        when(metricRepository.findById(argThat(id -> id != null
+                && "Fiat Uno".equals(id.getNormalizedModel())
+                && "BH".equals(id.getLocation()))))
+                .thenReturn(Optional.of(metric));
+
+        RankingDetailResponse result = rankingService.getDetail("BH", "Fiat Uno");
+
+        assertThat(result.avgDaysOnMarket()).isEqualByComparingTo("7.50");
+    }
+
+    @Test
+    @DisplayName("getDetail(): avgDaysOnMarket é null quando métrica não existe")
+    void getDetail_avgDaysNullWhenNoMetric() {
+        Listing l = buildListing("Chevrolet Onix", "SP", new BigDecimal("55000"), "X", 0, 2022);
+        when(listingRepository.findByNormalizedModelAndLocationAndStatusAndGhostFalseOrderByPriceAsc(
+                any(), any(), any())).thenReturn(List.of(l));
+        when(metricRepository.findById(any())).thenReturn(Optional.empty());
+
+        RankingDetailResponse result = rankingService.getDetail("SP", "Chevrolet Onix");
+
+        assertThat(result.avgDaysOnMarket()).isNull();
+    }
+
+    @Test
+    @DisplayName("getDetail(): lança IllegalArgumentException quando não há listings ativos")
+    void getDetail_throwsWhenNoActiveListings() {
+        when(listingRepository.findByNormalizedModelAndLocationAndStatusAndGhostFalseOrderByPriceAsc(
+                any(), any(), any())).thenReturn(Collections.emptyList());
+
+        assertThatThrownBy(() -> rankingService.getDetail("SP", "Modelo Inexistente"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("No active listings");
+    }
+
+    @Test
+    @DisplayName("getDetail(): brandModel no response é o normalizedModel passado como parâmetro")
+    void getDetail_brandModelMatchesParameter() {
+        Listing l = buildListing("Toyota Corolla", "SP", new BigDecimal("100000"), "Y", 0, 2023);
+        when(listingRepository.findByNormalizedModelAndLocationAndStatusAndGhostFalseOrderByPriceAsc(
+                any(), any(), any())).thenReturn(List.of(l));
+        when(metricRepository.findById(any())).thenReturn(Optional.empty());
+
+        RankingDetailResponse result = rankingService.getDetail("SP", "Toyota Corolla");
+
+        assertThat(result.brandModel()).isEqualTo("Toyota Corolla");
     }
 }

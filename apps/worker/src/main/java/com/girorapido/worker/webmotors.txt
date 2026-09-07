@@ -1,0 +1,28 @@
+[
+  {
+    "sourcePortal": "Webmotors",
+    "externalId": "72236613",
+    "dealerName": "Loja / Concessionária",
+    "price": 69990,
+    "mileage": 0,
+    "brand": "FIAT",
+    "model": "ARGO",
+    "version": "1.0 FIREFLY FLEX DRIVE MANUAL",
+    "modelYear": 2025,
+    "url": "https://www.webmotors.com.br/comprar/fiat/argo/10-firefly-flex-drive-manual/4-portas/2024-2025/72236613",
+    "scrapedAt": "2026-08-02T00:17:24.778Z"
+  },
+  {
+    "sourcePortal": "Webmotors",
+    "externalId": "75503360",
+    "dealerName": "Loja / Concessionária",
+    "price": 78800,
+    "mileage": 0,
+    "brand": "VOLKSWAGEN",
+    "model": "VOYAGE",
+    "version": "1.6 CL 8V ÁLCOOL 2P MANUAL",
+    "modelYear": 1994,
+    "url": "https://www.webmotors.com.br/comprar/volkswagen/voyage/16-cl-8v-alcool-2p-manual/2-portas/1994/75503360",
+    "scrapedAt": "2026-08-02T00:17:24.779Z"
+  }
+]

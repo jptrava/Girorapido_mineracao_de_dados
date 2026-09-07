@@ -28,27 +28,24 @@ import static org.mockito.Mockito.*;
 @DisplayName("AuthService – unitário")
 class AuthServiceTest {
 
-    @Mock UserRepository    userRepository;
-    @Mock PasswordEncoder   passwordEncoder;
-    @Mock JwtService        jwtService;
+    @Mock UserRepository  userRepository;
+    @Mock PasswordEncoder passwordEncoder;
+    @Mock JwtService      jwtService;
 
-    @InjectMocks
-    AuthService authService;
+    @InjectMocks AuthService authService;
 
     // ------------------------------------------------------------------ //
     //  register()                                                          //
     // ------------------------------------------------------------------ //
 
     @Test
-    @DisplayName("register(): cria usuário com role USER quando e-mail não está cadastrado")
+    @DisplayName("register(): cria e salva usuário com role USER para e-mail novo")
     void register_createsUserWithRoleUser() {
-        RegisterRequest request = new RegisterRequest("novo@example.com", "senha123");
-
         when(userRepository.findByEmail("novo@example.com")).thenReturn(Optional.empty());
         when(passwordEncoder.encode("senha123")).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        User result = authService.register(request);
+        User result = authService.register(new RegisterRequest("novo@example.com", "senha123"));
 
         assertThat(result.getEmail()).isEqualTo("novo@example.com");
         assertThat(result.getPasswordHash()).isEqualTo("hashed");
@@ -57,14 +54,13 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("register(): lança IllegalArgumentException quando e-mail já está registrado")
+    @DisplayName("register(): lança IllegalArgumentException quando e-mail já existe")
     void register_throwsWhenEmailAlreadyExists() {
-        RegisterRequest request = new RegisterRequest("existente@example.com", "senha123");
-        User existing = new User("existente@example.com", "hashed", UserRole.USER);
+        when(userRepository.findByEmail("existe@example.com"))
+                .thenReturn(Optional.of(new User("existe@example.com", "h", UserRole.USER)));
 
-        when(userRepository.findByEmail("existente@example.com")).thenReturn(Optional.of(existing));
-
-        assertThatThrownBy(() -> authService.register(request))
+        assertThatThrownBy(() -> authService.register(
+                new RegisterRequest("existe@example.com", "senha123")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("already registered");
 
@@ -72,15 +68,13 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("register(): chama passwordEncoder.encode() com a senha em texto plano")
-    void register_encodesPasswordBeforeSaving() {
-        RegisterRequest request = new RegisterRequest("user@example.com", "minhasenha");
-
+    @DisplayName("register(): codifica a senha antes de salvar")
+    void register_encodesPassword() {
         when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
         when(passwordEncoder.encode("minhasenha")).thenReturn("encoded");
         when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        authService.register(request);
+        authService.register(new RegisterRequest("user@example.com", "minhasenha"));
 
         verify(passwordEncoder).encode("minhasenha");
     }
@@ -91,15 +85,13 @@ class AuthServiceTest {
 
     @Test
     @DisplayName("login(): retorna AuthResponse com token para credenciais válidas")
-    void login_returnsTokenForValidCredentials() {
-        LoginRequest request = new LoginRequest("user@example.com", "senha123");
+    void login_returnsToken() {
         User user = new User("user@example.com", "hashed", UserRole.USER);
-
         when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("senha123", "hashed")).thenReturn(true);
         when(jwtService.generateToken(user)).thenReturn("jwt.token.here");
 
-        AuthResponse response = authService.login(request);
+        AuthResponse response = authService.login(new LoginRequest("user@example.com", "senha123"));
 
         assertThat(response.token()).isEqualTo("jwt.token.here");
     }
@@ -107,45 +99,41 @@ class AuthServiceTest {
     @Test
     @DisplayName("login(): lança IllegalArgumentException quando e-mail não existe")
     void login_throwsWhenEmailNotFound() {
-        LoginRequest request = new LoginRequest("naoexiste@example.com", "senha123");
+        when(userRepository.findByEmail("x@x.com")).thenReturn(Optional.empty());
 
-        when(userRepository.findByEmail("naoexiste@example.com")).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> authService.login(request))
+        assertThatThrownBy(() -> authService.login(new LoginRequest("x@x.com", "senha")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid credentials");
     }
 
     @Test
-    @DisplayName("login(): lança IllegalArgumentException quando senha está incorreta")
-    void login_throwsWhenPasswordIsWrong() {
-        LoginRequest request = new LoginRequest("user@example.com", "errada");
+    @DisplayName("login(): lança IllegalArgumentException quando senha está errada")
+    void login_throwsWhenPasswordWrong() {
         User user = new User("user@example.com", "hashed", UserRole.USER);
-
         when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("errada", "hashed")).thenReturn(false);
 
-        assertThatThrownBy(() -> authService.login(request))
+        assertThatThrownBy(() -> authService.login(new LoginRequest("user@example.com", "errada")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Invalid credentials");
 
-        // token nunca deve ser gerado em falha de senha
         verify(jwtService, never()).generateToken(any());
     }
 
     @Test
-    @DisplayName("login(): não revela se o e-mail existe ou não (mesma mensagem para ambos os erros)")
+    @DisplayName("login(): mesma mensagem de erro para e-mail e senha incorretos (não vaza info)")
     void login_sameErrorMessageForEmailAndPasswordFailure() {
-        LoginRequest badEmail    = new LoginRequest("x@x.com", "senha");
-        LoginRequest badPassword = new LoginRequest("user@example.com", "errada");
         User user = new User("user@example.com", "hashed", UserRole.USER);
-
         when(userRepository.findByEmail("x@x.com")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("errada", "hashed")).thenReturn(false);
 
-        String msgEmail    = catchThrowableOfType(() -> authService.login(badEmail),    IllegalArgumentException.class).getMessage();
-        String msgPassword = catchThrowableOfType(() -> authService.login(badPassword), IllegalArgumentException.class).getMessage();
+        String msgEmail    = catchThrowableOfType(
+                () -> authService.login(new LoginRequest("x@x.com", "senha")),
+                IllegalArgumentException.class).getMessage();
+        String msgPassword = catchThrowableOfType(
+                () -> authService.login(new LoginRequest("user@example.com", "errada")),
+                IllegalArgumentException.class).getMessage();
 
         assertThat(msgEmail).isEqualTo(msgPassword);
     }

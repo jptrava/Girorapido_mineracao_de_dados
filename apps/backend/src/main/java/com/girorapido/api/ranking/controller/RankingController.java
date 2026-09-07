@@ -1,14 +1,10 @@
 package com.girorapido.api.ranking.controller;
 
-import com.girorapido.api.ranking.dto.RankingItemResponse;
 import com.girorapido.api.ranking.dto.PeriodType;
+import com.girorapido.api.ranking.dto.RankingDetailResponse;
+import com.girorapido.api.ranking.dto.RankingResponse;
 import com.girorapido.api.ranking.service.RankingService;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/ranking")
@@ -21,7 +17,28 @@ public class RankingController {
     }
 
     @GetMapping
-    public List<RankingItemResponse> getRanking(@RequestParam String region, @RequestParam(defaultValue = "CURRENT") PeriodType period) {
-        return rankingService.getRanking(region, period);
+    public RankingResponse getRanking(
+            @RequestParam String region,
+            @RequestParam(defaultValue = "CURRENT") PeriodType period,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return rankingService.getRanking(
+                region,
+                period,
+                page,
+                size
+        );
+    }
+
+    @GetMapping("/details")
+    public RankingDetailResponse getRankingDetail(
+            @RequestParam String region,
+            @RequestParam String model
+    ) {
+        return rankingService.getDetail(
+                region,
+                model
+        );
     }
 }

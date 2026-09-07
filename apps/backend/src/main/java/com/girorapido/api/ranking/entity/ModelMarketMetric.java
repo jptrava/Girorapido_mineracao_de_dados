@@ -4,11 +4,13 @@ import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.Immutable;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
+@Immutable
 @Table(name = "model_market_metrics")
 public class ModelMarketMetric {
 

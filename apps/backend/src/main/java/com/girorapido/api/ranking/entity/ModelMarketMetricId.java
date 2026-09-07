@@ -2,10 +2,14 @@ package com.girorapido.api.ranking.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 
 @Embeddable
+@NoArgsConstructor
+@EqualsAndHashCode
 public class ModelMarketMetricId implements Serializable {
 
     @Column(name = "normalized_model", nullable = false)
@@ -14,7 +18,9 @@ public class ModelMarketMetricId implements Serializable {
     @Column(name = "location", nullable = false)
     private String location;
 
-    protected ModelMarketMetricId() {
+    public ModelMarketMetricId(String normalizedModel, String location) {
+        this.normalizedModel = normalizedModel;
+        this.location = location;
     }
 
     public String getNormalizedModel() {
@@ -23,20 +29,5 @@ public class ModelMarketMetricId implements Serializable {
 
     public String getLocation() {
         return location;
-    }
-
-    @Override
-    public boolean equals(Object o) {
-        if (this == o) return true;
-        if (!(o instanceof ModelMarketMetricId)) return false;
-
-        ModelMarketMetricId that = (ModelMarketMetricId) o;
-
-        return normalizedModel.equals(that.normalizedModel) && location.equals(that.location);
-    }
-
-    @Override
-    public int hashCode() {
-        return 31 * normalizedModel.hashCode() + location.hashCode();
     }
 }
