@@ -4,8 +4,11 @@ import com.girorapido.api.ranking.dto.PeriodType;
 import com.girorapido.api.ranking.dto.RankingDetailResponse;
 import com.girorapido.api.ranking.dto.RankingResponse;
 import com.girorapido.api.ranking.service.RankingService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Ranking", description = "Endpoints de consulta ao ranking e estatísticas de veículos")
 @RestController
 @RequestMapping("/ranking")
 public class RankingController {
@@ -16,6 +19,7 @@ public class RankingController {
         this.rankingService = rankingService;
     }
 
+    @Operation(summary = "Listar ranking", description = "Retorna a listagem paginada do ranking de veículos por região e período")
     @GetMapping
     public RankingResponse getRanking(
             @RequestParam String region,
@@ -31,6 +35,7 @@ public class RankingController {
         );
     }
 
+    @Operation(summary = "Detalhes do veículo no ranking", description = "Retorna métricas detalhadas de um modelo de veículo em uma determinada região")
     @GetMapping("/details")
     public RankingDetailResponse getRankingDetail(
             @RequestParam String region,

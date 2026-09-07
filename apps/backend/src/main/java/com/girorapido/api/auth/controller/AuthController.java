@@ -5,11 +5,14 @@ import com.girorapido.api.auth.dto.LoginRequest;
 import com.girorapido.api.auth.dto.RegisterRequest;
 import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.auth.service.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Autenticação", description = "Endpoints de cadastro e login de usuários")
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
@@ -20,6 +23,7 @@ public class AuthController {
         this.authService = authService;
     }
 
+    @Operation(summary = "Registrar usuário", description = "Cria uma nova conta de usuário")
     @PostMapping("/register")
     public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         User user = authService.register(request);
@@ -33,6 +37,7 @@ public class AuthController {
                 ));
     }
 
+    @Operation(summary = "Autenticar usuário", description = "Realiza login com email e senha e retorna token JWT")
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
