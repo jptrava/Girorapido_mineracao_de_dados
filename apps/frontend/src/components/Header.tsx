@@ -1,10 +1,15 @@
 import { logout } from '../services/api';
+import isotipoLogo from '../assets/logos/Isotipo_GR.png';
 
 export default function Header() {
   return (
     <header className="header">
       <div className="header__logo">
-        <span className="header__logo-icon">⚡</span>
+        <img
+          src={isotipoLogo}
+          alt="GiroRápido"
+          className="header__logo-img"
+        />
         <span>GiroRápido</span>
       </div>
       <div className="header__actions">

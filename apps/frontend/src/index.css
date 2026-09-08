@@ -1,36 +1,62 @@
 /* ============================================================
    GiroRápido — Design System
-   Inspired by Dovetail.com — Red Premium Dark Theme
+   Inspired by Dovetail.com — Fig Green Premium Dark Theme
    ============================================================ */
 
 /* ── CSS Custom Properties ───────────────────────────────── */
 :root {
-  /* Background — Dovetail-inspired pure dark */
-  --bg-deepest: #050505;
-  --bg-base: #0a0a0a;
-  --bg-surface: #141414;
-  --bg-elevated: #1d1d1d;
-  --bg-card: #1d1d1d;
-  --bg-hover: #252525;
-  --bg-input: #141414;
+  /* ── Brand Tokens — Estudo de Marca GiroRápido ───────────── */
+  --roxo: #5A3956;
+  --roxo-escuro: #452C42;
+  --roxo-tinta: #EFE7ED;
+  --verde: #669C59;
+  --verde-escuro: #517D46;
+  --verde-tinta: #E9F1E6;
+  --sucesso: #669C59;
+  --alerta: #C98A2B;
+  --erro: #A63D3D;
+  --tinta: #2C1F2A;
+  --ardosia: #6B5C68;
+  --borda: #E1D9DE;
+  --superficie: #F5F2F4;
+  --branco: #FFFFFF;
 
-  /* Borders — Dovetail-style subtle white */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-default: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  /* Typography */
+  --fonte-titulo: 'Fraunces', serif;
+  --fonte-corpo: 'Public Sans', 'Inter', -apple-system, sans-serif;
+  --font-family: var(--fonte-corpo);
+
+  /* Background — Premium Dark Theme with Brand Tones */
+  --bg-deepest: #120b12;
+  --bg-base: #1c131b;
+  --bg-surface: #261b25;
+  --bg-elevated: #312330;
+  --bg-card: #261b25;
+  --bg-hover: #3d2d3c;
+  --bg-input: #170f16;
+
+  /* Borders — Brand translucent */
+  --border-subtle: rgba(225, 217, 222, 0.08);
+  --border-default: rgba(225, 217, 222, 0.14);
+  --border-strong: rgba(225, 217, 222, 0.25);
 
   /* Text */
   --text-primary: #ffffff;
-  --text-secondary: rgba(255, 255, 255, 0.64);
-  --text-tertiary: rgba(255, 255, 255, 0.40);
-  --text-muted: rgba(255, 255, 255, 0.24);
+  --text-secondary: rgba(239, 231, 237, 0.72);
+  --text-tertiary: rgba(239, 231, 237, 0.48);
+  --text-muted: rgba(239, 231, 237, 0.32);
 
-  /* Accent — Red */
-  --accent: #e53e3e;
-  --accent-bright: #f56565;
-  --accent-dim: #c53030;
-  --accent-glow: rgba(229, 62, 62, 0.15);
-  --accent-bg: rgba(229, 62, 62, 0.08);
+  /* Accent — Brand Roxo & Verde */
+  --accent: #669C59;
+  --accent-bright: #7ab66c;
+  --accent-dim: #517D46;
+  --accent-glow: rgba(102, 156, 89, 0.22);
+  --accent-bg: rgba(102, 156, 89, 0.12);
+
+  /* Brand Secondary — Roxo */
+  --brand-plum: #5A3956;
+  --brand-plum-bright: #784c73;
+  --brand-plum-bg: rgba(90, 57, 86, 0.20);
 
   /* Semantic */
   --gold: #f6ad55;
@@ -39,29 +65,29 @@
   --silver-bg: rgba(160, 174, 192, 0.12);
   --bronze: #dd6b20;
   --bronze-bg: rgba(221, 107, 32, 0.12);
-  --success: #48bb78;
-  --success-bg: rgba(72, 187, 120, 0.08);
+  --success: #669C59;
+  --success-bg: rgba(102, 156, 89, 0.15);
   --danger: #fc8181;
-  --danger-bg: rgba(252, 129, 129, 0.08);
-  --warning: #f6ad55;
+  --danger-bg: rgba(252, 129, 129, 0.10);
+  --warning: #C98A2B;
 
-  /* Typography — Dovetail uses Inter */
-  --font-family: 'Inter', -apple-system, system-ui, BlinkMacSystemFont, 'Helvetica', 'Arial', 'Segoe UI', Roboto, sans-serif;
-
-  /* Sizing — Dovetail uses 8px radius */
+  /* Radii */
+  --raio-botao: 999px;
+  --raio-card: 12px;
+  --raio-input: 10px;
   --radius-sm: 6px;
-  --radius-md: 8px;
+  --radius-md: 10px;
   --radius-lg: 12px;
   --radius-xl: 16px;
   --radius-full: 9999px;
 
   /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.6);
-  --shadow-glow: 0 0 24px rgba(229, 62, 62, 0.12);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 12px 36px rgba(0, 0, 0, 0.6);
+  --shadow-glow: 0 0 28px rgba(90, 57, 86, 0.35);
 
-  /* Transitions — Dovetail uses 200-300ms */
+  /* Transitions */
   --transition-fast: 200ms ease;
   --transition-base: 300ms ease;
   --transition-slow: 400ms ease;
@@ -137,33 +163,124 @@ a:hover {
 
 /* ── Animations ───────────────────────────────────────────── */
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes slideDown {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes shimmer {
-  0% { background-position: -400px 0; }
-  100% { background-position: 400px 0; }
+  0% {
+    background-position: -400px 0;
+  }
+
+  100% {
+    background-position: 400px 0;
+  }
 }
 
 @keyframes scaleIn {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes floatIsotipo {
+  0% {
+    transform: translateY(0px) rotate(0deg) scale(1);
+    filter: drop-shadow(0 15px 30px rgba(90, 57, 86, 0.5)) drop-shadow(0 0 35px rgba(102, 156, 89, 0.35));
+  }
+
+  50% {
+    transform: translateY(-18px) rotate(1.5deg) scale(1.03);
+    filter: drop-shadow(0 32px 48px rgba(90, 57, 86, 0.65)) drop-shadow(0 0 55px rgba(102, 156, 89, 0.5));
+  }
+
+  100% {
+    transform: translateY(0px) rotate(0deg) scale(1);
+    filter: drop-shadow(0 15px 30px rgba(90, 57, 86, 0.5)) drop-shadow(0 0 35px rgba(102, 156, 89, 0.35));
+  }
+}
+
+@keyframes floatGlassCardTop {
+
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+
+  50% {
+    transform: translateY(-12px) rotate(-1.2deg);
+  }
+}
+
+@keyframes floatGlassCardBottom {
+
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+
+  50% {
+    transform: translateY(-14px) rotate(1.2deg);
+  }
+}
+
+@keyframes pulseGlow {
+
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.7;
+    transform: scale(1.15);
+  }
 }
 
 /* ── Header — Dovetail-inspired ───────────────────────────── */
@@ -576,12 +693,10 @@ a:hover {
 
 /* ── Loading Skeleton ─────────────────────────────────────── */
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--bg-elevated) 0%,
-    var(--bg-hover) 40%,
-    var(--bg-elevated) 80%
-  );
+  background: linear-gradient(90deg,
+      var(--bg-elevated) 0%,
+      var(--bg-hover) 40%,
+      var(--bg-elevated) 80%);
   background-size: 800px 100%;
   animation: shimmer 1.8s ease-in-out infinite;
   border-radius: var(--radius-sm);
@@ -598,7 +713,7 @@ a:hover {
   border-radius: var(--radius-sm);
 }
 
-/* ── Login Page — Split layout with image ─────────────────── */
+/* ── Login Page — Split layout with floating brand hero ─── */
 .login-page {
   min-height: 100vh;
   display: flex;
@@ -606,28 +721,168 @@ a:hover {
 }
 
 .login-page__image-side {
-  flex: 1;
+  flex: 1.2;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-surface);
+  background: linear-gradient(145deg, #261b25 0%, #170f16 60%, #100a0f 100%);
   position: relative;
   overflow: hidden;
+  padding: 60px;
+  border-right: 1px solid rgba(225, 217, 222, 0.08);
 }
 
-.login-page__image-side::before {
-  content: '';
+.login-page__ambient-glow {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(135deg, rgba(229, 62, 62, 0.08) 0%, transparent 60%);
-  z-index: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(90px);
+  animation: pulseGlow 8s ease-in-out infinite alternate;
 }
 
-.login-page__hero-img {
+.login-page__ambient-glow--purple {
+  width: 650px;
+  height: 650px;
+  background: rgba(90, 57, 86, 0.6);
+  top: 10%;
+  left: 10%;
+}
+
+.login-page__ambient-glow--green {
+  width: 550px;
+  height: 550px;
+  background: rgba(102, 156, 89, 0.42);
+  bottom: 5%;
+  right: 10%;
+  animation-delay: -4s;
+}
+
+.login-page__isotipo-wrapper {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+}
+
+.login-page__isotipo-floating {
+  width: 100%;
+  max-width: 900px;
+  height: auto;
+  object-fit: contain;
   display: block;
+  animation: floatIsotipo 6s ease-in-out infinite;
+  user-select: none;
+  cursor: pointer;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.4s ease;
+}
+
+.login-page__isotipo-floating:hover {
+  transform: scale(1.04) translateY(-6px);
+  filter: drop-shadow(0 35px 55px rgba(90, 57, 86, 0.75)) drop-shadow(0 0 65px rgba(102, 156, 89, 0.6)) !important;
+}
+
+/* Glassmorphic Metric Overlay Cards (Calendly-inspired) */
+.login-page__glass-card {
+  position: absolute;
+  z-index: 20;
+  background: rgba(38, 27, 37, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(239, 231, 237, 0.16);
+  border-radius: 16px;
+  padding: 16px 20px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  color: var(--branco);
+  cursor: pointer;
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+.login-page__glass-card:hover {
+  transform: translateY(-8px) scale(1.03);
+  background: rgba(50, 36, 49, 0.85);
+  border-color: rgba(102, 156, 89, 0.45);
+  box-shadow: 0 25px 45px rgba(0, 0, 0, 0.55), 0 0 30px rgba(102, 156, 89, 0.25);
+}
+
+.login-page__glass-card--top {
+  top: 8%;
+  right: 6%;
+  animation: floatGlassCardTop 7s ease-in-out infinite;
+}
+
+.login-page__glass-card--bottom {
+  bottom: 8%;
+  left: 6%;
+  animation: floatGlassCardBottom 8s ease-in-out infinite 1s;
+}
+
+.login-page__glass-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--verde-tinta);
+  background: rgba(102, 156, 89, 0.22);
+  padding: 4px 10px;
+  border-radius: var(--raio-botao);
+  margin-bottom: 8px;
+  width: fit-content;
+}
+
+.login-page__glass-badge .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--verde);
+  box-shadow: 0 0 10px var(--verde);
+}
+
+.login-page__glass-val {
+  font-family: var(--fonte-titulo);
+  font-size: 26px;
+  font-weight: 600;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.login-page__glass-sub {
+  font-size: 12px;
+  color: rgba(239, 231, 237, 0.7);
+  margin-top: 2px;
+}
+
+.login-page__glass-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--verde-tinta);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.login-page__glass-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #ffffff;
+}
+
+.tag-giro {
+  background: var(--verde);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: var(--raio-botao);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 .login-page__form-side {
@@ -636,35 +891,38 @@ a:hover {
   align-items: center;
   justify-content: center;
   padding: 40px;
+  background: var(--bg-base);
 }
 
 .login-card {
   width: 100%;
-  max-width: 380px;
+  max-width: 400px;
   animation: fadeIn var(--transition-slow);
 }
 
 .login-card__header {
-  margin-bottom: 40px;
+  margin-bottom: 36px;
 }
 
 .login-card__logo-img {
-  height: 40px;
+  height: 44px;
   width: auto;
   margin-bottom: 24px;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .login-card__title {
-  font-size: 28px;
+  font-family: var(--fonte-titulo);
+  font-size: 32px;
   font-weight: 600;
-  letter-spacing: -0.8px;
-  line-height: 1.1;
+  letter-spacing: -0.5px;
+  line-height: 1.15;
   margin-bottom: 8px;
   color: var(--text-primary);
 }
 
 .login-card__subtitle {
+  font-family: var(--fonte-corpo);
   font-size: 14px;
   font-weight: 400;
   color: var(--text-secondary);
@@ -679,10 +937,10 @@ a:hover {
 
 .login-form__error {
   padding: 12px 16px;
-  background: var(--accent-bg);
-  border: 1px solid rgba(229, 62, 62, 0.16);
+  background: rgba(166, 61, 61, 0.15);
+  border: 1px solid rgba(166, 61, 61, 0.3);
   border-radius: var(--radius-md);
-  color: var(--danger);
+  color: #ff8a8a;
   font-size: 14px;
   display: flex;
   align-items: center;
@@ -826,7 +1084,7 @@ a:hover {
   font-weight: 500;
   background: var(--accent-bg);
   color: var(--accent-bright);
-  border: 1px solid rgba(229, 62, 62, 0.15);
+  border: 1px solid rgba(90, 143, 78, 0.15);
   border-radius: var(--radius-sm);
   text-decoration: none;
   transition: all var(--transition-fast);
@@ -834,7 +1092,7 @@ a:hover {
 
 .detail-table .link-btn:hover {
   background: var(--accent-glow);
-  border-color: rgba(229, 62, 62, 0.3);
+  border-color: rgba(90, 143, 78, 0.3);
 }
 
 /* ── Spinner ──────────────────────────────────────────────── */

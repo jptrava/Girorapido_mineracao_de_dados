@@ -2,7 +2,8 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login } from '../services/api';
-import heroImage from '../assets/images/GiroRapido_loja.jpeg';
+import isotipoLogo from '../assets/logos/Isotipo_GR.png';
+import horizontalLogo from '../assets/logos/Horizontal_GR.jpeg';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -41,18 +42,49 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
+      {/* Left side — Floating Brand Hero */}
       <div className="login-page__image-side">
-        <img
-          src={heroImage}
-          alt="GiroRápido — Inteligência de Liquidez Automotiva"
-          className="login-page__hero-img"
-        />
+        <div className="login-page__ambient-glow login-page__ambient-glow--purple" />
+        <div className="login-page__ambient-glow login-page__ambient-glow--green" />
+
+        {/* Floating Glassmorphic Metric Cards */}
+        <div className="login-page__glass-card login-page__glass-card--top">
+          <div className="login-page__glass-badge">
+            <span className="dot dot--green" />
+            Liquidez Automotiva
+          </div>
+          <div className="login-page__glass-val">4.8 dias</div>
+          <div className="login-page__glass-sub">Média de velocidade de giro</div>
+        </div>
+
+        <div className="login-page__glass-card login-page__glass-card--bottom">
+          <div className="login-page__glass-title">Inteligência de Estoque</div>
+          <div className="login-page__glass-row">
+            <span>VW Polo 1.0 Flex</span>
+            <span className="tag-giro">Alta Procura</span>
+          </div>
+        </div>
+
+        {/* Center Floating Isotipo Pear Logo */}
+        <div className="login-page__isotipo-wrapper">
+          <img
+            src={isotipoLogo}
+            alt="GiroRápido — Marca"
+            className="login-page__isotipo-floating"
+          />
+        </div>
       </div>
 
+      {/* Right side — Form */}
       <div className="login-page__form-side">
         <div className="login-card">
           <div className="login-card__header">
-            <h1 className="login-card__title">Entrar no GiroRápido</h1>
+            <img
+              src={horizontalLogo}
+              alt="GiroRápido"
+              className="login-card__logo-img"
+            />
+            <h1 className="login-card__title">Entrar</h1>
             <p className="login-card__subtitle">
               Inteligência de liquidez automotiva para otimizar seu estoque.
             </p>
@@ -119,3 +151,4 @@ export default function LoginPage() {
     </div>
   );
 }
+
