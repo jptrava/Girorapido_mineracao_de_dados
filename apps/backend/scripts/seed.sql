@@ -1,0 +1,111 @@
+-- ============================================================
+-- GiroRápido — Carga de Dados Mock Completa (seed.sql)
+-- ============================================================
+
+TRUNCATE TABLE listings, model_market_metrics, users CASCADE;
+
+-- 1. Usuários de teste (Senha: admin1234)
+INSERT INTO users (id, email, password_hash, role) VALUES
+    ('a0000000-0000-0000-0000-000000000001', 'admin@girorapido.com', '$2a$10$7ke8QENVmFNiLIGn0FQ.weI3A3yUCW.oH3colxuuffyQIcR91nzza', 'ADMIN'),
+    ('a0000000-0000-0000-0000-000000000002', 'user@girorapido.com',  '$2a$10$7ke8QENVmFNiLIGn0FQ.weI3A3yUCW.oH3colxuuffyQIcR91nzza', 'USER');
+
+-- 2. Métricas de Giro (model_market_metrics) - Região SP (50 modelos para testar paginação)
+INSERT INTO model_market_metrics (normalized_model, location, average_days_on_lot, active_listings_count, sold_last_7_days, sold_last_30_days, ranking_score, updated_at) VALUES
+    ('FIAT STRADA',           'SP',  9.80, 75, 22, 85, 9.9000, NOW()),
+    ('CHEVROLET ONIX',        'SP', 11.20, 92, 28, 98, 9.7500, NOW()),
+    ('HYUNDAI HB20',          'SP', 12.50, 84, 21, 79, 9.6000, NOW()),
+    ('VOLKSWAGEN POLO',       'SP', 13.90, 68, 18, 65, 9.4500, NOW()),
+    ('FIAT MOBI',             'SP', 14.20, 55, 14, 52, 9.3000, NOW()),
+    ('RENAULT KWID',          'SP', 14.80, 48, 12, 44, 9.1500, NOW()),
+    ('VOLKSWAGEN GOL',        'SP', 15.10, 62, 15, 59, 9.0000, NOW()),
+    ('CHEVROLET TRACKER',     'SP', 16.30, 51, 13, 49, 8.8500, NOW()),
+    ('HYUNDAI CRETA',         'SP', 17.00, 59, 14, 54, 8.7000, NOW()),
+    ('VOLKSWAGEN T-CROSS',    'SP', 17.80, 63, 16, 58, 8.5500, NOW()),
+    ('JEEP COMPASS',          'SP', 18.50, 47, 11, 43, 8.4000, NOW()),
+    ('JEEP RENEGADE',         'SP', 19.10, 43, 10, 39, 8.2500, NOW()),
+    ('TOYOTA COROLLA CROSS',  'SP', 19.70, 38,  9, 35, 8.1000, NOW()),
+    ('HONDA HR-V',            'SP', 20.20, 41,  9, 37, 7.9500, NOW()),
+    ('NISSAN KICKS',          'SP', 20.90, 36,  8, 32, 7.8000, NOW()),
+    ('FIAT PULSE',            'SP', 21.40, 39,  8, 33, 7.6500, NOW()),
+    ('FIAT FASTBACK',         'SP', 22.00, 33,  7, 29, 7.5000, NOW()),
+    ('HONDA CIVIC',           'SP', 22.80, 35,  7, 28, 7.3500, NOW()),
+    ('TOYOTA COROLLA',        'SP', 23.50, 42,  9, 34, 7.2000, NOW()),
+    ('FIAT TORO',             'SP', 24.10, 45,  8, 36, 7.0500, NOW()),
+    ('TOYOTA HILUX',          'SP', 24.90, 52, 11, 41, 6.9000, NOW()),
+    ('CHEVROLET S10',         'SP', 25.60, 37,  7, 28, 6.7500, NOW()),
+    ('FORD RANGER',           'SP', 26.20, 31,  6, 24, 6.6000, NOW()),
+    ('VOLKSWAGEN NIVUS',      'SP', 26.80, 40,  8, 31, 6.4500, NOW()),
+    ('PEUGEOT 208',           'SP', 27.50, 28,  5, 21, 6.3000, NOW()),
+    ('CITROEN C3',            'SP', 28.10, 25,  4, 18, 6.1500, NOW()),
+    ('RENAULT DUSTER',        'SP', 29.00, 29,  5, 20, 6.0000, NOW()),
+    ('CHEVROLET SPIN',        'SP', 29.80, 24,  4, 17, 5.8500, NOW()),
+    ('TOYOTA YARIS',          'SP', 30.50, 27,  5, 19, 5.7000, NOW()),
+    ('HONDA CITY',            'SP', 31.20, 30,  5, 21, 5.5500, NOW()),
+    ('HYUNDAI TUCSON',        'SP', 32.00, 19,  3, 13, 5.4000, NOW()),
+    ('MITSUBISHI ECLIPSE CROSS','SP', 33.10, 16, 2, 10, 5.2500, NOW()),
+    ('CHEVROLET MONTANA',     'SP', 33.90, 22,  3, 14, 5.1000, NOW()),
+    ('VOLKSWAGEN SAVEIRO',    'SP', 34.50, 31,  5, 19, 4.9500, NOW()),
+    ('RENAULT OROCH',         'SP', 35.80, 18,  2, 11, 4.8000, NOW()),
+    ('BMW 320I',              'SP', 36.50, 26,  4, 15, 4.6500, NOW()),
+    ('AUDI A3',               'SP', 37.80, 20,  3, 12, 4.5000, NOW()),
+    ('MERCEDES-BENZ C180',    'SP', 38.90, 17,  2,  9, 4.3500, NOW()),
+    ('VOLVO XC60',            'SP', 39.50, 15,  2,  8, 4.2000, NOW()),
+    ('CAOA CHERY TIGGO 5X',   'SP', 40.20, 23,  3, 12, 4.0500, NOW()),
+    ('CAOA CHERY TIGGO 7',    'SP', 41.00, 19,  2,  9, 3.9000, NOW()),
+    ('CAOA CHERY TIGGO 8',    'SP', 42.50, 14,  1,  6, 3.7500, NOW()),
+    ('RAM RAMPAGE',           'SP', 43.80, 21,  2,  9, 3.6000, NOW()),
+    ('BYD SONG PLUS',         'SP', 44.50, 25,  3, 11, 3.4500, NOW()),
+    ('BYD DOLPHIN',           'SP', 45.20, 32,  4, 14, 3.3000, NOW()),
+    ('GWM HAVAL H6',          'SP', 46.00, 22,  2,  9, 3.1500, NOW()),
+    ('KIA SPORTAGE',          'SP', 48.00, 12,  1,  5, 3.0000, NOW()),
+    ('SUBARU FORESTER',       'SP', 52.00,  8,  1,  3, 2.5000, NOW()),
+    ('MITSUBISHI PAJERO',     'SP', 55.00, 11,  1,  4, 2.0000, NOW()),
+    ('SUZUKI JIMNY',          'SP', 58.00,  9,  1,  3, 1.5000, NOW());
+
+-- Região RJ (15 modelos)
+INSERT INTO model_market_metrics (normalized_model, location, average_days_on_lot, active_listings_count, sold_last_7_days, sold_last_30_days, ranking_score, updated_at) VALUES
+    ('FIAT STRADA',       'RJ', 10.50, 42, 14, 48, 9.8000, NOW()),
+    ('CHEVROLET ONIX',    'RJ', 12.00, 51, 16, 55, 9.6500, NOW()),
+    ('HYUNDAI HB20',      'RJ', 13.20, 46, 13, 44, 9.5000, NOW()),
+    ('VOLKSWAGEN POLO',   'RJ', 15.00, 38, 10, 35, 9.3000, NOW()),
+    ('RENAULT KWID',      'RJ', 15.80, 30,  8, 28, 9.1000, NOW()),
+    ('HONDA HR-V',        'RJ', 18.00, 25,  6, 21, 8.7000, NOW()),
+    ('JEEP COMPASS',      'RJ', 19.50, 29,  7, 24, 8.4000, NOW()),
+    ('VOLKSWAGEN T-CROSS','RJ', 20.10, 31,  7, 25, 8.2000, NOW()),
+    ('HONDA CIVIC',       'RJ', 21.50, 22,  5, 17, 7.9000, NOW()),
+    ('TOYOTA COROLLA',    'RJ', 22.80, 26,  6, 20, 7.6000, NOW()),
+    ('FIAT TORO',         'RJ', 24.00, 28,  5, 19, 7.3000, NOW()),
+    ('TOYOTA HILUX',      'RJ', 25.50, 30,  6, 22, 7.0000, NOW()),
+    ('NISSAN KICKS',      'RJ', 26.20, 20,  4, 15, 6.7000, NOW()),
+    ('CHEVROLET TRACKER', 'RJ', 27.00, 24,  4, 16, 6.4000, NOW()),
+    ('HYUNDAI CRETA',     'RJ', 28.50, 27,  5, 18, 6.1000, NOW());
+
+-- 3. Anúncios Ativos para consulta de detalhes (listings)
+-- HONDA CIVIC em SP
+INSERT INTO listings (id, external_id, portal, normalized_model, price, location, store, mileage, vehicle_year, original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
+    ('b0000000-0000-0000-0000-000000000001', 'WM-CIV-01', 'Webmotors', 'HONDA CIVIC', 109000.00, 'SP', 'Particular - Zona Sul',      58000, 2020, 'https://www.webmotors.com.br/comprar/honda/civic/1', NOW() - INTERVAL '8 days',  NOW(), 'ACTIVE', NULL, FALSE),
+    ('b0000000-0000-0000-0000-000000000002', 'WM-CIV-02', 'Webmotors', 'HONDA CIVIC', 115900.00, 'SP', 'Daitan Honda Ibirapuera', 42000, 2021, 'https://www.webmotors.com.br/comprar/honda/civic/2', NOW() - INTERVAL '15 days', NOW(), 'ACTIVE', NULL, FALSE),
+    ('b0000000-0000-0000-0000-000000000003', 'WM-CIV-03', 'Webmotors', 'HONDA CIVIC', 118500.00, 'SP', 'Honda Flora Morumbi',        48000, 2021, 'https://www.webmotors.com.br/comprar/honda/civic/3', NOW() - INTERVAL '18 days', NOW(), 'ACTIVE', NULL, FALSE),
+    ('b0000000-0000-0000-0000-000000000004', 'WM-CIV-04', 'Webmotors', 'HONDA CIVIC', 122000.00, 'SP', 'Auto Shopping Cristal',   35000, 2021, 'https://www.webmotors.com.br/comprar/honda/civic/4', NOW() - INTERVAL '12 days', NOW(), 'ACTIVE', NULL, FALSE),
+    ('b0000000-0000-0000-0000-000000000005', 'WM-CIV-05', 'Webmotors', 'HONDA CIVIC', 135000.00, 'SP', 'SMotors Veículos Premium',   22000, 2022, 'https://www.webmotors.com.br/comprar/honda/civic/5', NOW() - INTERVAL '5 days',  NOW(), 'ACTIVE', NULL, FALSE);
+
+-- TOYOTA COROLLA em SP
+INSERT INTO listings (id, external_id, portal, normalized_model, price, location, store, mileage, vehicle_year, original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
+    ('b0000000-0000-0000-0000-000000000010', 'WM-COR-01', 'Webmotors', 'TOYOTA COROLLA', 121500.00, 'SP', 'Collection Motors',        50000, 2021, 'https://www.webmotors.com.br/comprar/toyota/corolla/1', NOW() - INTERVAL '9 days',  NOW(), 'ACTIVE', NULL, FALSE),
+    ('b0000000-0000-0000-0000-000000000011', 'WM-COR-02', 'Webmotors', 'TOYOTA COROLLA', 128000.00, 'SP', 'Tsusho Toyota',            38000, 2022, 'https://www.webmotors.com.br/comprar/toyota/corolla/2', NOW() - INTERVAL '14 days', NOW(), 'ACTIVE', NULL, FALSE),
+    ('b0000000-0000-0000-0000-000000000012', 'WM-COR-03', 'Webmotors', 'TOYOTA COROLLA', 139900.00, 'SP', 'Grand Brasil Toyota',      19000, 2023, 'https://www.webmotors.com.br/comprar/toyota/corolla/3', NOW() - INTERVAL '6 days',  NOW(), 'ACTIVE', NULL, FALSE);
+
+-- CHEVROLET ONIX em SP
+INSERT INTO listings (id, external_id, portal, normalized_model, price, location, store, mileage, vehicle_year, original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
+    ('b0000000-0000-0000-0000-000000000020', 'WM-ONX-01', 'Webmotors', 'CHEVROLET ONIX', 69500.00, 'SP', 'Carrera Chevrolet',         47000, 2021, 'https://www.webmotors.com.br/comprar/chevrolet/onix/1', NOW() - INTERVAL '7 days',  NOW(), 'ACTIVE', NULL, FALSE),
+    ('b0000000-0000-0000-0000-000000000021', 'WM-ONX-02', 'Webmotors', 'CHEVROLET ONIX', 74900.00, 'SP', 'Vigorito Santo André',      33000, 2022, 'https://www.webmotors.com.br/comprar/chevrolet/onix/2', NOW() - INTERVAL '10 days', NOW(), 'ACTIVE', NULL, FALSE);
+
+-- FIAT STRADA em SP
+INSERT INTO listings (id, external_id, portal, normalized_model, price, location, store, mileage, vehicle_year, original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
+    ('b0000000-0000-0000-0000-000000000030', 'WM-STR-01', 'Webmotors', 'FIAT STRADA', 89900.00, 'SP', 'Sinal Fiat Mooca',             29000, 2022, 'https://www.webmotors.com.br/comprar/fiat/strada/1', NOW() - INTERVAL '6 days', NOW(), 'ACTIVE', NULL, FALSE),
+    ('b0000000-0000-0000-0000-000000000031', 'WM-STR-02', 'Webmotors', 'FIAT STRADA', 96000.00, 'SP', 'Veneza Veículos',              18000, 2023, 'https://www.webmotors.com.br/comprar/fiat/strada/2', NOW() - INTERVAL '4 days', NOW(), 'ACTIVE', NULL, FALSE);
+
+-- JEEP COMPASS em SP
+INSERT INTO listings (id, external_id, portal, normalized_model, price, location, store, mileage, vehicle_year, original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
+    ('b0000000-0000-0000-0000-000000000040', 'WM-COM-01', 'Webmotors', 'JEEP COMPASS', 145000.00, 'SP', 'Dahruj Jeep',               32000, 2021, 'https://www.webmotors.com.br/comprar/jeep/compass/1', NOW() - INTERVAL '11 days', NOW(), 'ACTIVE', NULL, FALSE),
+    ('b0000000-0000-0000-0000-000000000041', 'WM-COM-02', 'Webmotors', 'JEEP COMPASS', 158000.00, 'SP', 'Sinal Jeep Campinas',        21000, 2022, 'https://www.webmotors.com.br/comprar/jeep/compass/2', NOW() - INTERVAL '5 days',  NOW(), 'ACTIVE', NULL, FALSE);
