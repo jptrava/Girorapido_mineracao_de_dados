@@ -8,7 +8,9 @@ import com.girorapido.worker.repository.DealerListingRepository;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 
 @Component
@@ -32,10 +34,10 @@ public class ListingsIngestionJob {
 
         if (existingListing.isPresent()) {
             DealerListing listing = existingListing.get();
-            listing.updateFrom(payload, now);
+            listing.updateFrom(payload, payload.model(), now);
             dealerListingRepository.save(listing);
         } else {
-            DealerListing listing = DealerListing.create(payload.externalId(), payload.portal(), payload.model(), payload.price(), payload.location(), payload.seenAt());
+            DealerListing listing = DealerListing.create(payload, payload.model(), now);
             dealerListingRepository.save(listing);
         }
 
@@ -43,14 +45,28 @@ public class ListingsIngestionJob {
     }
 
     private RawListingPayload deserialize(MapRecord<String, String, String> record) {
-        // TODO: posteriormente alinhar com o payload necessário caso haja mudanças
+        Map<String, String> values = record.getValue();
+
         return new RawListingPayload(
-                record.getValue().get("externalId"),
-                record.getValue().get("portal"),
-                record.getValue().get("model"),
-                new java.math.BigDecimal(record.getValue().get("price")),
-                record.getValue().get("location"),
-                Instant.parse(record.getValue().get("seenAt"))
+                values.get("externalId"),
+                values.get("portal"),
+                values.get("model"),
+                new BigDecimal(values.get("price")),
+                values.get("location"),
+                Instant.parse(values.get("seenAt")),
+                values.get("store"),
+                parseInteger(values.get("mileage")),
+                parseInteger(values.get("vehicleYear")),
+                values.get("originalUrl")
         );
+    }
+
+    /**
+     * Parse seguro para campos inteiros opcionais do Redis.
+     * Retorna null se o valor estiver ausente ou vazio — nenhum dado é inventado.
+     */
+    private Integer parseInteger(String value) {
+        if (value == null || value.isBlank()) return null;
+        return Integer.valueOf(value);
     }
 }

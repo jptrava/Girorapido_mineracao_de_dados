@@ -3,7 +3,6 @@ package com.girorapido.worker.job;
 import com.girorapido.worker.entity.DealerListing;
 import com.girorapido.worker.entity.ListingStatus;
 import com.girorapido.worker.repository.DealerListingRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -16,6 +15,7 @@ import org.springframework.data.redis.connection.stream.RecordId;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -57,6 +57,27 @@ class ListingsIngestionJobTest {
         )).withId(RecordId.of("1-0"));
     }
 
+    /** Record com campos opcionais preenchidos. */
+    private MapRecord<String, String, String> recordWithOptionals(String externalId, String portal,
+                                                                   String model, String price,
+                                                                   String location, String store,
+                                                                   String mileage, String vehicleYear,
+                                                                   String originalUrl) {
+        Map<String, String> fields = new HashMap<>();
+        fields.put("externalId", externalId);
+        fields.put("portal",     portal);
+        fields.put("model",      model);
+        fields.put("price",      price);
+        fields.put("location",   location);
+        fields.put("seenAt",     SEEN_AT.toString());
+        if (store != null)       fields.put("store", store);
+        if (mileage != null)     fields.put("mileage", mileage);
+        if (vehicleYear != null) fields.put("vehicleYear", vehicleYear);
+        if (originalUrl != null) fields.put("originalUrl", originalUrl);
+
+        return MapRecord.create("listings-stream", fields).withId(RecordId.of("1-0"));
+    }
+
     // ------------------------------------------------------------------ //
     //  process() – listagem NOVA                                           //
     // ------------------------------------------------------------------ //
@@ -90,6 +111,44 @@ class ListingsIngestionJobTest {
         job.process(record("ext-777", "webmotors", "Honda Civic", "95000.00", "RJ"));
 
         verify(dealerListingRepository).findByPortalAndExternalId("webmotors", "ext-777");
+    }
+
+    @Test
+    @DisplayName("process(): nova listagem com campos opcionais preenchidos")
+    void process_newListing_withOptionalFields() {
+        when(dealerListingRepository.findByPortalAndExternalId(anyString(), anyString()))
+                .thenReturn(Optional.empty());
+
+        job.process(recordWithOptionals(
+                "ext-opt", "webmotors", "Honda Civic", "95000.00", "RJ",
+                "Loja Premium", "45000", "2023", "https://webmotors.com.br/civic-123"));
+
+        ArgumentCaptor<DealerListing> captor = ArgumentCaptor.forClass(DealerListing.class);
+        verify(dealerListingRepository).save(captor.capture());
+
+        DealerListing saved = captor.getValue();
+        assertThat(saved.getStore()).isEqualTo("Loja Premium");
+        assertThat(saved.getMileage()).isEqualTo(45000);
+        assertThat(saved.getVehicleYear()).isEqualTo(2023);
+        assertThat(saved.getOriginalUrl()).isEqualTo("https://webmotors.com.br/civic-123");
+    }
+
+    @Test
+    @DisplayName("process(): nova listagem sem campos opcionais grava null")
+    void process_newListing_withoutOptionalFields() {
+        when(dealerListingRepository.findByPortalAndExternalId(anyString(), anyString()))
+                .thenReturn(Optional.empty());
+
+        job.process(record("ext-002", "olx", "Gol", "30000.00", "MG"));
+
+        ArgumentCaptor<DealerListing> captor = ArgumentCaptor.forClass(DealerListing.class);
+        verify(dealerListingRepository).save(captor.capture());
+
+        DealerListing saved = captor.getValue();
+        assertThat(saved.getStore()).isNull();
+        assertThat(saved.getMileage()).isNull();
+        assertThat(saved.getVehicleYear()).isNull();
+        assertThat(saved.getOriginalUrl()).isNull();
     }
 
     // ------------------------------------------------------------------ //

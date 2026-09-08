@@ -34,6 +34,23 @@ class DealerListingTest {
         );
     }
 
+    /** Cria um listing com todos os campos opcionais preenchidos. */
+    private DealerListing newListingWithOptionalFields() {
+        RawListingPayload payload = new RawListingPayload(
+                "ext-full", "webmotors", "Honda Civic LXR",
+                new BigDecimal("95000.00"), "Rio de Janeiro - RJ", FIRST_SEEN,
+                "Premium Motors", 45000, 2023, "https://webmotors.com.br/civic-123"
+        );
+        return DealerListing.create(payload, "HONDA CIVIC", FIRST_SEEN);
+    }
+
+    private RawListingPayload payload(String model, BigDecimal price, String location, Instant seenAt) {
+        return new RawListingPayload(
+                "ext-001", "olx", model, price, location, seenAt,
+                null, null, null, null
+        );
+    }
+
     // ------------------------------------------------------------------ //
     //  create()                                                            //
     // ------------------------------------------------------------------ //
@@ -77,6 +94,27 @@ class DealerListingTest {
         assertThat(listing.getFirstSeenAt()).isEqualTo(listing.getLastSeenAt());
     }
 
+    @Test
+    @DisplayName("create(): campos opcionais null quando não informados")
+    void create_optionalFieldsAreNull_whenNotProvided() {
+        DealerListing listing = newListing();
+        assertThat(listing.getStore()).isNull();
+        assertThat(listing.getMileage()).isNull();
+        assertThat(listing.getVehicleYear()).isNull();
+        assertThat(listing.getOriginalUrl()).isNull();
+    }
+
+    @Test
+    @DisplayName("create(payload): campos opcionais preenchidos quando informados")
+    void create_optionalFieldsAreSet_whenProvided() {
+        DealerListing listing = newListingWithOptionalFields();
+        assertThat(listing.getStore()).isEqualTo("Premium Motors");
+        assertThat(listing.getMileage()).isEqualTo(45000);
+        assertThat(listing.getVehicleYear()).isEqualTo(2023);
+        assertThat(listing.getOriginalUrl()).isEqualTo("https://webmotors.com.br/civic-123");
+        assertThat(listing.getNormalizedModel()).isEqualTo("HONDA CIVIC");
+    }
+
     // ------------------------------------------------------------------ //
     //  updateFrom()                                                        //
     // ------------------------------------------------------------------ //
@@ -88,15 +126,12 @@ class DealerListingTest {
         Instant updatedAt = FIRST_SEEN.plusSeconds(86400); // +1 dia
 
         RawListingPayload payload = new RawListingPayload(
-                "ext-001",
-                "olx",
-                "VW Gol 1.6",          // modelo mudou
-                new BigDecimal("37500.00"), // preço subiu
-                "Campinas - SP",           // localização mudou
-                updatedAt
+                "ext-001", "olx", "VW Gol 1.6",
+                new BigDecimal("37500.00"), "Campinas - SP", updatedAt,
+                null, null, null, null
         );
 
-        listing.updateFrom(payload, updatedAt);
+        listing.updateFrom(payload, "VW Gol 1.6", updatedAt);
 
         assertThat(listing.getNormalizedModel()).isEqualTo("VW Gol 1.6");
         assertThat(listing.getPrice()).isEqualByComparingTo("37500.00");
@@ -110,12 +145,8 @@ class DealerListingTest {
         DealerListing listing = newListing();
         Instant updatedAt = FIRST_SEEN.plusSeconds(3600);
 
-        RawListingPayload payload = new RawListingPayload(
-                "ext-001", "olx", "VW Gol 1.6",
-                new BigDecimal("36000.00"), "RJ", updatedAt
-        );
-
-        listing.updateFrom(payload, updatedAt);
+        listing.updateFrom(payload("VW Gol 1.6", new BigDecimal("36000.00"), "RJ", updatedAt),
+                "VW Gol 1.6", updatedAt);
 
         assertThat(listing.getFirstSeenAt()).isEqualTo(FIRST_SEEN);
     }
@@ -126,12 +157,8 @@ class DealerListingTest {
         DealerListing listing = newListing();
         Instant updatedAt = FIRST_SEEN.plusSeconds(3600);
 
-        RawListingPayload payload = new RawListingPayload(
-                "ext-001", "olx", "Novo Modelo",
-                new BigDecimal("40000.00"), "RJ", updatedAt
-        );
-
-        listing.updateFrom(payload, updatedAt);
+        listing.updateFrom(payload("Novo Modelo", new BigDecimal("40000.00"), "RJ", updatedAt),
+                "Novo Modelo", updatedAt);
 
         assertThat(listing.getStatus()).isEqualTo(ListingStatus.ACTIVE);
     }
@@ -142,13 +169,53 @@ class DealerListingTest {
         DealerListing listing = newListing();
         Instant updatedAt = FIRST_SEEN.plusSeconds(3600);
 
-        RawListingPayload payload = new RawListingPayload(
-                "ext-001", "olx", "Novo Modelo",
-                new BigDecimal("40000.00"), "RJ", updatedAt
-        );
-
-        listing.updateFrom(payload, updatedAt);
+        listing.updateFrom(payload("Novo Modelo", new BigDecimal("40000.00"), "RJ", updatedAt),
+                "Novo Modelo", updatedAt);
 
         assertThat(listing.isGhost()).isFalse();
+    }
+
+    @Test
+    @DisplayName("updateFrom(): campos opcionais são preservados quando payload não os envia")
+    void updateFrom_preservesOptionalFields_whenPayloadHasNulls() {
+        DealerListing listing = newListingWithOptionalFields();
+        Instant updatedAt = FIRST_SEEN.plusSeconds(86400);
+
+        // Payload sem campos opcionais (null)
+        RawListingPayload update = new RawListingPayload(
+                "ext-full", "webmotors", "Honda Civic",
+                new BigDecimal("93000.00"), "Rio de Janeiro - RJ", updatedAt,
+                null, null, null, null
+        );
+
+        listing.updateFrom(update, "HONDA CIVIC", updatedAt);
+
+        // Campos opcionais devem manter os valores anteriores
+        assertThat(listing.getStore()).isEqualTo("Premium Motors");
+        assertThat(listing.getMileage()).isEqualTo(45000);
+        assertThat(listing.getVehicleYear()).isEqualTo(2023);
+        assertThat(listing.getOriginalUrl()).isEqualTo("https://webmotors.com.br/civic-123");
+        // Campo obrigatório deve ter atualizado
+        assertThat(listing.getPrice()).isEqualByComparingTo("93000.00");
+    }
+
+    @Test
+    @DisplayName("updateFrom(): campos opcionais são atualizados quando payload os envia")
+    void updateFrom_updatesOptionalFields_whenPayloadHasValues() {
+        DealerListing listing = newListingWithOptionalFields();
+        Instant updatedAt = FIRST_SEEN.plusSeconds(86400);
+
+        RawListingPayload update = new RawListingPayload(
+                "ext-full", "webmotors", "Honda Civic",
+                new BigDecimal("93000.00"), "Rio de Janeiro - RJ", updatedAt,
+                "Nova Loja", 48000, 2024, "https://webmotors.com.br/civic-456"
+        );
+
+        listing.updateFrom(update, "HONDA CIVIC", updatedAt);
+
+        assertThat(listing.getStore()).isEqualTo("Nova Loja");
+        assertThat(listing.getMileage()).isEqualTo(48000);
+        assertThat(listing.getVehicleYear()).isEqualTo(2024);
+        assertThat(listing.getOriginalUrl()).isEqualTo("https://webmotors.com.br/civic-456");
     }
 }

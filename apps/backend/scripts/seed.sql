@@ -1,8 +1,12 @@
 -- ============================================================
 -- GiroRápido — Carga de Dados Mock Completa (seed.sql)
 -- ============================================================
+-- Nota: vehicle_models é populado pela migration V2 (Flyway).
+-- Este seed lida apenas com dados transacionais de teste.
+-- Executar apenas APÓS as migrations estarem aplicadas.
 
-TRUNCATE TABLE listings, model_market_metrics, users CASCADE;
+TRUNCATE TABLE listings, model_market_metrics, users RESTART IDENTITY CASCADE;
+
 
 -- 1. Usuários de teste (Senha: admin1234)
 INSERT INTO users (id, email, password_hash, role) VALUES

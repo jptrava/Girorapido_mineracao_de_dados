@@ -29,6 +29,18 @@ public class DealerListing {
     @Column(nullable = false, length = 255)
     private String location;
 
+    @Column(length = 255)
+    private String store;
+
+    @Column
+    private Integer mileage;
+
+    @Column(name = "vehicle_year")
+    private Integer vehicleYear;
+
+    @Column(name = "original_url", columnDefinition = "TEXT")
+    private String originalUrl;
+
     @Column(name = "first_seen_at", nullable = false)
     private Instant firstSeenAt;
 
@@ -48,14 +60,18 @@ public class DealerListing {
     protected DealerListing() {
     }
 
-    public static DealerListing create(String externalId, String portal, String normalizedModel, BigDecimal price, String location, Instant seenAt) {
+    public static DealerListing create(RawListingPayload payload, String normalizedModel, Instant seenAt) {
         DealerListing listing = new DealerListing();
 
-        listing.externalId = externalId;
-        listing.portal = portal;
+        listing.externalId = payload.externalId();
+        listing.portal = payload.portal();
         listing.normalizedModel = normalizedModel;
-        listing.price = price;
-        listing.location = location;
+        listing.price = payload.price();
+        listing.location = payload.location();
+        listing.store = payload.store();
+        listing.mileage = payload.mileage();
+        listing.vehicleYear = payload.vehicleYear();
+        listing.originalUrl = payload.originalUrl();
         listing.firstSeenAt = seenAt;
         listing.lastSeenAt = seenAt;
         listing.status = ListingStatus.ACTIVE;
@@ -64,11 +80,31 @@ public class DealerListing {
         return listing;
     }
 
-    public void updateFrom(RawListingPayload payload, Instant seenAt) {
-        this.normalizedModel = payload.model();
+    /**
+     * Overload de retrocompatibilidade — campos opcionais ficam null.
+     * Usado por testes de integração e código legado que não envia store/mileage/vehicleYear/originalUrl.
+     */
+    public static DealerListing create(String externalId, String portal, String normalizedModel,
+                                       BigDecimal price, String location, Instant seenAt) {
+        RawListingPayload payload = new RawListingPayload(
+                externalId, portal, normalizedModel, price, location, seenAt,
+                null, null, null, null
+        );
+        return create(payload, normalizedModel, seenAt);
+    }
+
+    public void updateFrom(RawListingPayload payload, String normalizedModel, Instant seenAt) {
+        this.normalizedModel = normalizedModel;
         this.price = payload.price();
         this.location = payload.location();
         this.lastSeenAt = seenAt;
+
+        // Campos opcionais: atualiza apenas se o payload trouxer valor novo.
+        // Preserva dado existente quando o scraper não envia o campo.
+        if (payload.store() != null)      this.store = payload.store();
+        if (payload.mileage() != null)    this.mileage = payload.mileage();
+        if (payload.vehicleYear() != null) this.vehicleYear = payload.vehicleYear();
+        if (payload.originalUrl() != null) this.originalUrl = payload.originalUrl();
         // TODO: No futuro, registrar a evolução de preço do anúncio em uma tabela própria (ex.: listing_price_history).
         // Por enquanto, mantemos somente o preço atual em listings.
     }
@@ -88,6 +124,10 @@ public class DealerListing {
     public String getNormalizedModel(){ return normalizedModel; }
     public BigDecimal getPrice()      { return price; }
     public String getLocation()       { return location; }
+    public String getStore()          { return store; }
+    public Integer getMileage()       { return mileage; }
+    public Integer getVehicleYear()   { return vehicleYear; }
+    public String getOriginalUrl()    { return originalUrl; }
     public Instant getFirstSeenAt()   { return firstSeenAt; }
     public Instant getLastSeenAt()    { return lastSeenAt; }
     public ListingStatus getStatus()  { return status; }
