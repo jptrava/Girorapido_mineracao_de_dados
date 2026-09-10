@@ -759,7 +759,7 @@ a:hover {
   border-radius: var(--radius-sm);
 }
 
-/* ── Login Page — Split layout with floating brand hero ─── */
+/* ── Login Page — Split layout with 3D Automotive Showroom Hero ─── */
 .login-page {
   min-height: 100vh;
   display: flex;
@@ -767,193 +767,167 @@ a:hover {
 }
 
 .login-page__image-side {
-  flex: 1.2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  overflow: hidden;
-  padding: 60px;
-  background-color: var(--bg-deepest);
-  border-right: 1px solid rgba(225, 217, 222, 0.08);
-}
-
-.login-page__bg-image {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: brightness(0.55) contrast(1.15);
-  z-index: 1;
-}
-
-.login-page__image-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  background: linear-gradient(
-    135deg,
-    rgba(38, 27, 37, 0.90) 0%,
-    rgba(28, 19, 27, 0.78) 50%,
-    rgba(18, 11, 18, 0.94) 100%
-  );
-  mix-blend-mode: multiply;
-}
-
-.login-page__dealer-badge {
-  position: absolute;
-  top: 32px;
-  left: 32px;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(38, 27, 37, 0.85);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(225, 217, 222, 0.18);
-  padding: 6px 14px;
-  border-radius: var(--raio-botao);
-  font-size: 13px;
-  font-weight: 600;
-  color: #ffffff;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-}
-
-.login-page__dealer-badge .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--verde);
-  box-shadow: 0 0 10px var(--verde);
-}
-
-.login-page__center-brand {
-  position: relative;
-  z-index: 10;
+  flex: 1.25;
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
-  gap: 16px;
-  padding: 24px;
-  background: rgba(38, 27, 37, 0.65);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(225, 217, 222, 0.15);
-  border-radius: var(--radius-xl);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+  justify-content: space-between;
+  position: relative;
+  overflow: hidden;
+  padding: 44px 40px;
+  background: radial-gradient(circle at 50% 45%, rgba(90, 57, 86, 0.22) 0%, rgba(18, 11, 18, 0.98) 75%), var(--bg-deepest);
+  border-right: 1px solid rgba(225, 217, 222, 0.08);
+  perspective: 1200px;
+  user-select: none;
 }
 
-.login-page__isotipo-img {
-  width: 120px;
+/* Studio ambient grid lines */
+.login-page__image-side::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: 
+    linear-gradient(rgba(225, 217, 222, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(225, 217, 222, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: center bottom;
+  mask-image: radial-gradient(ellipse at 50% 60%, black 20%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 60%, black 20%, transparent 75%);
+  pointer-events: none;
+}
+
+/* Top brand identity */
+.login-page__brand-top {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  align-self: flex-start;
+}
+
+.login-page__top-logo {
+  height: 38px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.5));
+}
+
+.login-page__top-title {
+  font-family: var(--fonte-titulo);
+  font-size: 20px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: -0.3px;
+}
+
+/* 3D Showcase Stage */
+.login-page__3d-stage {
+  position: relative;
+  width: 100%;
+  max-width: 580px;
+  height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  margin: auto 0;
+}
+
+/* Top overhead spotlight glow */
+.login-page__spotlight {
+  position: absolute;
+  top: -10%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 380px;
+  height: 240px;
+  background: radial-gradient(ellipse at center, rgba(102, 156, 89, 0.18) 0%, rgba(90, 57, 86, 0.15) 40%, transparent 70%);
+  filter: blur(32px);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* 3D Turntable / Showroom Pedestal */
+.login-page__3d-pedestal {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) rotateX(72deg);
+  width: 480px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(102, 156, 89, 0.16) 0%, rgba(90, 57, 86, 0.12) 45%, transparent 75%);
+  border: 1px solid rgba(225, 217, 222, 0.14);
+  box-shadow: 
+    0 0 40px rgba(102, 156, 89, 0.14),
+    inset 0 0 30px rgba(102, 156, 89, 0.08);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Ground shadow below car */
+.login-page__3d-shadow {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  width: 78%;
+  height: 44px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.5) 45%, transparent 75%);
+  filter: blur(14px);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  transition: transform 0.12s ease-out;
+}
+
+/* 3D Car wrapper with perspective tilt */
+.login-page__car-wrapper {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  transition: transform 0.15s ease-out;
+  will-change: transform;
+}
+
+/* Car Model Image */
+.login-page__car-img {
+  width: 100%;
+  max-width: 520px;
   height: auto;
   object-fit: contain;
-  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.4));
+  display: block;
+  filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.65));
+  animation: carFloat3D 6s ease-in-out infinite alternate;
 }
 
-.login-page__brand-caption strong {
-  display: block;
-  font-family: var(--fonte-titulo);
-  font-size: 24px;
-  font-weight: 600;
-  color: #ffffff;
-  letter-spacing: -0.5px;
+@keyframes carFloat3D {
+  0% {
+    transform: translateY(0px);
+  }
+  100% {
+    transform: translateY(-6px);
+  }
 }
 
-.login-page__brand-caption span {
-  display: block;
+/* Bottom brand caption */
+.login-page__brand-bottom {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.login-page__bottom-tag {
+  font-family: var(--fonte-corpo);
   font-size: 13px;
-  color: var(--verde-tinta);
   font-weight: 500;
-  letter-spacing: 0.5px;
-  margin-top: 2px;
-}
-
-/* Dealership Metric Overlay Cards */
-.login-page__glass-card {
-  position: absolute;
-  z-index: 15;
-  background: rgba(38, 27, 37, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(239, 231, 237, 0.18);
-  border-radius: 14px;
-  padding: 16px 20px;
-  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
-  color: var(--branco);
-  transition: transform 0.25s ease, border-color 0.25s ease;
-}
-
-.login-page__glass-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(102, 156, 89, 0.45);
-}
-
-.login-page__glass-card--top {
-  top: 10%;
-  right: 6%;
-}
-
-.login-page__glass-card--bottom {
-  bottom: 10%;
-  left: 6%;
-}
-
-.login-page__glass-badge {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--verde-tinta);
-  background: rgba(102, 156, 89, 0.22);
-  padding: 4px 10px;
-  border-radius: var(--raio-botao);
-  margin-bottom: 8px;
-  width: fit-content;
-}
-
-.login-page__glass-val {
-  font-family: var(--fonte-titulo);
-  font-size: 26px;
-  font-weight: 600;
-  color: #ffffff;
-  line-height: 1.2;
-}
-
-.login-page__glass-sub {
-  font-size: 12px;
-  color: rgba(239, 231, 237, 0.7);
-  margin-top: 2px;
-}
-
-.login-page__glass-title {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--verde-tinta);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  margin-bottom: 8px;
-}
-
-.login-page__glass-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #ffffff;
-}
-
-.tag-giro {
-  background: var(--verde);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: var(--raio-botao);
-  text-transform: uppercase;
+  color: var(--text-tertiary);
   letter-spacing: 0.5px;
 }
 

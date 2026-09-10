@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { login } from '../services/api';
 import isotipoLogo from '../assets/logos/Isotipo_GR.png';
 import horizontalLogo from '../assets/logos/Horizontal_GR.jpeg';
-import dealershipImg from '../assets/images/GiroRapido_loja1.jpeg';
+import g63Img from '../assets/images/g63_ofra.png';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -12,6 +12,18 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+
+  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 14;
+    const y = ((e.clientY - rect.top) / rect.height - 0.5) * -10;
+    setTilt({ x, y });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ x: 0, y: 0 });
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -43,65 +55,49 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      {/* Left side — Dealership Showroom & Lot Intelligence */}
-      <div className="login-page__image-side">
-        <img
-          src={dealershipImg}
-          alt="Concessionária e Pátio GiroRápido"
-          className="login-page__bg-image"
-        />
-        <div className="login-page__image-overlay" />
-
-        <div className="login-page__dealer-badge">
-          <span className="dot dot--green" />
-          Inteligência de Pátio para Lojistas
+      {/* Left side — 3D Automotive Showroom Stage */}
+      <div
+        className="login-page__image-side"
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+      >
+        <div className="login-page__brand-top">
+          <img src={isotipoLogo} alt="GiroRápido" className="login-page__top-logo" />
+          <span className="login-page__top-title">GiroRápido</span>
         </div>
 
-        {/* Top Lot KPI Card */}
-        <div className="login-page__glass-card login-page__glass-card--top">
-          <div className="login-page__glass-badge">
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 14v-4" />
-              <path d="M3.34 19a10 10 0 1 1 17.32 0" />
-            </svg>
-            Giro de Pátio Médio
-          </div>
-          <div className="login-page__glass-val">18 dias</div>
-          <div className="login-page__glass-sub">Média de saída do estoque na região</div>
-        </div>
+        <div className="login-page__3d-stage">
+          {/* Spotlight & ambient floor glow */}
+          <div className="login-page__spotlight" />
 
-        {/* Center Brand Frame */}
-        <div className="login-page__center-brand">
-          <img
-            src={isotipoLogo}
-            alt="GiroRápido"
-            className="login-page__isotipo-img"
+          {/* Showroom 3D turntable / pedestal */}
+          <div className="login-page__3d-pedestal" />
+
+          {/* Floor ground shadow */}
+          <div
+            className="login-page__3d-shadow"
+            style={{
+              transform: `translateX(calc(-50% + ${tilt.x * 0.8}px)) scale(${1 + Math.abs(tilt.y) * 0.01})`,
+            }}
           />
-          <div className="login-page__brand-caption">
-            <strong>GiroRápido</strong>
-            <span>Monitor de Mercado Automotivo</span>
+
+          {/* 3D Car Model with perspective tilt */}
+          <div
+            className="login-page__car-wrapper"
+            style={{
+              transform: `perspective(1000px) rotateX(${tilt.y}deg) rotateY(${tilt.x}deg) translateZ(12px)`,
+            }}
+          >
+            <img
+              src={g63Img}
+              alt="Mercedes-AMG G63 Ofra"
+              className="login-page__car-img"
+            />
           </div>
         </div>
 
-        {/* Bottom Lot KPI Card */}
-        <div className="login-page__glass-card login-page__glass-card--bottom">
-          <div className="login-page__glass-title">Mais Vendidos da Região</div>
-          <div className="login-page__glass-row">
-            <span>VW Polo 1.0 Flex</span>
-            <span className="tag-giro">Giro Rápido</span>
-          </div>
-          <div className="login-page__glass-sub" style={{ marginTop: 6 }}>
-            Alta procura em revendas e concessionárias
-          </div>
+        <div className="login-page__brand-bottom">
+          <span className="login-page__bottom-tag">Plataforma de Giro &amp; Inteligência de Mercado</span>
         </div>
       </div>
 
