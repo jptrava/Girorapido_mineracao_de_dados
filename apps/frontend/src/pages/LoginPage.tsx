@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { login } from '../services/api';
 import isotipoLogo from '../assets/logos/Isotipo_GR.png';
 import horizontalLogo from '../assets/logos/Horizontal_GR.jpeg';
+import dealershipImg from '../assets/images/GiroRapido_loja1.jpeg';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -42,36 +43,65 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      {/* Left side — Floating Brand Hero */}
+      {/* Left side — Dealership Showroom & Lot Intelligence */}
       <div className="login-page__image-side">
-        <div className="login-page__ambient-glow login-page__ambient-glow--purple" />
-        <div className="login-page__ambient-glow login-page__ambient-glow--green" />
+        <img
+          src={dealershipImg}
+          alt="Concessionária e Pátio GiroRápido"
+          className="login-page__bg-image"
+        />
+        <div className="login-page__image-overlay" />
 
-        {/* Floating Glassmorphic Metric Cards */}
+        <div className="login-page__dealer-badge">
+          <span className="dot dot--green" />
+          Inteligência de Pátio para Lojistas
+        </div>
+
+        {/* Top Lot KPI Card */}
         <div className="login-page__glass-card login-page__glass-card--top">
           <div className="login-page__glass-badge">
-            <span className="dot dot--green" />
-            Liquidez Automotiva
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 14v-4" />
+              <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+            </svg>
+            Giro de Pátio Médio
           </div>
-          <div className="login-page__glass-val">4.8 dias</div>
-          <div className="login-page__glass-sub">Média de velocidade de giro</div>
+          <div className="login-page__glass-val">18 dias</div>
+          <div className="login-page__glass-sub">Média de saída do estoque na região</div>
         </div>
 
-        <div className="login-page__glass-card login-page__glass-card--bottom">
-          <div className="login-page__glass-title">Inteligência de Estoque</div>
-          <div className="login-page__glass-row">
-            <span>VW Polo 1.0 Flex</span>
-            <span className="tag-giro">Alta Procura</span>
-          </div>
-        </div>
-
-        {/* Center Floating Isotipo Pear Logo */}
-        <div className="login-page__isotipo-wrapper">
+        {/* Center Brand Frame */}
+        <div className="login-page__center-brand">
           <img
             src={isotipoLogo}
-            alt="GiroRápido — Marca"
-            className="login-page__isotipo-floating"
+            alt="GiroRápido"
+            className="login-page__isotipo-img"
           />
+          <div className="login-page__brand-caption">
+            <strong>GiroRápido</strong>
+            <span>Monitor de Mercado Automotivo</span>
+          </div>
+        </div>
+
+        {/* Bottom Lot KPI Card */}
+        <div className="login-page__glass-card login-page__glass-card--bottom">
+          <div className="login-page__glass-title">Mais Vendidos da Região</div>
+          <div className="login-page__glass-row">
+            <span>VW Polo 1.0 Flex</span>
+            <span className="tag-giro">Giro Rápido</span>
+          </div>
+          <div className="login-page__glass-sub" style={{ marginTop: 6 }}>
+            Alta procura em revendas e concessionárias
+          </div>
         </div>
       </div>
 
@@ -84,9 +114,10 @@ export default function LoginPage() {
               alt="GiroRápido"
               className="login-card__logo-img"
             />
-            <h1 className="login-card__title">Entrar</h1>
+            <div className="login-card__store-tag">Portal do Lojista</div>
+            <h1 className="login-card__title">Acessar Painel</h1>
             <p className="login-card__subtitle">
-              Inteligência de liquidez automotiva para otimizar seu estoque.
+              Velocidade de venda e preços reais do mercado para acelerar o giro do seu pátio.
             </p>
           </div>
 
@@ -100,13 +131,13 @@ export default function LoginPage() {
 
             <div className="form-group">
               <label htmlFor="login-email" className="form-label">
-                E-mail
+                E-mail de acesso
               </label>
               <input
                 id="login-email"
                 type="email"
                 className={`form-input ${error && !email ? 'form-input--error' : ''}`}
-                placeholder="seu@email.com"
+                placeholder="lojista@revenda.com.br"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
@@ -142,10 +173,14 @@ export default function LoginPage() {
                   Entrando...
                 </>
               ) : (
-                'Entrar'
+                'Entrar no Painel'
               )}
             </button>
           </form>
+
+          <div className="login-card__footer-note">
+            Ambiente exclusivo para concessionárias, revendas multimarcas e lojistas de veículos.
+          </div>
         </div>
       </div>
     </div>

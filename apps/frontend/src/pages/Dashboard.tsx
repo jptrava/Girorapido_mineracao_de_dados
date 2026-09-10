@@ -55,11 +55,30 @@ export default function Dashboard() {
       <Header />
 
       <main className="dashboard">
-        <h1 className="dashboard__title">Ranking de Giro</h1>
-        <p className="dashboard__subtitle">
-          Veículos ordenados por velocidade de venda na região selecionada
-          {!loading && totalElements > 0 && ` · ${totalElements} modelos`}
-        </p>
+        <div className="dashboard__header-row">
+          <div>
+            <h1 className="dashboard__title">Giro de Pátio no Mercado</h1>
+            <p className="dashboard__subtitle">
+              Modelos mais rápidos de venda na região de <strong>{region}</strong>
+              {!loading && totalElements > 0 && ` · ${totalElements} veículos monitorados`}
+            </p>
+          </div>
+
+          <div className="dealer-legend">
+            <div className="dealer-legend__item" title="Veículos com alta saída do pátio">
+              <span className="dealer-legend__pill dealer-legend__pill--fast">Até 15 dias</span>
+              <span className="dealer-legend__desc">Alta liquidez</span>
+            </div>
+            <div className="dealer-legend__item" title="Prazo padrão de venda de estoque">
+              <span className="dealer-legend__pill dealer-legend__pill--normal">16 a 30 dias</span>
+              <span className="dealer-legend__desc">Giro regular</span>
+            </div>
+            <div className="dealer-legend__item" title="Atenção para capital travado em estoque">
+              <span className="dealer-legend__pill dealer-legend__pill--slow">&gt; 30 dias</span>
+              <span className="dealer-legend__desc">Giro lento</span>
+            </div>
+          </div>
+        </div>
 
         <div className="dashboard__filters">
           <div className="filter-bar">
