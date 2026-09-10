@@ -60,8 +60,8 @@ public class RankingService {
                                     ((long) page * size) + index + 1,
                                     metric.getId().getNormalizedModel(),
                                     metric.getAverageDaysOnLot(),
-                                    null,
-                                    null
+                                    metric.getSampleSize(),
+                                    metric.getAvgPrice()
                             );
                         })
                         .toList();

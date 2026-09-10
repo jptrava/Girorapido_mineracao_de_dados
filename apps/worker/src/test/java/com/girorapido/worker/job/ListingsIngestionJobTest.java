@@ -2,7 +2,9 @@ package com.girorapido.worker.job;
 
 import com.girorapido.worker.entity.DealerListing;
 import com.girorapido.worker.entity.ListingStatus;
+import com.girorapido.worker.processing.normalization.VehicleNormalizer;
 import com.girorapido.worker.repository.DealerListingRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,8 +28,8 @@ import static org.mockito.Mockito.*;
 /**
  * Testes unitários de {@link ListingsIngestionJob}.
  *
- * <p>Usa Mockito para simular o {@link DealerListingRepository},
- * sem necessidade de banco real.
+ * <p>Usa Mockito para simular o {@link DealerListingRepository} e o
+ * {@link VehicleNormalizer}, sem necessidade de banco real ou catálogo de modelos.
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("ListingsIngestionJob – unitário")
@@ -36,8 +38,22 @@ class ListingsIngestionJobTest {
     @Mock
     private DealerListingRepository dealerListingRepository;
 
+    @Mock
+    private VehicleNormalizer vehicleNormalizer;
+
     @InjectMocks
     private ListingsIngestionJob job;
+
+    // ------------------------------------------------------------------ //
+    //  Setup                                                               //
+    // ------------------------------------------------------------------ //
+
+    @BeforeEach
+    void setUp() {
+        // Normalizer como passthrough por padrão — testes de normalização estão em VehicleNormalizerTest
+        lenient().when(vehicleNormalizer.normalize(anyString()))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+    }
 
     // ------------------------------------------------------------------ //
     //  Helpers                                                             //
@@ -100,6 +116,23 @@ class ListingsIngestionJobTest {
         assertThat(saved.getPrice()).isEqualByComparingTo("35000.00");
         assertThat(saved.getLocation()).isEqualTo("SP");
         assertThat(saved.getStatus()).isEqualTo(ListingStatus.ACTIVE);
+    }
+
+    @Test
+    @DisplayName("process(): normalizer é chamado com o modelo bruto do payload")
+    void process_newListing_callsNormalizer() {
+        when(dealerListingRepository.findByPortalAndExternalId(anyString(), anyString()))
+                .thenReturn(Optional.empty());
+        when(vehicleNormalizer.normalize("vw gol 1.0 flex 2020"))
+                .thenReturn("VOLKSWAGEN GOL");
+
+        job.process(record("ext-001", "olx", "vw gol 1.0 flex 2020", "35000.00", "SP"));
+
+        ArgumentCaptor<DealerListing> captor = ArgumentCaptor.forClass(DealerListing.class);
+        verify(dealerListingRepository).save(captor.capture());
+        verify(vehicleNormalizer).normalize("vw gol 1.0 flex 2020");
+
+        assertThat(captor.getValue().getNormalizedModel()).isEqualTo("VOLKSWAGEN GOL");
     }
 
     @Test

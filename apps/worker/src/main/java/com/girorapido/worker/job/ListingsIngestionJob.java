@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.girorapido.worker.dto.RawListingPayload;
 import com.girorapido.worker.entity.DealerListing;
+import com.girorapido.worker.processing.normalization.VehicleNormalizer;
 import com.girorapido.worker.repository.DealerListingRepository;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.stereotype.Component;
@@ -13,35 +14,54 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Processa mensagens do Redis Stream e persiste anúncios no banco.
+ *
+ * <p>Pipeline de ingestão:
+ * <ol>
+ *   <li>Desserializa o {@link MapRecord} em {@link RawListingPayload}</li>
+ *   <li>Normaliza o modelo do veículo via {@link VehicleNormalizer}</li>
+ *   <li>Busca por listing existente (portal + externalId)</li>
+ *   <li>Se existente: atualiza campos mutáveis (merge defensivo)</li>
+ *   <li>Se novo: cria e persiste</li>
+ * </ol>
+ */
 @Component
 public class ListingsIngestionJob {
 
     private final Logger logger = LoggerFactory.getLogger(ListingsIngestionJob.class);
 
     private final DealerListingRepository dealerListingRepository;
+    private final VehicleNormalizer vehicleNormalizer;
 
-    public ListingsIngestionJob(DealerListingRepository dealerListingRepository) {
+    public ListingsIngestionJob(DealerListingRepository dealerListingRepository,
+                                VehicleNormalizer vehicleNormalizer) {
         this.dealerListingRepository = dealerListingRepository;
+        this.vehicleNormalizer = vehicleNormalizer;
     }
 
     public void process(MapRecord<String, String, String> record) {
 
         RawListingPayload payload = deserialize(record);
 
+        String normalizedModel = vehicleNormalizer.normalize(payload.model());
+
         Instant now = Instant.now();
 
-        Optional<DealerListing> existingListing = dealerListingRepository.findByPortalAndExternalId(payload.portal(), payload.externalId());
+        Optional<DealerListing> existingListing = dealerListingRepository
+                .findByPortalAndExternalId(payload.portal(), payload.externalId());
 
         if (existingListing.isPresent()) {
             DealerListing listing = existingListing.get();
-            listing.updateFrom(payload, payload.model(), now);
+            listing.updateFrom(payload, normalizedModel, now);
             dealerListingRepository.save(listing);
         } else {
-            DealerListing listing = DealerListing.create(payload, payload.model(), now);
+            DealerListing listing = DealerListing.create(payload, normalizedModel, now);
             dealerListingRepository.save(listing);
         }
 
-        logger.info("Message saved in database: {}", record);
+        logger.info("Listing ingested: externalId={}, portal={}, normalized={}",
+                payload.externalId(), payload.portal(), normalizedModel);
     }
 
     private RawListingPayload deserialize(MapRecord<String, String, String> record) {

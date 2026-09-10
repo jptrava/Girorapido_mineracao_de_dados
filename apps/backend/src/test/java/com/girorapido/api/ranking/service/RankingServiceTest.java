@@ -59,6 +59,8 @@ class RankingServiceTest {
             set(m, ModelMarketMetric.class, "soldLast7Days", 1);
             set(m, ModelMarketMetric.class, "soldLast30Days", 3);
             set(m, ModelMarketMetric.class, "rankingScore", new BigDecimal("1.8"));
+            set(m, ModelMarketMetric.class, "sampleSize", 3);
+            set(m, ModelMarketMetric.class, "avgPrice", new BigDecimal("45000.00"));
             set(m, ModelMarketMetric.class, "updatedAt", Instant.now());
             return m;
         } catch (Exception e) {
@@ -120,8 +122,8 @@ class RankingServiceTest {
     }
 
     @Test
-    @DisplayName("getRanking(): campos futuros (sampleSize, avgPrice) são null")
-    void getRanking_futureFieldsAreNull() {
+    @DisplayName("getRanking(): sampleSize e avgPrice são lidos da métrica")
+    void getRanking_sampleSizeAndAvgPriceFromMetric() {
         var m = buildMetric("Fiat Uno", "RJ", new BigDecimal("5.00"));
         var page = new PageImpl<>(List.of(m), PageRequest.of(0, 20), 1);
 
@@ -130,8 +132,8 @@ class RankingServiceTest {
 
         RankingItemResponse item = rankingService.getRanking("RJ", PeriodType.CURRENT, 0, 20).content().get(0);
 
-        assertThat(item.sampleSize()).isNull();
-        assertThat(item.avgPrice()).isNull();
+        assertThat(item.sampleSize()).isEqualTo(3);
+        assertThat(item.avgPrice()).isEqualByComparingTo("45000.00");
     }
 
     @Test

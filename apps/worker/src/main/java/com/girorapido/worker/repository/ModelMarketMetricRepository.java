@@ -21,6 +21,8 @@ public interface ModelMarketMetricRepository extends JpaRepository<ModelMarketMe
             sold_last_7_days,
             sold_last_30_days,
             ranking_score,
+            sample_size,
+            avg_price,
             updated_at
         )
         VALUES (
@@ -31,6 +33,8 @@ public interface ModelMarketMetricRepository extends JpaRepository<ModelMarketMe
             :soldLast7Days,
             :soldLast30Days,
             :rankingScore,
+            :sampleSize,
+            :avgPrice,
             :updatedAt
         )
         ON CONFLICT (normalized_model, location)
@@ -40,6 +44,8 @@ public interface ModelMarketMetricRepository extends JpaRepository<ModelMarketMe
             sold_last_7_days = EXCLUDED.sold_last_7_days,
             sold_last_30_days = EXCLUDED.sold_last_30_days,
             ranking_score = EXCLUDED.ranking_score,
+            sample_size = EXCLUDED.sample_size,
+            avg_price = EXCLUDED.avg_price,
             updated_at = EXCLUDED.updated_at
         """, nativeQuery = true)
     void upsert(
@@ -50,6 +56,8 @@ public interface ModelMarketMetricRepository extends JpaRepository<ModelMarketMe
             @Param("soldLast7Days") Integer soldLast7Days,
             @Param("soldLast30Days") Integer soldLast30Days,
             @Param("rankingScore") BigDecimal rankingScore,
+            @Param("sampleSize") Integer sampleSize,
+            @Param("avgPrice") BigDecimal avgPrice,
             @Param("updatedAt") Instant updatedAt
     );
 }

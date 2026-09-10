@@ -30,6 +30,12 @@ public class ModelMarketMetric {
     @Column(name = "ranking_score", precision = 12, scale = 4)
     private BigDecimal rankingScore;
 
+    @Column(name = "sample_size")
+    private Integer sampleSize;
+
+    @Column(name = "avg_price", precision = 12, scale = 2)
+    private BigDecimal avgPrice;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -39,5 +45,7 @@ public class ModelMarketMetric {
     public Integer getSoldLast7Days()         { return soldLast7Days; }
     public Integer getSoldLast30Days()        { return soldLast30Days; }
     public BigDecimal getRankingScore()       { return rankingScore; }
+    public Integer getSampleSize()            { return sampleSize; }
+    public BigDecimal getAvgPrice()           { return avgPrice; }
     public Instant getUpdatedAt()             { return updatedAt; }
 }
