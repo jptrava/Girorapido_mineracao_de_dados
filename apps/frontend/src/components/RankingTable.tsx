@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import type { RankingItem } from '../types';
 
 interface RankingTableProps {
@@ -74,13 +75,17 @@ export default function RankingTable({ items, onSelectModel }: RankingTableProps
           </tr>
         </thead>
         <tbody>
-          {items.map((item) => {
+          {items.map((item, idx) => {
             const status = getGiroStatus(item.avgDaysOnMarket);
             return (
-              <tr
+              <motion.tr
                 key={`${item.position}-${item.brandModel}`}
                 onClick={() => onSelectModel(item.brandModel)}
                 title={`Ver detalhes e concorrência de ${item.brandModel}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: Math.min(idx * 0.02, 0.35) }}
+                whileHover={{ x: 3, transition: { duration: 0.12 } }}
               >
                 <td>
                   <span className={getPositionClass(item.position)}>
@@ -129,7 +134,7 @@ export default function RankingTable({ items, onSelectModel }: RankingTableProps
                 <td>
                   <span className="price-value">{formatCurrency(item.avgPrice)}</span>
                 </td>
-              </tr>
+              </motion.tr>
             );
           })}
         </tbody>

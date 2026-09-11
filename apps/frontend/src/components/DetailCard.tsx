@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { motion } from 'motion/react';
 import type { RankingDetail } from '../types';
 import { getRankingDetail } from '../services/api';
 import MetricCards from './MetricCards';
@@ -56,8 +57,24 @@ export default function DetailModal({ region, model, onClose }: DetailModalProps
   }, [onClose]);
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+    <motion.div
+      className="modal-overlay"
+      onClick={onClose}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+    >
+      <motion.div
+        className="modal"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        initial={{ opacity: 0, scale: 0.95, y: 16 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 12 }}
+        transition={{ type: 'spring', damping: 26, stiffness: 320 }}
+      >
         <div className="modal__header">
           <div className="modal__title-box">
             <div className="modal__pre-title">
@@ -85,9 +102,16 @@ export default function DetailModal({ region, model, onClose }: DetailModalProps
               {model}
             </h2>
           </div>
-          <button className="modal__close" onClick={onClose} aria-label="Fechar">
+          <motion.button
+            className="modal__close"
+            onClick={onClose}
+            aria-label="Fechar"
+            whileHover={{ scale: 1.12, rotate: 90 }}
+            whileTap={{ scale: 0.92 }}
+            transition={{ duration: 0.15 }}
+          >
             ✕
-          </button>
+          </motion.button>
         </div>
 
         <div className="modal__body">
@@ -170,7 +194,7 @@ export default function DetailModal({ region, model, onClose }: DetailModalProps
             </>
           )}
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

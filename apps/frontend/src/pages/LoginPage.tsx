@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { login } from '../services/api';
 import isotipoLogo from '../assets/logos/Isotipo_GR.png';
 import horizontalLogo from '../assets/logos/Horizontal_GR.jpeg';
@@ -12,6 +13,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
@@ -45,7 +47,8 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login({ email, password });
-      navigate('/', { replace: true });
+      setIsSuccess(true);
+      setTimeout(() => navigate('/', { replace: true }), 300);
     } catch {
       setError('Credenciais inválidas. Verifique seu e-mail e senha.');
     } finally {
@@ -101,9 +104,18 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Right side — Form */}
+      {/* Right side — Form with micro-interactions */}
       <div className="login-page__form-side">
-        <div className="login-card">
+        <motion.div
+          className="login-card"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{
+            opacity: isSuccess ? 0 : 1,
+            y: isSuccess ? -12 : 0,
+            scale: isSuccess ? 0.98 : 1,
+          }}
+          transition={{ type: 'spring', damping: 24, stiffness: 280 }}
+        >
           <div className="login-card__header">
             <img
               src={horizontalLogo}
@@ -118,12 +130,21 @@ export default function LoginPage() {
           </div>
 
           <form className="login-form" onSubmit={handleSubmit} noValidate>
-            {error && (
-              <div className="login-form__error" role="alert">
-                <span>⚠</span>
-                <span>{error}</span>
-              </div>
-            )}
+            <AnimatePresence mode="wait">
+              {error && (
+                <motion.div
+                  className="login-form__error"
+                  role="alert"
+                  initial={{ opacity: 0, y: -8, height: 0 }}
+                  animate={{ opacity: 1, y: 0, height: 'auto' }}
+                  exit={{ opacity: 0, y: -8, height: 0 }}
+                  transition={{ duration: 0.18 }}
+                >
+                  <span>⚠</span>
+                  <span>{error}</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <div className="form-group">
               <label htmlFor="login-email" className="form-label">
@@ -158,10 +179,13 @@ export default function LoginPage() {
               />
             </div>
 
-            <button
+            <motion.button
               type="submit"
               className="btn btn--primary login-form__submit"
               disabled={loading}
+              whileHover={!loading ? { scale: 1.015 } : {}}
+              whileTap={!loading ? { scale: 0.985 } : {}}
+              transition={{ duration: 0.15 }}
             >
               {loading ? (
                 <>
@@ -171,13 +195,13 @@ export default function LoginPage() {
               ) : (
                 'Entrar no Painel'
               )}
-            </button>
+            </motion.button>
           </form>
 
           <div className="login-card__footer-note">
             Ambiente exclusivo para concessionárias, revendas multimarcas e lojistas de veículos.
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

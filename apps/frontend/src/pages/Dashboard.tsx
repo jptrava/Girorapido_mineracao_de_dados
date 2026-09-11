@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import type { PeriodType, RankingItem, RankingResponse } from '../types';
 import { getRanking } from '../services/api';
 import Header from '../components/Header';
@@ -8,6 +9,7 @@ import RankingTable from '../components/RankingTable';
 import Pagination from '../components/Pagination';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import DetailModal from '../components/DetailCard';
+import DashboardKpiBar from '../components/DashboardKpiBar';
 
 export default function Dashboard() {
   const [region, setRegion] = useState('SP');
@@ -54,7 +56,12 @@ export default function Dashboard() {
     <>
       <Header />
 
-      <main className="dashboard">
+      <motion.main
+        className="dashboard"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+      >
         <div className="dashboard__header-row">
           <div>
             <h1 className="dashboard__title">Giro de Pátio no Mercado</h1>
@@ -79,6 +86,11 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+
+        {/* Real-time regional KPI Summary Bar */}
+        {!loading && items.length > 0 && (
+          <DashboardKpiBar items={items} totalElements={totalElements} region={region} />
+        )}
 
         <div className="dashboard__filters">
           <div className="filter-bar">
@@ -111,15 +123,17 @@ export default function Dashboard() {
             </>
           )}
         </div>
-      </main>
+      </motion.main>
 
-      {selectedModel && (
-        <DetailModal
-          region={region}
-          model={selectedModel}
-          onClose={() => setSelectedModel(null)}
-        />
-      )}
+      <AnimatePresence>
+        {selectedModel && (
+          <DetailModal
+            region={region}
+            model={selectedModel}
+            onClose={() => setSelectedModel(null)}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

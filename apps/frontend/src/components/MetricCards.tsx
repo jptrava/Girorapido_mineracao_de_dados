@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import type { RankingDetail } from '../types';
 
 interface MetricCardsProps {
@@ -125,8 +126,15 @@ export default function MetricCards({ detail }: MetricCardsProps) {
 
   return (
     <div className="metrics-grid">
-      {metrics.map((m) => (
-        <div className="metric-card" key={m.label}>
+      {metrics.map((m, idx) => (
+        <motion.div
+          className="metric-card"
+          key={m.label}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, delay: idx * 0.05 }}
+          whileHover={{ y: -2, transition: { duration: 0.15 } }}
+        >
           <div className="metric-card__header">
             <span className="metric-card__icon">{m.icon}</span>
             <span className="metric-card__label">{m.label}</span>
@@ -141,7 +149,7 @@ export default function MetricCards({ detail }: MetricCardsProps) {
             {m.value}
           </span>
           <span className="metric-card__sub">{m.sub}</span>
-        </div>
+        </motion.div>
       ))}
     </div>
   );
