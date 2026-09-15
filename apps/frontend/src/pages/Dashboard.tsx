@@ -10,6 +10,8 @@ import Pagination from '../components/Pagination';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import DetailModal from '../components/DetailCard';
 import DashboardKpiBar from '../components/DashboardKpiBar';
+import OpportunityMatrix from '../components/OpportunityMatrix';
+import BackgroundAtmosphere from '../components/BackgroundAtmosphere';
 
 export default function Dashboard() {
   const [region, setRegion] = useState('SP');
@@ -54,6 +56,7 @@ export default function Dashboard() {
 
   return (
     <>
+      <BackgroundAtmosphere />
       <Header />
 
       <motion.main
@@ -111,6 +114,13 @@ export default function Dashboard() {
             <LoadingSkeleton />
           ) : (
             <>
+              {items.length > 0 && (
+                <OpportunityMatrix
+                  items={items}
+                  region={region}
+                  onSelectModel={(model) => setSelectedModel(model)}
+                />
+              )}
               <RankingTable
                 items={items}
                 onSelectModel={(model) => setSelectedModel(model)}
