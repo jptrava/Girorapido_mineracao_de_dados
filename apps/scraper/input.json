@@ -8,6 +8,8 @@
   "fetchDetailForPublishedAt": true,
   "detailConcurrency": 3,
   "detailDelayMs": 500,
+  "redisUrl": "redis://localhost:6379",
+  "redisStreamKey": "girorapido:events",
   "backendUrl": null,
   "proxyUrls": []
 }

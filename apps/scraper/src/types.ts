@@ -23,8 +23,12 @@ export interface ScraperInput {
   detailConcurrency: number;
   /** Delay em ms entre requests de detalhe */
   detailDelayMs: number;
-  /** URL do IngestionController. Null = só salvar local */
+  /** URL do IngestionController (legado/opcional) */
   backendUrl: string | null;
+  /** URL de conexão ao Redis (ex: redis://localhost:6379) */
+  redisUrl: string | null;
+  /** Nome do Redis Stream de eventos (padrão: girorapido:events) */
+  redisStreamKey: string;
   /** Lista de proxies residenciais (self-hosted) */
   proxyUrls: string[];
 }

@@ -6,6 +6,7 @@ import { fetchAllListings } from "../api/listing-api.js";
 import { fetchPublishedDates } from "../api/detail-api.js";
 import { saveToJson } from "../output/json-output.js";
 import { sendToBackend } from "../output/backend-output.js";
+import { sendToRedis } from "../output/redis-output.js";
 import { buildPublicUrl } from "../utils/slug.js";
 import { log } from "../utils/logger.js";
 import type {
@@ -69,11 +70,14 @@ export async function runScraper(
     // Salvar JSON local
     saveToJson(vehicles, config.state);
 
-    // Enviar ao backend (se configurado)
-    if (config.backendUrl) {
+    // Publicar no Redis Stream (se configurado)
+    if (config.redisUrl) {
+      await sendToRedis(vehicles, config.redisUrl, config.redisStreamKey);
+    } else if (config.backendUrl) {
+      // Fallback para backend HTTP legado (se configurado)
       await sendToBackend(vehicles, config.backendUrl);
     } else {
-      log.info("Backend URL não configurada, pulando envio.");
+      log.info("Nenhum destino remoto configurado (redisUrl ou backendUrl), apenas salvo local.");
     }
   }
 
