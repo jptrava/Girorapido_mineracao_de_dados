@@ -6,11 +6,11 @@ export default function LoadingSkeleton() {
       <table className="table">
         <thead>
           <tr>
-            <th style={{ width: 60 }}>&nbsp;</th>
-            <th>Modelo</th>
-            <th>Giro médio</th>
-            <th>Amostra</th>
-            <th>Preço médio</th>
+            <th style={{ width: 60 }}>#</th>
+            <th>Veículo / Modelo</th>
+            <th>Tempo de Pátio</th>
+            <th>Ofertas Monitoradas</th>
+            <th>Preço Médio Anunciado</th>
           </tr>
         </thead>
         <tbody>

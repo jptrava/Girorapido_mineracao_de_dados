@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import type { PeriodType, RankingItem, RankingResponse } from '../types';
 import { getRanking } from '../services/api';
 import Header from '../components/Header';
@@ -8,6 +9,9 @@ import RankingTable from '../components/RankingTable';
 import Pagination from '../components/Pagination';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import DetailModal from '../components/DetailCard';
+import DashboardKpiBar from '../components/DashboardKpiBar';
+import OpportunityMatrix from '../components/OpportunityMatrix';
+import BackgroundAtmosphere from '../components/BackgroundAtmosphere';
 
 export default function Dashboard() {
   const [region, setRegion] = useState('SP');
@@ -52,14 +56,44 @@ export default function Dashboard() {
 
   return (
     <>
+      <BackgroundAtmosphere />
       <Header />
 
-      <main className="dashboard">
-        <h1 className="dashboard__title">Ranking de Giro</h1>
-        <p className="dashboard__subtitle">
-          Veículos ordenados por velocidade de venda na região selecionada
-          {!loading && totalElements > 0 && ` · ${totalElements} modelos`}
-        </p>
+      <motion.main
+        className="dashboard"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+      >
+        <div className="dashboard__header-row">
+          <div>
+            <h1 className="dashboard__title">Giro de Pátio no Mercado</h1>
+            <p className="dashboard__subtitle">
+              Modelos mais rápidos de venda na região de <strong>{region}</strong>
+              {!loading && totalElements > 0 && ` · ${totalElements} veículos monitorados`}
+            </p>
+          </div>
+
+          <div className="dealer-legend">
+            <div className="dealer-legend__item" title="Veículos com alta saída do pátio">
+              <span className="dealer-legend__pill dealer-legend__pill--fast">Até 15 dias</span>
+              <span className="dealer-legend__desc">Alta liquidez</span>
+            </div>
+            <div className="dealer-legend__item" title="Prazo padrão de venda de estoque">
+              <span className="dealer-legend__pill dealer-legend__pill--normal">16 a 30 dias</span>
+              <span className="dealer-legend__desc">Giro regular</span>
+            </div>
+            <div className="dealer-legend__item" title="Atenção para capital travado em estoque">
+              <span className="dealer-legend__pill dealer-legend__pill--slow">&gt; 30 dias</span>
+              <span className="dealer-legend__desc">Giro lento</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Real-time regional KPI Summary Bar */}
+        {!loading && items.length > 0 && (
+          <DashboardKpiBar items={items} totalElements={totalElements} region={region} />
+        )}
 
         <div className="dashboard__filters">
           <div className="filter-bar">
@@ -80,6 +114,13 @@ export default function Dashboard() {
             <LoadingSkeleton />
           ) : (
             <>
+              {items.length > 0 && (
+                <OpportunityMatrix
+                  items={items}
+                  region={region}
+                  onSelectModel={(model) => setSelectedModel(model)}
+                />
+              )}
               <RankingTable
                 items={items}
                 onSelectModel={(model) => setSelectedModel(model)}
@@ -92,15 +133,17 @@ export default function Dashboard() {
             </>
           )}
         </div>
-      </main>
+      </motion.main>
 
-      {selectedModel && (
-        <DetailModal
-          region={region}
-          model={selectedModel}
-          onClose={() => setSelectedModel(null)}
-        />
-      )}
+      <AnimatePresence>
+        {selectedModel && (
+          <DetailModal
+            region={region}
+            model={selectedModel}
+            onClose={() => setSelectedModel(null)}
+          />
+        )}
+      </AnimatePresence>
     </>
   );
 }

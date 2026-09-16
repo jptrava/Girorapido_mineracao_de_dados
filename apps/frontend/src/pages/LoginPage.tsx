@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'motion/react';
 import { login } from '../services/api';
 import isotipoLogo from '../assets/logos/Isotipo_GR.png';
 import horizontalLogo from '../assets/logos/Horizontal_GR.jpeg';
+import g63Img from '../assets/images/g63_ofra.png';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -11,6 +13,19 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+
+  const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 14;
+    const y = ((e.clientY - rect.top) / rect.height - 0.5) * -10;
+    setTilt({ x, y });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ x: 0, y: 0 });
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -32,7 +47,8 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login({ email, password });
-      navigate('/', { replace: true });
+      setIsSuccess(true);
+      setTimeout(() => navigate('/', { replace: true }), 300);
     } catch {
       setError('Credenciais inválidas. Verifique seu e-mail e senha.');
     } finally {
@@ -42,71 +58,103 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      {/* Left side — Floating Brand Hero */}
-      <div className="login-page__image-side">
-        <div className="login-page__ambient-glow login-page__ambient-glow--purple" />
-        <div className="login-page__ambient-glow login-page__ambient-glow--green" />
-
-        {/* Floating Glassmorphic Metric Cards */}
-        <div className="login-page__glass-card login-page__glass-card--top">
-          <div className="login-page__glass-badge">
-            <span className="dot dot--green" />
-            Liquidez Automotiva
-          </div>
-          <div className="login-page__glass-val">4.8 dias</div>
-          <div className="login-page__glass-sub">Média de velocidade de giro</div>
+      {/* Left side — 3D Automotive Showroom Stage */}
+      <div
+        className="login-page__image-side"
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+      >
+        <div className="login-page__brand-top">
+          <img src={isotipoLogo} alt="GiroRápido" className="login-page__top-logo" />
+          <span className="login-page__top-title">GiroRápido</span>
         </div>
 
-        <div className="login-page__glass-card login-page__glass-card--bottom">
-          <div className="login-page__glass-title">Inteligência de Estoque</div>
-          <div className="login-page__glass-row">
-            <span>VW Polo 1.0 Flex</span>
-            <span className="tag-giro">Alta Procura</span>
-          </div>
-        </div>
+        <div className="login-page__3d-stage">
+          {/* Spotlight & ambient floor glow */}
+          <div className="login-page__spotlight" />
 
-        {/* Center Floating Isotipo Pear Logo */}
-        <div className="login-page__isotipo-wrapper">
-          <img
-            src={isotipoLogo}
-            alt="GiroRápido — Marca"
-            className="login-page__isotipo-floating"
+          {/* Showroom 3D turntable / pedestal */}
+          <div className="login-page__3d-pedestal" />
+
+          {/* Floor ground shadow */}
+          <div
+            className="login-page__3d-shadow"
+            style={{
+              transform: `translateX(calc(-50% + ${tilt.x * 0.8}px)) scale(${1 + Math.abs(tilt.y) * 0.01})`,
+            }}
           />
+
+          {/* 3D Car Model with perspective tilt */}
+          <div
+            className="login-page__car-wrapper"
+            style={{
+              transform: `perspective(1000px) rotateX(${tilt.y}deg) rotateY(${tilt.x}deg) translateZ(12px)`,
+            }}
+          >
+            <img
+              src={g63Img}
+              alt="Mercedes-AMG G63 Ofra"
+              className="login-page__car-img"
+            />
+          </div>
+        </div>
+
+        <div className="login-page__brand-bottom">
+          <span className="login-page__bottom-tag">Plataforma de Giro &amp; Inteligência de Mercado</span>
         </div>
       </div>
 
-      {/* Right side — Form */}
+      {/* Right side — Form with micro-interactions */}
       <div className="login-page__form-side">
-        <div className="login-card">
+        <motion.div
+          className="login-card"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{
+            opacity: isSuccess ? 0 : 1,
+            y: isSuccess ? -12 : 0,
+            scale: isSuccess ? 0.98 : 1,
+          }}
+          transition={{ type: 'spring', damping: 24, stiffness: 280 }}
+        >
           <div className="login-card__header">
             <img
               src={horizontalLogo}
               alt="GiroRápido"
               className="login-card__logo-img"
             />
-            <h1 className="login-card__title">Entrar</h1>
+            <div className="login-card__store-tag">Portal do Lojista</div>
+            <h1 className="login-card__title">Acessar Painel</h1>
             <p className="login-card__subtitle">
-              Inteligência de liquidez automotiva para otimizar seu estoque.
+              Velocidade de venda e preços reais do mercado para acelerar o giro do seu pátio.
             </p>
           </div>
 
           <form className="login-form" onSubmit={handleSubmit} noValidate>
-            {error && (
-              <div className="login-form__error" role="alert">
-                <span>⚠</span>
-                <span>{error}</span>
-              </div>
-            )}
+            <AnimatePresence mode="wait">
+              {error && (
+                <motion.div
+                  className="login-form__error"
+                  role="alert"
+                  initial={{ opacity: 0, y: -8, height: 0 }}
+                  animate={{ opacity: 1, y: 0, height: 'auto' }}
+                  exit={{ opacity: 0, y: -8, height: 0 }}
+                  transition={{ duration: 0.18 }}
+                >
+                  <span>⚠</span>
+                  <span>{error}</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <div className="form-group">
               <label htmlFor="login-email" className="form-label">
-                E-mail
+                E-mail de acesso
               </label>
               <input
                 id="login-email"
                 type="email"
                 className={`form-input ${error && !email ? 'form-input--error' : ''}`}
-                placeholder="seu@email.com"
+                placeholder="lojista@revenda.com.br"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
@@ -131,10 +179,13 @@ export default function LoginPage() {
               />
             </div>
 
-            <button
+            <motion.button
               type="submit"
               className="btn btn--primary login-form__submit"
               disabled={loading}
+              whileHover={!loading ? { scale: 1.015 } : {}}
+              whileTap={!loading ? { scale: 0.985 } : {}}
+              transition={{ duration: 0.15 }}
             >
               {loading ? (
                 <>
@@ -142,11 +193,15 @@ export default function LoginPage() {
                   Entrando...
                 </>
               ) : (
-                'Entrar'
+                'Entrar no Painel'
               )}
-            </button>
+            </motion.button>
           </form>
-        </div>
+
+          <div className="login-card__footer-note">
+            Ambiente exclusivo para concessionárias, revendas multimarcas e lojistas de veículos.
+          </div>
+        </motion.div>
       </div>
     </div>
   );
