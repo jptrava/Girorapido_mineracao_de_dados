@@ -72,7 +72,9 @@ public class DealerListing {
         listing.mileage = payload.mileage();
         listing.vehicleYear = payload.vehicleYear();
         listing.originalUrl = payload.originalUrl();
-        listing.firstSeenAt = seenAt;
+        // Se o portal expôs a data real de publicação do anúncio, usa-a como início do
+        // pátio (mais preciso). Sem ela, cai no fallback: início do pátio = 1ª vez visto.
+        listing.firstSeenAt = payload.publishedAt() != null ? payload.publishedAt() : seenAt;
         listing.lastSeenAt = seenAt;
         listing.status = ListingStatus.ACTIVE;
         listing.isGhost = false;
@@ -88,7 +90,7 @@ public class DealerListing {
                                        BigDecimal price, String location, Instant seenAt) {
         RawListingPayload payload = new RawListingPayload(
                 externalId, portal, normalizedModel, price, location, seenAt,
-                null, null, null, null
+                null, null, null, null, null, null
         );
         return create(payload, normalizedModel, seenAt);
     }

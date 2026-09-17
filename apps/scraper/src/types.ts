@@ -216,6 +216,7 @@ export interface BackendPayload {
   externalId: string;
   portal: "Webmotors";
   model: string;
+  brand: string;
   price: number;
   location: string;
   seenAt: string;

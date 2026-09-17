@@ -44,6 +44,7 @@ export async function sendToRedis(
         "externalId", vehicle.externalId,
         "portal", vehicle.portal,
         "model", vehicle.model,
+        "brand", vehicle.brand,
         "price", String(vehicle.price),
         "location", vehicle.location,
         "seenAt", vehicle.seenAt,

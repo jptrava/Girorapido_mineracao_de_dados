@@ -6,9 +6,15 @@ set -e
 #
 # Executa os serviços em ordem:
 #   1. Sobe containers do Docker Compose (PostgreSQL + Redis)
-#   2. Inicia o Backend API (apps/backend/scripts/dev.sh)
-#   3. Executa o script de seed para popular dados de teste
-#   4. Inicia o Frontend (Vite + React) e exibe as URLs de acesso
+#   2. Inicia o Backend API (apps/backend/scripts/dev.sh) — aplica as migrations (Flyway)
+#   3. Inicia o Worker (apps/worker/scripts/dev.sh) — consome o Redis Stream
+#   4. Executa o script de seed para popular dados de teste
+#   5. Inicia o Frontend (Vite + React) e exibe as URLs de acesso
+#
+# O Scraper NÃO é iniciado por este script: ele roda uma raspagem e termina
+# (não é um serviço de longa duração). Para testar o fluxo completo, rode-o
+# manualmente em outro terminal depois que o Worker estiver de pé:
+#   cd apps/scraper && npm start
 #
 # Uso:
 #   ./infrastructure/run.dev.sh
@@ -20,9 +26,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 INFRA_DIR="$SCRIPT_DIR"
 BACKEND_DIR="$ROOT_DIR/apps/backend"
+WORKER_DIR="$ROOT_DIR/apps/worker"
 FRONTEND_DIR="$ROOT_DIR/apps/frontend"
 
 BACKEND_PID=""
+WORKER_PID=""
 FRONTEND_PID=""
 
 # ------------------------------------------------------------------------------
@@ -40,6 +48,12 @@ cleanup() {
         kill "$FRONTEND_PID" 2>/dev/null || true
     fi
 
+    if [ -n "$WORKER_PID" ] && kill -0 "$WORKER_PID" 2>/dev/null; then
+        echo "Parando Worker (PID: $WORKER_PID)..."
+        pkill -P "$WORKER_PID" 2>/dev/null || true
+        kill "$WORKER_PID" 2>/dev/null || true
+    fi
+
     if [ -n "$BACKEND_PID" ] && kill -0 "$BACKEND_PID" 2>/dev/null; then
         echo "Parando Backend (PID: $BACKEND_PID)..."
         pkill -P "$BACKEND_PID" 2>/dev/null || true
@@ -47,6 +61,7 @@ cleanup() {
     fi
 
     wait "$FRONTEND_PID" 2>/dev/null || true
+    wait "$WORKER_PID" 2>/dev/null || true
     wait "$BACKEND_PID" 2>/dev/null || true
 
     echo "Serviços locais encerrados."
@@ -66,6 +81,11 @@ command -v curl >/dev/null 2>&1 || { echo "ERRO: 'curl' não está instalado ou 
 if [ ! -f "$BACKEND_DIR/.env" ] && [ -f "$BACKEND_DIR/.env.example" ]; then
     echo "Criando apps/backend/.env a partir de .env.example..."
     cp "$BACKEND_DIR/.env.example" "$BACKEND_DIR/.env"
+fi
+
+if [ ! -f "$WORKER_DIR/.env" ] && [ -f "$WORKER_DIR/.env.example" ]; then
+    echo "Criando apps/worker/.env a partir de .env.example..."
+    cp "$WORKER_DIR/.env.example" "$WORKER_DIR/.env"
 fi
 
 if [ ! -f "$FRONTEND_DIR/.env" ] && [ -f "$FRONTEND_DIR/.env.example" ]; then
@@ -116,7 +136,7 @@ echo "PostgreSQL pronto!"
 # ==============================================================================
 echo ""
 echo "============================================================"
-echo " [2/4] Subindo o Backend API (scripts/dev.sh)..."
+echo " [2/5] Subindo o Backend API (scripts/dev.sh)..."
 echo "============================================================"
 "$BACKEND_DIR/scripts/dev.sh" &
 BACKEND_PID=$!
@@ -149,20 +169,42 @@ fi
 echo "Backend está online em http://localhost:8080!"
 
 # ==============================================================================
-# 3. Rodar o script para popular o banco de dados para teste
+# 3. Subir o Worker (scripts/dev.sh)
+# ==============================================================================
+# Só inicia depois do Backend confirmado de pé: o Worker valida o schema via
+# JPA (ddl-auto=validate) e depende das migrations do Flyway já aplicadas —
+# ele mesmo não roda Flyway (spring.flyway.enabled=false).
+echo ""
+echo "============================================================"
+echo " [3/5] Subindo o Worker (scripts/dev.sh)..."
+echo "============================================================"
+"$WORKER_DIR/scripts/dev.sh" &
+WORKER_PID=$!
+
+# O Worker não expõe endpoint HTTP (sem spring-boot-starter-web) — só é
+# possível checar se o processo continua vivo após o tempo de subida.
+sleep 5
+if ! kill -0 "$WORKER_PID" 2>/dev/null; then
+    echo "ERRO: O processo do Worker encerrou inesperadamente. Veja o log acima."
+    exit 1
+fi
+echo "Worker iniciado (PID: $WORKER_PID) — consumindo girorapido:events do Redis."
+
+# ==============================================================================
+# 4. Rodar o script para popular o banco de dados para teste
 # ==============================================================================
 echo ""
 echo "============================================================"
-echo " [3/4] Populando banco de dados para teste (seed.sh)..."
+echo " [4/5] Populando banco de dados para teste (seed.sh)..."
 echo "============================================================"
 "$BACKEND_DIR/scripts/seed.sh"
 
 # ==============================================================================
-# 4. Subir o Frontend e logar onde acessar no terminal
+# 5. Subir o Frontend e logar onde acessar no terminal
 # ==============================================================================
 echo ""
 echo "============================================================"
-echo " [4/4] Subindo o Frontend (Vite)..."
+echo " [5/5] Subindo o Frontend (Vite)..."
 echo "============================================================"
 (cd "$FRONTEND_DIR" && npm run dev) &
 FRONTEND_PID=$!
@@ -188,10 +230,14 @@ echo "    ➜ Swagger UI:             http://localhost:8080/swagger-ui.html"
 echo "    ➜ OpenAPI Docs:           http://localhost:8080/v3/api-docs"
 echo "    ➜ PostgreSQL:             localhost:5432 (db: girorapido_db)"
 echo "    ➜ Redis:                  localhost:6379"
+echo "    ➜ Worker:                 rodando em background (sem porta HTTP)"
 echo ""
 echo "  Credenciais de teste cadastradas (Seed):"
 echo "    ➜ Email: admin@girorapido.com"
 echo "    ➜ Senha: admin1234"
+echo ""
+echo "  Para testar o fluxo de ingestão completo, rode o Scraper em outro terminal:"
+echo "    ➜ cd apps/scraper && npm start"
 echo ""
 echo "============================================================"
 echo " Pressione Ctrl+C para encerrar todos os serviços locais.   "

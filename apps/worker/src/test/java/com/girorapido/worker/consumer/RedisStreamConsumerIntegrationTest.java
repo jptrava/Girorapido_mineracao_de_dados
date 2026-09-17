@@ -77,6 +77,10 @@ class RedisStreamConsumerIntegrationTest {
     @MockBean
     private com.girorapido.worker.repository.ModelMarketMetricRepository modelMarketMetricRepository;
 
+    /** VehicleNormalizer (via ListingsIngestionJob) depende deste repositório — sem mock, o contexto falha ao subir. */
+    @MockBean
+    private com.girorapido.worker.repository.VehicleModelRepository vehicleModelRepository;
+
     @Autowired
     private StringRedisTemplate redisTemplate;
 

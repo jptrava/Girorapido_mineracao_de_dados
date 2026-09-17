@@ -89,6 +89,9 @@ class JobsIntegrationTest {
         r.add("spring.datasource.password", POSTGRES::getPassword);
         r.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
         r.add("spring.flyway.enabled", () -> "true");
+        // O worker não é dono do schema — as migrations vivem no apps/backend (fonte única
+        // de verdade). Aponta o Flyway de teste para lá via caminho relativo (CWD = apps/worker).
+        r.add("spring.flyway.locations", () -> "filesystem:../backend/src/main/resources/db/migration");
     }
 
     @Autowired DealerListingRepository     listingRepo;

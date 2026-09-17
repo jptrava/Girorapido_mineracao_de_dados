@@ -99,13 +99,15 @@ services:
       SPRING_DATASOURCE_URL:      "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-girorapido_db}"
       SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:-postgres}"
       SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD}"
-      # Redis (consumer group)
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: "6379"
-      # Jobs agendados
-      GIRO_ENGINE_INTERVAL_MINUTES:      "${GIRO_ENGINE_INTERVAL_MINUTES:-30}"
-      GIRO_REMOVAL_INTERVAL_HOURS:       "${GIRO_REMOVAL_INTERVAL_HOURS:-6}"
-      GIRO_REMOVAL_INACTIVE_THRESHOLD_H: "${GIRO_REMOVAL_INACTIVE_THRESHOLD_H:-48}"
+      # Redis Stream (consumer group) — nomes batem com apps/worker/src/main/resources/application.properties
+      REDIS_URL:            "redis://redis:6379"
+      REDIS_STREAM_KEY:     "${REDIS_STREAM_KEY:-girorapido:events}"
+      REDIS_CONSUMER_GROUP: "${REDIS_CONSUMER_GROUP:-worker-group}"
+      REDIS_CONSUMER_NAME:  "${REDIS_CONSUMER_NAME:-worker-1}"
+      # Jobs agendados — só GIRO_REMOVAL_INTERVAL_HOURS é lido pelo worker hoje
+      # (app.scraping.removing-interval-hours); o intervalo do GiroEngineJob é
+      # fixo via @Scheduled(cron) no código, não configurável por env var ainda.
+      GIRO_REMOVAL_INTERVAL_HOURS: "${GIRO_REMOVAL_INTERVAL_HOURS:-6}"
     depends_on:
       postgres:
         condition: service_healthy
@@ -116,6 +118,15 @@ services:
       - giro-internal
 
   # ── Scraper (Node.js + TypeScript) ───────────────────────────
+  # Publica direto no Redis Stream — não fala com a API (não existe rota de
+  # ingestão HTTP no backend). Nomes de env var batem com apps/scraper/src/config.ts.
+  #
+  # Execução única (não é um daemon): o scraper.ts roda uma raspagem e termina.
+  # Sem um scheduler interno (apps/scraper/src/scheduler.ts ainda não implementado),
+  # portanto NÃO usar "restart: unless-stopped" aqui — isso criaria um loop de
+  # restart infinito martelando a Webmotors sem controle de intervalo. Dispare
+  # este serviço via cron do host, Kubernetes CronJob, ou similar:
+  #   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
   scraper:
     build:
       context: ..
@@ -124,17 +135,13 @@ services:
     container_name: girorapido-scraper
     environment:
       NODE_ENV: production
-      # URL interna da API de ingestão
-      INGEST_API_URL:    "http://api:8080/api/v1/ingest/listings"
-      INGEST_API_KEY:    "${API_SECRET_KEY:?API_SECRET_KEY obrigatorio}"
-      # Regiões / configurações de scraping
-      SCRAPER_REGIONS:   "${SCRAPER_REGIONS:-Sao Paulo,SP}"
-      SCRAPER_OLX_ENABLED:        "${SCRAPER_OLX_ENABLED:-true}"
-      SCRAPER_WEBMOTORS_ENABLED:  "${SCRAPER_WEBMOTORS_ENABLED:-true}"
+      REDIS_URL:        "redis://redis:6379"
+      REDIS_STREAM_KEY: "${REDIS_STREAM_KEY:-girorapido:events}"
+      PROXY_URLS:       "${SCRAPER_PROXY_URLS:-}"
     depends_on:
-      api:
+      redis:
         condition: service_healthy
-    restart: unless-stopped
+    restart: "no"
     networks:
       - giro-internal
 

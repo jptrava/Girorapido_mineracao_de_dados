@@ -15,6 +15,7 @@ function toBackendPayload(vehicle: ScrapedVehicle): BackendPayload {
     externalId: vehicle.externalId,
     portal: vehicle.portal,
     model: vehicle.model,
+    brand: vehicle.brand,
     price: vehicle.price,
     location: vehicle.location,
     seenAt: vehicle.seenAt,

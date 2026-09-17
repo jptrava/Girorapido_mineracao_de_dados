@@ -94,6 +94,34 @@ class ListingsIngestionJobTest {
         return MapRecord.create("listings-stream", fields).withId(RecordId.of("1-0"));
     }
 
+    /** Record com publishedAt preenchido (ou não). */
+    private MapRecord<String, String, String> recordWithPublishedAt(String publishedAt) {
+        Map<String, String> fields = new HashMap<>();
+        fields.put("externalId", "ext-pub");
+        fields.put("portal",     "webmotors");
+        fields.put("model",      "Honda Civic");
+        fields.put("price",      "95000.00");
+        fields.put("location",   "RJ");
+        fields.put("seenAt",     SEEN_AT.toString());
+        if (publishedAt != null) fields.put("publishedAt", publishedAt);
+
+        return MapRecord.create("listings-stream", fields).withId(RecordId.of("1-0"));
+    }
+
+    /** Record com brand preenchida (ou não). */
+    private MapRecord<String, String, String> recordWithBrand(String model, String brand) {
+        Map<String, String> fields = new HashMap<>();
+        fields.put("externalId", "ext-brand");
+        fields.put("portal",     "webmotors");
+        fields.put("model",      model);
+        fields.put("price",      "95000.00");
+        fields.put("location",   "RJ");
+        fields.put("seenAt",     SEEN_AT.toString());
+        if (brand != null) fields.put("brand", brand);
+
+        return MapRecord.create("listings-stream", fields).withId(RecordId.of("1-0"));
+    }
+
     // ------------------------------------------------------------------ //
     //  process() – listagem NOVA                                           //
     // ------------------------------------------------------------------ //
@@ -182,6 +210,59 @@ class ListingsIngestionJobTest {
         assertThat(saved.getMileage()).isNull();
         assertThat(saved.getVehicleYear()).isNull();
         assertThat(saved.getOriginalUrl()).isNull();
+    }
+
+    @Test
+    @DisplayName("process(): nova listagem com publishedAt usa a data de publicação como firstSeenAt")
+    void process_newListing_withPublishedAt_usesItAsFirstSeenAt() {
+        when(dealerListingRepository.findByPortalAndExternalId(anyString(), anyString()))
+                .thenReturn(Optional.empty());
+
+        Instant publishedAt = SEEN_AT.minusSeconds(20 * 86400);
+        job.process(recordWithPublishedAt(publishedAt.toString()));
+
+        ArgumentCaptor<DealerListing> captor = ArgumentCaptor.forClass(DealerListing.class);
+        verify(dealerListingRepository).save(captor.capture());
+
+        DealerListing saved = captor.getValue();
+        assertThat(saved.getFirstSeenAt()).isEqualTo(publishedAt);
+        assertThat(saved.getLastSeenAt()).isEqualTo(SEEN_AT);
+    }
+
+    @Test
+    @DisplayName("process(): nova listagem sem publishedAt usa seenAt como firstSeenAt (fallback)")
+    void process_newListing_withoutPublishedAt_fallsBackToSeenAt() {
+        when(dealerListingRepository.findByPortalAndExternalId(anyString(), anyString()))
+                .thenReturn(Optional.empty());
+
+        job.process(recordWithPublishedAt(null));
+
+        ArgumentCaptor<DealerListing> captor = ArgumentCaptor.forClass(DealerListing.class);
+        verify(dealerListingRepository).save(captor.capture());
+
+        assertThat(captor.getValue().getFirstSeenAt()).isEqualTo(SEEN_AT);
+    }
+
+    @Test
+    @DisplayName("process(): com brand, normalizer recebe 'marca modelo' concatenados")
+    void process_newListing_withBrand_callsNormalizerWithBrandAndModel() {
+        when(dealerListingRepository.findByPortalAndExternalId(anyString(), anyString()))
+                .thenReturn(Optional.empty());
+
+        job.process(recordWithBrand("KICKS", "NISSAN"));
+
+        verify(vehicleNormalizer).normalize("NISSAN KICKS");
+    }
+
+    @Test
+    @DisplayName("process(): sem brand, normalizer recebe apenas o modelo (fallback)")
+    void process_newListing_withoutBrand_callsNormalizerWithModelOnly() {
+        when(dealerListingRepository.findByPortalAndExternalId(anyString(), anyString()))
+                .thenReturn(Optional.empty());
+
+        job.process(recordWithBrand("KICKS", null));
+
+        verify(vehicleNormalizer).normalize("KICKS");
     }
 
     // ------------------------------------------------------------------ //

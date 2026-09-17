@@ -39,7 +39,7 @@ class DealerListingTest {
         RawListingPayload payload = new RawListingPayload(
                 "ext-full", "webmotors", "Honda Civic LXR",
                 new BigDecimal("95000.00"), "Rio de Janeiro - RJ", FIRST_SEEN,
-                "Premium Motors", 45000, 2023, "https://webmotors.com.br/civic-123"
+                "Premium Motors", 45000, 2023, "https://webmotors.com.br/civic-123", null, "Honda"
         );
         return DealerListing.create(payload, "HONDA CIVIC", FIRST_SEEN);
     }
@@ -47,7 +47,7 @@ class DealerListingTest {
     private RawListingPayload payload(String model, BigDecimal price, String location, Instant seenAt) {
         return new RawListingPayload(
                 "ext-001", "olx", model, price, location, seenAt,
-                null, null, null, null
+                null, null, null, null, null, null
         );
     }
 
@@ -116,6 +116,41 @@ class DealerListingTest {
     }
 
     // ------------------------------------------------------------------ //
+    //  create() — publishedAt                                              //
+    // ------------------------------------------------------------------ //
+
+    @Test
+    @DisplayName("create(): com publishedAt, firstSeenAt usa a data de publicação (não o seenAt)")
+    void create_usesPublishedAt_asFirstSeenAt_whenProvided() {
+        Instant publishedAt = FIRST_SEEN.minusSeconds(20 * 86400); // publicado 20 dias antes de ser visto
+
+        RawListingPayload payload = new RawListingPayload(
+                "ext-pub", "webmotors", "Honda Civic LXR",
+                new BigDecimal("95000.00"), "Rio de Janeiro - RJ", FIRST_SEEN,
+                null, null, null, null, publishedAt, null
+        );
+
+        DealerListing listing = DealerListing.create(payload, "HONDA CIVIC", FIRST_SEEN);
+
+        assertThat(listing.getFirstSeenAt()).isEqualTo(publishedAt);
+        assertThat(listing.getLastSeenAt()).isEqualTo(FIRST_SEEN);
+    }
+
+    @Test
+    @DisplayName("create(): sem publishedAt, firstSeenAt cai no fallback (seenAt)")
+    void create_fallsBackToSeenAt_asFirstSeenAt_whenPublishedAtMissing() {
+        RawListingPayload payload = new RawListingPayload(
+                "ext-nopub", "webmotors", "Honda Civic LXR",
+                new BigDecimal("95000.00"), "Rio de Janeiro - RJ", FIRST_SEEN,
+                null, null, null, null, null, null
+        );
+
+        DealerListing listing = DealerListing.create(payload, "HONDA CIVIC", FIRST_SEEN);
+
+        assertThat(listing.getFirstSeenAt()).isEqualTo(FIRST_SEEN);
+    }
+
+    // ------------------------------------------------------------------ //
     //  updateFrom()                                                        //
     // ------------------------------------------------------------------ //
 
@@ -128,7 +163,7 @@ class DealerListingTest {
         RawListingPayload payload = new RawListingPayload(
                 "ext-001", "olx", "VW Gol 1.6",
                 new BigDecimal("37500.00"), "Campinas - SP", updatedAt,
-                null, null, null, null
+                null, null, null, null, null, null
         );
 
         listing.updateFrom(payload, "VW Gol 1.6", updatedAt);
@@ -185,7 +220,7 @@ class DealerListingTest {
         RawListingPayload update = new RawListingPayload(
                 "ext-full", "webmotors", "Honda Civic",
                 new BigDecimal("93000.00"), "Rio de Janeiro - RJ", updatedAt,
-                null, null, null, null
+                null, null, null, null, null, null
         );
 
         listing.updateFrom(update, "HONDA CIVIC", updatedAt);
@@ -208,7 +243,7 @@ class DealerListingTest {
         RawListingPayload update = new RawListingPayload(
                 "ext-full", "webmotors", "Honda Civic",
                 new BigDecimal("93000.00"), "Rio de Janeiro - RJ", updatedAt,
-                "Nova Loja", 48000, 2024, "https://webmotors.com.br/civic-456"
+                "Nova Loja", 48000, 2024, "https://webmotors.com.br/civic-456", null, null
         );
 
         listing.updateFrom(update, "HONDA CIVIC", updatedAt);

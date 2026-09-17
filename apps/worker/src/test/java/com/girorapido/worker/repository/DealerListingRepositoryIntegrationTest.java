@@ -55,6 +55,9 @@ class DealerListingRepositoryIntegrationTest {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
         registry.add("spring.flyway.enabled", () -> "true");
+        // O worker não é dono do schema — as migrations vivem no apps/backend (fonte única
+        // de verdade). Aponta o Flyway de teste para lá via caminho relativo (CWD = apps/worker).
+        registry.add("spring.flyway.locations", () -> "filesystem:../backend/src/main/resources/db/migration");
     }
 
     @Autowired

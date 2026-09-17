@@ -123,6 +123,9 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
+                    <!-- Permite o self-attach do agente do Byte Buddy (mock inline do Mockito)
+                         em JDK 21+, onde isso passou a exigir opt-in explícito (JEP 451). -->
+                    <argLine>-XX:+EnableDynamicAgentLoading</argLine>
                     <systemPropertyVariables>
                         <!-- docker-java usa esta propriedade como versão da API Docker -->
                         <api.version>1.45</api.version>

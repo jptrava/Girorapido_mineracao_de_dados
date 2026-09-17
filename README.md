@@ -2,98 +2,86 @@
 
 O **GiroRápido** é uma plataforma moderna de inteligência de estoque e análise de liquidez automotiva projetada para lojistas e revendedores de veículos. O principal objetivo do sistema é otimizar o tempo de pátio dos automóveis e orientar decisões de compra pró-ativas com base em dados de mercado em tempo real.
 
-A plataforma automatiza a captura diária de anúncios de grandes portais (como OLX e Webmotors) e cruza essas informações com dados oficiais de frota/transferências (SENATRAN/FENABRAVE) e de precificação de referência (Tabela FIPE). O resultado é o **Score de Giro** e a geração automática de **Buy Lists** inteligentes, sugerindo quais veículos comprar com maior liquidez e menor concorrência na microrregião de atuação do lojista.
+A plataforma automatiza a captura de anúncios de portais como a Webmotors e calcula o **Score de Giro** por modelo/região a partir do histórico real de vendas observado (tempo médio de pátio e volume de vendas recentes), ajudando o lojista a identificar quais veículos têm maior liquidez na sua microrregião de atuação. Cruzamento com dados oficiais de frota/transferências (SENATRAN/FENABRAVE) e Tabela FIPE está no roadmap, ainda não implementado.
 
 ---
 
 ## 🏗️ Arquitetura do Sistema
 
-O sistema é desenhado seguindo os princípios de **Clean Architecture** (Arquitetura Limpa) no backend .NET e um modelo **Event-Driven Ingestion** (Ingestão Baseada em Eventos) estruturado em 6 camadas principais. Essa arquitetura desacoplada garante resiliência a picos de tráfego de scraping, facilidade de manutenção e tolerância a falhas nos portais externos.
+O sistema é assíncrono por design, estruturado como um pipeline de ingestão orientado a eventos: o Scraper publica no Redis Stream e retorna imediatamente; o Worker consome, normaliza e persiste em segundo plano. Isso isola o scraping (lento, sujeito a bloqueios de portal) do processamento (rápido, mas dependente de banco), e cada lado pode falhar/reiniciar sem derrubar o outro.
 
-### Diagrama Arquitetural (Visual)
-
-![Arquitetura GiroRápido](docs/arquitetura_giro_rapido.png)
-
-### Diagrama de Fluxo (Mermaid)
+### Diagrama de Fluxo
 
 ```mermaid
 flowchart TD
-    subgraph L1["Camada 1: Ingestão & Coleta (n8n + Proxies Residenciais)"]
-        N8N["n8n Workflow Engine"]
-        PROXIES["Proxies Residenciais Rotativos"]
-        SCRAPERS["Scraping OLX / Webmotors / Mercado Livre"]
-        N8N --- PROXIES
-        N8N --- SCRAPERS
+    subgraph L1["Scraper (Node.js + TypeScript)"]
+        SCRAPER["Scraper Webmotors\n(apps/scraper)"]
     end
 
-    subgraph L2["Camada 2: Buffer Assíncrono & Fila (Redis Stream)"]
-        WEBHOOK["POST /api/v1/ingest/listings"]
-        REDIS[("Fila Redis Stream (Buffer Fast Insert)")]
-        SCRAPERS --> WEBHOOK --> REDIS
+    subgraph L2["Buffer Assíncrono (Redis Stream)"]
+        REDIS[("girorapido:events\n(XADD em lote)")]
+        SCRAPER -->|"publica direto via ioredis"| REDIS
     end
 
-    subgraph L3["Camada 3: Worker & Higienização em 2º Plano (.NET Worker)"]
-        WORKER[".NET BackgroundWorker"]
-        SANITIZER["Higienizador de Strings (C#)"]
-        DELETER["Detector de Remoção (Venda)"]
-        REDIS --> WORKER
-        WORKER --- SANITIZER
-        WORKER --- DELETER
+    subgraph L3["Worker (Java / Spring Boot)"]
+        CONSUMER["RedisStreamConsumer\n(consumer group)"]
+        NORMALIZER["VehicleNormalizer\n(fuzzy match: marca + modelo)"]
+        JOBS["ListingRemovalDetectionJob /\nGiroEngineJob (@Scheduled)"]
+        REDIS --> CONSUMER --> NORMALIZER
     end
 
-    subgraph L4["Camada 4: Persistência de Dados (Datastores)"]
-        PG[("PostgreSQL\n(Anúncios Higienizados & Frota)")]
-        MONGO[("MongoDB / Staging\n(JSONs Brutos para Auditoria)")]
-        WORKER --> PG
-        WORKER --> MONGO
+    subgraph L4["Persistência (PostgreSQL)"]
+        PG[("listings / model_market_metrics\n(apps/worker + apps/backend)")]
+        NORMALIZER --> PG
+        JOBS --> PG
     end
 
-    subgraph L5["Camada 5: Motor de Inteligência de Giro (Giro Engine)"]
-        ENGINE["Giro Intelligence Engine"]
-        PG --> ENGINE
-        ENGINE -->|"Atualiza Métricas & BuyList"| PG
+    subgraph L5["Backend (Java / Spring Boot)"]
+        API["Web API REST\n(Auth + Ranking, JWT)"]
+        PG --> API
     end
 
-    subgraph L6["Camada 6: API & Frontend (.NET API + React)"]
-        API["Web API REST (.NET 9)"]
-        UI["Dashboard React / UI Lojista"]
-        PG --> API --> UI
+    subgraph L6["Frontend (React + Vite)"]
+        UI["Dashboard do Lojista"]
+        API --> UI
     end
 ```
 
-### Detalhamento das Camadas
+### Detalhamento dos Componentes
 
-1.  **Camada 1 (Ingestão & Coleta):** O engine de workflows **n8n** orquestra cron jobs diários para fazer a raspagem dos anúncios. Ele consome **proxies residenciais rotativos** para burlar proteções contra bots (Cloudflare/Imperva) no OLX e Webmotors, enviando payloads JSON brutos padronizados.
-2.  **Camada 2 (Buffer Assíncrono & Fila):** O endpoint da API recebe o payload JSON e insere na fila de **Redis Stream** em menos de 5ms. Isso protege o banco de dados contra rajadas súbitas de requisições.
-3.  **Camada 3 (Worker & Higienização):** Um **.NET BackgroundService** consome a fila em segundo plano. Ele aciona o `VehicleNormalizerService` para unificar strings com fuzzy match e calcula o tempo de pátio ao detectar quando anúncios são deletados.
-4.  **Camada 4 (Persistência):** Os anúncios processados, referências FIPE e estatísticas governamentais são guardados no **PostgreSQL 16**. Em paralelo, o payload original em JSON é armazenado em uma coleção no **MongoDB** ou coluna JSONB para auditorias e logs.
-5.  **Camada 5 (Motor de Giro):** Um serviço analisa o tempo médio de pátio (Time-to-Sell) e correlaciona-o com o volume estadual de transferências de veículos, atualizando a **Buy List** recomendada.
-6.  **Camada 6 (API & Frontend):** Uma **Web API REST em .NET 9** fornece endpoints com cache HTTP para alimentar uma interface desenvolvida em **React 19 / TypeScript / Vite 8**, otimizada com gráficos e KPIs direcionados ao lojista.
+1.  **Scraper (`apps/scraper`, Node.js + TypeScript):** raspa a API de listagem e de detalhe da Webmotors (via `got-scraping`, sem browser headless) e publica os veículos coletados diretamente no Redis Stream `girorapido:events` via `ioredis`. Suporta rodar como script self-hosted (`npm start`) ou como Apify Actor.
+2.  **Redis Stream (Buffer Assíncrono):** protege o banco de rajadas de escrita — o scraper só precisa do `XADD` confirmar (milissegundos), sem esperar o processamento terminar.
+3.  **Worker (`apps/worker`, Java 21 + Spring Boot):** consome o stream via consumer group, normaliza "marca + modelo" para a forma canônica do catálogo (`VehicleNormalizer`, fuzzy match com Levenshtein + coeficiente de Dice) e persiste em `listings`. Também roda os jobs agendados (`ListingRemovalDetectionJob` marca anúncios como vendidos/fantasma; `GiroEngineJob` recalcula as métricas de mercado por modelo/região).
+4.  **PostgreSQL:** fonte única de dados — as migrations (Flyway) vivem em `apps/backend`; o Worker só valida o schema (`ddl-auto=validate`), não o gerencia.
+5.  **Backend (`apps/backend`, Java 21 + Spring Boot):** expõe a API REST de leitura (autenticação JWT e ranking/métricas) que alimenta o Dashboard. Não recebe anúncios via HTTP — a ingestão é 100% via Redis Stream.
+6.  **Frontend (`apps/frontend`, React 19 + Vite):** dashboard do lojista, consumindo a API do Backend.
 
 ---
 
 ## 🛠️ Tecnologias Utilizadas
 
-### Backend
-*   **Linguagem & Framework:** `.NET 9` (C# 13)
-*   **Banco de Dados Relacional:** `PostgreSQL 16`
-*   **Mapeamento de Banco:** `Entity Framework Core (EF Core 9)`
-*   **Fila e Cache:** `Redis 7` (via stack StackExchange.Redis)
-*   **Padrão de Mensageria Interno:** `Mediator` (alternativa gerada por código e de alto desempenho ao MediatR)
-*   **Processamento em Segundo Plano:** `IHostedService` (.NET BackgroundWorker)
+### Backend & Worker
+*   **Linguagem & Framework:** `Java 21` + `Spring Boot 3`
+*   **Banco de Dados Relacional:** `PostgreSQL 16` (migrations via `Flyway`, mantidas em `apps/backend`)
+*   **Persistência:** `Spring Data JPA` / `Hibernate`
+*   **Fila:** `Redis Streams` (via `Spring Data Redis` / `StreamMessageListenerContainer`)
+*   **Autenticação:** `JWT` (backend)
+*   **Build:** `Maven`
+
+### Scraper
+*   **Runtime:** `Node.js 20+` + `TypeScript`
+*   **HTTP:** `got-scraping` (sem browser headless)
+*   **Cliente Redis:** `ioredis`
+*   **Modos de execução:** self-hosted (`npm start`) ou `Apify Actor`
 
 ### Frontend
 *   **Biblioteca Principal:** `React 19`
-*   **Ferramenta de Build:** `Vite 8`
+*   **Ferramenta de Build:** `Vite`
 *   **Linguagem:** `TypeScript`
-*   **Comunicação API:** `Axios`
-*   **Visualização de Gráficos:** `Chart.js` (via react-chartjs-2)
-*   **Linter:** `Oxlint` (linter ultra-rápido para JS/TS)
 
-### Ingestão & Infraestrutura
-*   **Orquestrador ETL:** `n8n (Self-Hosted)`
-*   **Contêineres de Infraestrutura:** `Docker` e `Docker Compose`
-*   **Scraping Proxies:** `Webshare` / `IPRoyal` (Proxies residenciais rotativos para ocultar IPs de VPS)
+### Infraestrutura
+*   **Contêineres:** `Docker` e `Docker Compose` (`infrastructure/docker-compose.yml` para dev local, `docker-compose.prod.yml` para produção)
+*   **Proxies de Scraping:** proxies residenciais rotativos (opcional, configurável via `PROXY_URLS`)
 
 ---
 
@@ -103,50 +91,43 @@ O projeto é configurado como um monorepo para facilitar o desenvolvimento integ
 
 ```text
 GiroRapido/
-├── GiroRapido/                          # Backend em .NET
-│   ├── GiroRapido.Api/                  # Controllers HTTP, Middlewares e Program.cs
-│   ├── GiroRapido.Application/          # Casos de Uso (CQRS), DTOs, Handlers e Regras
-│   ├── GiroRapido.Domain/               # Entidades Rich Domain, Enums e Erros de Negócio
-│   ├── GiroRapido.Infrastructure/       # Contexto EF Core, Migrações, Worker de Ingestão e Redis
-│   ├── GiroRapido.UnitTests/            # Testes Unitários de Domain e Application
-│   └── GiroRapido.sln                   # Arquivo de Solução do Visual Studio
-├── frontend/                            # Frontend em React
-│   ├── src/
-│   │   ├── components/                  # Componentes reutilizáveis (KpiCard, Sidebar, etc)
-│   │   ├── pages/                       # Telas Principais (Dashboard de Decisão)
-│   │   ├── services/                    # Cliente HTTP Axios mapeando a API do backend
-│   │   ├── types/                       # Tipagem TypeScript e Adapters de API para Domínio
-│   │   ├── App.tsx                      # Layout base e navegação
-│   │   ├── index.css                    # Estilização CSS Moderna (Dark Mode & Glassmorphism)
-│   │   └── main.tsx                     # Ponto de entrada do React
-│   ├── package.json                     # Arquivo de Dependências do Node.js
-│   └── vite.config.ts                   # Configurações do Vite
-├── Planos_proj/                         # Planejamento Técnico e Roadmap de Negócio
-├── docs/                                # Guias de Desenvolvimento de Agentes
-├── docker-compose.yml                   # Subida do PostgreSQL e Redis locais via Docker
-└── README.md                            # Documentação principal (Este arquivo)
+├── apps/
+│   ├── backend/                 # API REST (Java 21 + Spring Boot) — Auth + Ranking
+│   │   └── src/main/resources/db/migration/   # Migrations Flyway (fonte única do schema)
+│   ├── worker/                  # Consumer do Redis Stream + jobs agendados (Java 21 + Spring Boot)
+│   ├── scraper/                 # Scraper Webmotors (Node.js + TypeScript)
+│   └── frontend/                # Dashboard do lojista (React 19 + Vite)
+├── infrastructure/
+│   ├── docker-compose.yml       # Postgres + Redis para desenvolvimento local
+│   ├── docker-compose.prod.yml  # Stack completa de produção (build de todos os apps)
+│   ├── Dockerfile.{backend,worker,scraper,frontend}
+│   └── run.dev.sh               # Sobe infra + backend + worker + frontend de uma vez
+├── docs/                        # Guias e documentação de arquitetura
+└── README.md                    # Documentação principal (este arquivo)
 ```
 
 ---
 
 ## ⚙️ Lógica de Ingestão e Regras de Negócio
 
-### 1. Higienização por Fuzzy Matching
-O mesmo veículo pode ter strings diferentes nos portais (ex: `"VW - VOLKSWAGEN POLO 1.0 MPI"` na OLX e `"VOLKSWAGEN POLO 1.0 MPI 12V FLEX"` na Webmotors). O `VehicleNormalizerService` do backend limpa caracteres e marcas repetidas e mapeia-as para um modelo e versão FIPE unificados.
+### 1. Normalização por Fuzzy Matching
+O mesmo veículo aparece com textos diferentes de portal para portal (ex: `"KICKS 1.6 FLEX XTRONIC"`). O `VehicleNormalizer` do Worker combina marca + modelo do payload do scraper, limpa ruído (combustível, câmbio, trims) e faz fuzzy match (Levenshtein + coeficiente de Dice sobre tokens) contra o catálogo de referência (`vehicle_models`), mapeando para a forma canônica (ex: `"Nissan Kicks"`). Abaixo do threshold de confiança, o anúncio é marcado como `NAO_CLASSIFICADO` em vez de arriscar um match errado.
 
 ### 2. Detecção de Time-to-Sell (Dias em Pátio)
-*   **Primeira Aparição ($T_{start}$):** O n8n envia a data de criação nativa ou a primeira data de captura.
-*   **Monitoramento:** O sistema executa requisições leves de cabeçalho (`HTTP HEAD`) para verificar a validade das URLs de anúncios existentes.
-*   **Vendido ($T_{end}$):** Se o anúncio retornar status `404 Not Found` por 3 checagens consecutivas, ele é marcado no banco como `Status = Sold` com $T_{end}$ definido como a primeira falha de verificação.
-*   **Cálculo:** O tempo de pátio é medido como $T_{end} - T_{start}$ em dias.
+*   **Início do pátio (`first_seen_at`):** usa a data real de publicação do anúncio quando o portal a expõe (`publishedAt`, extraído pelo scraper); na ausência dela, cai no fallback do momento da primeira coleta.
+*   **Heartbeat (`last_seen_at`):** atualizado a cada coleta em que o anúncio ainda aparece — não há polling ativo de URL.
+*   **Vendido (`sold_at`):** o `ListingRemovalDetectionJob` roda periodicamente e marca como `SOLD` qualquer anúncio `ACTIVE` cujo `last_seen_at` ficou mais antigo que 3× o intervalo esperado entre coletas (ausência sustentada = presumidamente vendido).
+*   **Cálculo:** tempo de pátio = `sold_at - first_seen_at`.
 
 ### 3. Filtro de Anúncios Fantasmas
-Anúncios que continuam ativos na OLX/Webmotors sem nenhuma alteração por mais de **60 dias** são marcados como `IS_GHOST = true` e são omitidos da mediana regional de dias de giro, pois podem representar veículos já vendidos que o anunciante esqueceu de retirar.
+Anúncios sem nenhuma atualização por mais de **60 dias** são marcados como `is_ghost = true` pelo mesmo job e excluídos dos cálculos de tempo médio de pátio (`GiroEngineJob`), pois podem representar veículos já vendidos que o anunciante esqueceu de retirar.
 
 ### 4. Fórmula do Score de Giro
-O score que ranqueia as oportunidades de compra é calculado como:
+Calculada pelo `GiroEngineJob`, por modelo normalizado + localização:
 
-$$\text{Score de Giro} = \text{Mediana do Tempo de Pátio (Scraping)} \times \frac{\text{Demanda Real (SENATRAN / FENABRAVE)}}{\text{Oferta Ativa (Anúncios Ativos Locais)}}$$
+$$\text{score} = \frac{\text{vendas\_7d} \times 0.6 + \text{vendas\_30d} \times 0.4}{\text{tempo\_médio\_de\_pátio} + 5}$$
+
+Quanto menor o tempo médio de pátio e maior o volume de vendas recentes, maior o score — a constante de suavização (5) evita que um único carro vendido em 1 dia domine o ranking. Detalhes completos das regras (incluindo os buckets HOT_BUY/GOOD_GIRO/SLOW_GIRO) estão documentados no skill `giro-score-rules`.
 
 ---
 
@@ -154,33 +135,71 @@ $$\text{Score de Giro} = \text{Mediana do Tempo de Pátio (Scraping)} \times \fr
 
 ### Pré-requisitos
 *   **Docker** e **Docker Compose**
-*   **.NET 8 ou 9 SDK**
-*   **Node.js (v18+)** e **NPM**
+*   **JDK 21** (backend e worker são Java 21 + Spring Boot / Maven — evite JDKs GraalVM como `java` padrão, veja nota abaixo)
+*   **Node.js 18+** e **npm** (frontend e scraper)
 
-### Passo 1: Inicializar a Infraestrutura (PostgreSQL e Redis)
-Abra um terminal na raiz do repositório e execute o docker-compose para subir os bancos:
+> ⚠️ **Nota sobre GraalVM:** se o `java` padrão da sua máquina for um GraalVM (`java -version` menciona "GraalVM"), os testes do worker que usam mocks do Mockito falham com `Could not initialize inline Byte Buddy mock maker` — é uma limitação de detecção de versão do GraalVM, não do projeto. `apps/worker/scripts/test.sh` detecta isso e troca automaticamente para um OpenJDK "normal" se encontrar um instalado; senão, aponte `JAVA_HOME` para um JDK 21 Temurin/OpenJDK antes de rodar `mvn test`. Rodar a aplicação (`spring-boot:run`) não é afetado.
+
+### Opção rápida: subir tudo de uma vez
+
 ```bash
-docker-compose up -d
+./infrastructure/run.dev.sh
 ```
-Isso iniciará:
-*   **PostgreSQL** rodando em `localhost:5432` (banco: `girorapido_db`, user/pass: `postgres`)
-*   **Redis** rodando em `localhost:6379`
+Sobe Postgres + Redis (Docker), Backend, Worker, popula dados de teste (seed) e sobe o Frontend — nessa ordem, aguardando cada serviço ficar pronto antes do próximo. Ao final, mostra as URLs de acesso. `Ctrl+C` encerra todos os processos locais (os containers Docker continuam de pé).
 
-### Passo 2: Executar o Backend (.NET Web API)
-Abra uma pasta no terminal em `GiroRapido/GiroRapido.Api` e inicie a API:
+O Scraper **não** é iniciado por esse script — ele roda uma raspagem e termina, não é um serviço de longa duração (veja Passo 4).
+
+### Opção manual: passo a passo
+
+#### Passo 1: Infraestrutura (PostgreSQL e Redis)
 ```bash
-cd GiroRapido/GiroRapido.Api
-dotnet run
+docker compose -f infrastructure/docker-compose.yml up -d
 ```
-*   A API REST estará rodando em: `http://localhost:5000/api/v1` (ou na porta configurada em seu profile de desenvolvimento).
-*   Na primeira execução, o EF Core aplicará as migrações automáticas para estruturar as tabelas.
+*   **PostgreSQL** em `localhost:5432` (banco: `girorapido_db`, user/pass: `postgres`)
+*   **Redis** em `localhost:6379`
 
-### Passo 3: Executar o Frontend (React)
-Abra outra janela no terminal na pasta `frontend`, instale as dependências e inicie o Vite:
+#### Passo 2: Backend (aplica as migrations)
 ```bash
-cd frontend
+cd apps/backend
+cp .env.example .env   # na primeira vez
+./scripts/dev.sh
+```
+*   API REST em `http://localhost:8080` — Swagger UI em `/swagger-ui.html`.
+*   Na primeira execução, o Flyway aplica as migrations e cria o schema.
+
+#### Passo 3: Worker (consome o Redis Stream)
+Em outro terminal — **depois** do Backend já estar de pé (o Worker só valida o schema, não o cria):
+```bash
+cd apps/worker
+cp .env.example .env   # na primeira vez
+./scripts/dev.sh
+```
+*   Não expõe porta HTTP — acompanhe pelos logs no terminal (`Redis Stream consumer started...`).
+
+#### Passo 4: Scraper (execução única)
+Em um terceiro terminal:
+```bash
+cd apps/scraper
+npm install
+npm start
+```
+*   Publica os veículos coletados direto no Redis Stream `girorapido:events`.
+*   Para testes rápidos, ajuste `"maxItems"` em `apps/scraper/input.json`, ou use `npm run scrape:dry` para rodar sem publicar nada (só imprime o resultado).
+
+#### Passo 5: Frontend (React)
+```bash
+cd apps/frontend
 npm install
 npm run dev
 ```
-*   O frontend estará acessível em: `http://localhost:5173`.
-*   A aplicação consome a API através das variáveis de ambiente configuradas no arquivo `frontend/.env`. Se necessário, ajuste a url `VITE_API_URL`.
+*   Dashboard em `http://localhost:5173`.
+
+### Verificando o fluxo de ingestão
+```bash
+# Mensagens acumuladas na fila
+docker exec -it girorapido-redis redis-cli XLEN girorapido:events
+
+# Últimos anúncios persistidos
+docker exec -it girorapido-postgres psql -U postgres -d girorapido_db \
+  -c "SELECT external_id, portal, normalized_model, price, first_seen_at FROM listings ORDER BY first_seen_at DESC LIMIT 5;"
+```

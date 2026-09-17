@@ -44,19 +44,19 @@ public class ListingsIngestionJob {
 
         RawListingPayload payload = deserialize(record);
 
-        String normalizedModel = vehicleNormalizer.normalize(payload.model());
+        String normalizedModel = vehicleNormalizer.normalize(buildRawModelText(payload));
 
-        Instant now = Instant.now();
+        Instant seenAt = payload.seenAt();
 
         Optional<DealerListing> existingListing = dealerListingRepository
                 .findByPortalAndExternalId(payload.portal(), payload.externalId());
 
         if (existingListing.isPresent()) {
             DealerListing listing = existingListing.get();
-            listing.updateFrom(payload, normalizedModel, now);
+            listing.updateFrom(payload, normalizedModel, seenAt);
             dealerListingRepository.save(listing);
         } else {
-            DealerListing listing = DealerListing.create(payload, normalizedModel, now);
+            DealerListing listing = DealerListing.create(payload, normalizedModel, seenAt);
             dealerListingRepository.save(listing);
         }
 
@@ -77,8 +77,22 @@ public class ListingsIngestionJob {
                 values.get("store"),
                 parseInteger(values.get("mileage")),
                 parseInteger(values.get("vehicleYear")),
-                values.get("originalUrl")
+                values.get("originalUrl"),
+                parseInstant(values.get("publishedAt")),
+                values.get("brand")
         );
+    }
+
+    /**
+     * Monta o texto de entrada do {@link VehicleNormalizer}: "marca modelo" quando a marca
+     * está disponível. O catálogo de referência é indexado como "marca modelo" (ex.: "Nissan
+     * Kicks"), então sem a marca o matching fuzzy quase nunca atinge o threshold de confiança.
+     */
+    private String buildRawModelText(RawListingPayload payload) {
+        if (payload.brand() == null || payload.brand().isBlank()) {
+            return payload.model();
+        }
+        return payload.brand() + " " + payload.model();
     }
 
     /**
@@ -88,5 +102,14 @@ public class ListingsIngestionJob {
     private Integer parseInteger(String value) {
         if (value == null || value.isBlank()) return null;
         return Integer.valueOf(value);
+    }
+
+    /**
+     * Parse seguro para campos de data opcionais do Redis.
+     * Retorna null se o valor estiver ausente ou vazio — nenhum dado é inventado.
+     */
+    private Instant parseInstant(String value) {
+        if (value == null || value.isBlank()) return null;
+        return Instant.parse(value);
     }
 }
