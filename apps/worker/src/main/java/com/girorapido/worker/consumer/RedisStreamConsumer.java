@@ -1,5 +1,6 @@
 package com.girorapido.worker.consumer;
 
+import com.girorapido.worker.config.RedisStreamInitializer;
 import com.girorapido.worker.job.ListingsIngestionJob;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,16 +32,24 @@ public class RedisStreamConsumer {
 
     private final StringRedisTemplate redisTemplate;
     private final ListingsIngestionJob listingsIngestionJob;
+    private final RedisStreamInitializer redisStreamInitializer;
 
     private StreamMessageListenerContainer<String, MapRecord<String, String, String>> container;
 
-    public RedisStreamConsumer(StringRedisTemplate redisTemplate, ListingsIngestionJob listingsIngestionJob) {
+    public RedisStreamConsumer(StringRedisTemplate redisTemplate, ListingsIngestionJob listingsIngestionJob,
+                                RedisStreamInitializer redisStreamInitializer) {
         this.listingsIngestionJob = listingsIngestionJob;
         this.redisTemplate = redisTemplate;
+        this.redisStreamInitializer = redisStreamInitializer;
     }
 
     @PostConstruct
     public void start() {
+        // Garante que o consumer group já existe antes de começar a ler o stream.
+        // Sem isso, o poller (assíncrono) pode disparar antes do CommandLineRunner
+        // que criava o grupo, causando NOGROUP e cancelando a subscription para sempre.
+        redisStreamInitializer.createConsumerGroup();
+
         StreamMessageListenerContainer.StreamMessageListenerContainerOptions<String, MapRecord<String, String, String>> options =
                 StreamMessageListenerContainer.StreamMessageListenerContainerOptions.builder().pollTimeout(Duration.ofSeconds(2)).batchSize(10).build();
 

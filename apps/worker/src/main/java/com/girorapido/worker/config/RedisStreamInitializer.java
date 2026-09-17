@@ -30,7 +30,7 @@ public class RedisStreamInitializer implements CommandLineRunner {
         createConsumerGroup();
     }
 
-    private void createConsumerGroup() {
+    public void createConsumerGroup() {
         try {
             redisTemplate.execute((RedisCallback<Void>) connection -> {
                 connection.streamCommands().xGroupCreate(STREAM_KEY.getBytes(), GROUP_NAME, ReadOffset.from("0-0"), true);
