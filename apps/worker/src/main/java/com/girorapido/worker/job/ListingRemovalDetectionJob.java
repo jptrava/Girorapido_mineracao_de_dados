@@ -29,6 +29,9 @@ public class ListingRemovalDetectionJob {
     @Value("${app.scraping.removing-interval-hours}")
     private long scrapingIntervalHours;
 
+    @Value("${app.scraping.auto-mark-sold-enabled:false}")
+    private boolean autoMarkSoldEnabled;
+
     public ListingRemovalDetectionJob(DealerListingRepository dealerListingRepository) {
         this.dealerListingRepository = dealerListingRepository;
     }
@@ -46,7 +49,11 @@ public class ListingRemovalDetectionJob {
 
         Instant ghostThreshold = now.minus(Duration.ofDays(GHOST_DAYS));
 
-        markListingsAsSold(soldThreshold);
+        if (autoMarkSoldEnabled) {
+            markListingsAsSold(soldThreshold);
+        } else {
+            logger.debug("Auto-marking listings as SOLD is disabled (managed by active status checker).");
+        }
 
         markListingsAsGhost(ghostThreshold);
     }

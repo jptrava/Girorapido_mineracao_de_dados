@@ -66,7 +66,8 @@ import static org.mockito.Mockito.lenient;
 @Import({ ListingsIngestionJob.class, ListingRemovalDetectionJob.class, GiroEngineJob.class })
 @TestPropertySource(properties = {
         // valor fixo pequeno para facilitar testes de threshold de remoção
-        "app.scraping.removing-interval-hours=24"
+        "app.scraping.removing-interval-hours=24",
+        "app.scraping.auto-mark-sold-enabled=true"
 })
 @DisplayName("Jobs – integração com Postgres")
 class JobsIntegrationTest {

@@ -49,7 +49,7 @@ flowchart TD
 
 ### Detalhamento dos Componentes
 
-1.  **Scraper (`apps/scraper`, Node.js + TypeScript):** raspa a API de listagem e de detalhe da Webmotors (via `got-scraping`, sem browser headless) e publica os veículos coletados diretamente no Redis Stream `girorapido:events` via `ioredis`. Suporta rodar como script self-hosted (`npm start`) ou como Apify Actor.
+1.  **Scraper (`apps/scraper`, Node.js + TypeScript):** raspa a API de listagem e de detalhe da Webmotors (via `got-scraping`, sem browser headless) e publica os veículos coletados diretamente no Redis Stream `girorapido:events` via `ioredis`. Suporta rodar como script self-hosted (`npm start`) ou como Apify Actor. Também inclui o **Verificador Ativo de Status** (`npm run check:status`), que checa URLs ativas no banco para detectar vendas e consolidar o time-to-sell (veja [apps/scraper/README.md](apps/scraper/README.md)).
 2.  **Redis Stream (Buffer Assíncrono):** protege o banco de rajadas de escrita — o scraper só precisa do `XADD` confirmar (milissegundos), sem esperar o processamento terminar.
 3.  **Worker (`apps/worker`, Java 21 + Spring Boot):** consome o stream via consumer group, normaliza "marca + modelo" para a forma canônica do catálogo (`VehicleNormalizer`, fuzzy match com Levenshtein + coeficiente de Dice) e persiste em `listings`. Também roda os jobs agendados (`ListingRemovalDetectionJob` marca anúncios como vendidos/fantasma; `GiroEngineJob` recalcula as métricas de mercado por modelo/região).
 4.  **PostgreSQL:** fonte única de dados — as migrations (Flyway) vivem em `apps/backend`; o Worker só valida o schema (`ddl-auto=validate`), não o gerencia.
