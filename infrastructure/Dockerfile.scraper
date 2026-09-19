@@ -30,8 +30,9 @@ COPY --chown=giro:giro apps/scraper/input.json ./
 
 RUN mkdir -p /app/data && chown giro:giro /app/data
 
-USER giro
-
 ENV NODE_ENV=production
 
-ENTRYPOINT ["node", "dist/main.js"]
+USER giro
+
+ENTRYPOINT ["node"]
+CMD ["dist/main.js"]

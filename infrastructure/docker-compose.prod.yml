@@ -138,8 +138,17 @@ services:
       REDIS_URL:        "redis://redis:6379"
       REDIS_STREAM_KEY: "${REDIS_STREAM_KEY:-girorapido:events}"
       PROXY_URLS:       "${SCRAPER_PROXY_URLS:-}"
+      # Conexão com PostgreSQL (necessário para o Verificador de Status)
+      DATABASE_URL:     "postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-girorapido_db}"
+      POSTGRES_HOST:    postgres
+      POSTGRES_PORT:    "5432"
+      POSTGRES_DB:      "${POSTGRES_DB:-girorapido_db}"
+      POSTGRES_USER:    "${POSTGRES_USER:-postgres}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
     depends_on:
       redis:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     restart: "no"
     networks:

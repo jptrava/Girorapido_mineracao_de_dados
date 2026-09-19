@@ -131,6 +131,47 @@ Quanto menor o tempo médio de pátio e maior o volume de vendas recentes, maior
 
 ---
 
+## 🌐 Como Executar no Servidor (Deploy em Produção)
+
+Para subir a stack completa em um servidor de produção (onde cada componente roda em container Docker isolado e pode ser inicializado individualmente), siga o guia detalhado em **[SERVER_SETUP.md](SERVER_SETUP.md)**.
+
+### Resumo rápido no servidor:
+
+1. **Configurar variáveis de ambiente:**
+   ```bash
+   cp infrastructure/.env.example .env
+   nano .env   # Defina POSTGRES_PASSWORD e API_SECRET_KEY
+   ```
+
+2. **Validar pré-requisitos:**
+   ```bash
+   ./deploy/00-check-prereqs.sh
+   ```
+
+3. **Subir os serviços individualmente (na ordem recomendada):**
+   ```bash
+   ./deploy/01-infra.sh       # PostgreSQL 16 e Redis 7 (aguarda healthchecks)
+   ./deploy/02-backend.sh     # Backend API (aplica migrations Flyway automaticamente)
+   ./deploy/03-worker.sh      # Worker (consome Redis Stream girorapido:events)
+   ./deploy/04-frontend.sh    # Frontend Dashboard (Nginx + React na porta 80)
+   ```
+
+4. **Ou gerenciar tudo pelo Menu Interativo:**
+   ```bash
+   ./deploy/menu.sh
+   ```
+
+5. **Rotinas sob demanda (Scraper e Verificador):**
+   ```bash
+   ./deploy/05-scraper.sh     # Coleta anúncios da Webmotors
+   ./deploy/06-checker.sh     # Verifica quais anúncios foram vendidos/removidos
+   ./deploy/status.sh         # Diagnóstico geral e métricas de banco/fila
+   ```
+
+> 📖 Para instruções completas sobre agendamento via **Cron**, configuração de **HTTPS com Nginx/Certbot**, verificação de logs e solução de problemas, consulte o documento completo: **[SERVER_SETUP.md](SERVER_SETUP.md)**.
+
+---
+
 ## 🚀 Como Executar o Projeto Localmente
 
 ### Pré-requisitos
