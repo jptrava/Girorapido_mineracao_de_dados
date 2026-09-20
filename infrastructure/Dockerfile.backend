@@ -32,8 +32,9 @@ WORKDIR /app
 # curl para health checks nativos do Docker
 RUN apk add --no-cache curl
 
-# Segurança: usuário não-root
-RUN addgroup -S giro && adduser -S giro -G giro
+# Segurança: usuário não-root e permissão para escrita de logs
+RUN addgroup -S giro && adduser -S giro -G giro && \
+    mkdir -p /app/logs && chown -R giro:giro /app
 
 # Copia o JAR publicado
 COPY --from=build --chown=giro:giro \
