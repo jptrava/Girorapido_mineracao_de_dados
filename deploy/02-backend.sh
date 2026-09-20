@@ -46,9 +46,15 @@ echo "Aguardando Backend API inicializar e aplicar migrations do Flyway..."
 max_retries=45
 count=0
 
-echo -n "  Verificando saúde da API em http://localhost:${API_PORT}/actuator/health/liveness..."
+echo -n "  Verificando saúde da API em http://localhost:${API_PORT}..."
 while [ $count -lt $max_retries ]; do
-    HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${API_PORT}/actuator/health/liveness" 2>/dev/null || echo "000")
+    HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${API_PORT}/auth/health" 2>/dev/null || echo "000")
+    if [ "$HTTP_CODE" != "200" ]; then
+        HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${API_PORT}/actuator/health/liveness" 2>/dev/null || echo "000")
+    fi
+    if [ "$HTTP_CODE" != "200" ]; then
+        HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:${API_PORT}/v3/api-docs" 2>/dev/null || echo "000")
+    fi
     
     if [ "$HTTP_CODE" = "200" ]; then
         echo -e " [${GREEN}OK - HTTP 200${NC}]"

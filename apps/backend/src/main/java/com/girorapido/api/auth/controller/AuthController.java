@@ -43,6 +43,11 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(request));
     }
 
+    @Operation(summary = "Health check da API", description = "Retorna status de saúde da aplicação")
+    @GetMapping("/health")
+    public ResponseEntity<String> health() {
+        return ResponseEntity.ok("UP");
+    }
 
     public record UserResponse (
             java.util.UUID id,
