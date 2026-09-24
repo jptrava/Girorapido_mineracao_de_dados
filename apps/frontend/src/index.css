@@ -1530,6 +1530,34 @@ a:hover {
   animation: slideDown 200ms ease;
 }
 
+.login-alert-banner {
+  padding: 11px 15px;
+  background: rgba(201, 138, 43, 0.12);
+  border: 1px solid rgba(201, 138, 43, 0.35);
+  border-radius: var(--radius-md);
+  color: #f5c879;
+  font-size: 13.5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.4;
+  animation: slideDown 200ms ease;
+}
+
+.login-alert-banner__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(201, 138, 43, 0.25);
+  color: #f5c879;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
 .login-form__submit {
   margin-top: 8px;
   padding: 12px;

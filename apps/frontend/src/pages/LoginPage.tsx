@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { login } from '../services/api';
 import isotipoLogo from '../assets/logos/Isotipo_GR.png';
@@ -8,6 +8,9 @@ import g63Img from '../assets/images/g63_ofra.png';
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isExpired = searchParams.get('expired') === 'true';
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -131,6 +134,19 @@ export default function LoginPage() {
 
           <form className="login-form" onSubmit={handleSubmit} noValidate>
             <AnimatePresence mode="wait">
+              {isExpired && !error && (
+                <motion.div
+                  className="login-alert-banner"
+                  role="status"
+                  initial={{ opacity: 0, y: -8, height: 0 }}
+                  animate={{ opacity: 1, y: 0, height: 'auto' }}
+                  exit={{ opacity: 0, y: -8, height: 0 }}
+                  transition={{ duration: 0.18 }}
+                >
+                  <span className="login-alert-banner__icon">ℹ</span>
+                  <span>Sua sessão expirou. Faça login novamente para continuar.</span>
+                </motion.div>
+              )}
               {error && (
                 <motion.div
                   className="login-form__error"

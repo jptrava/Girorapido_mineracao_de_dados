@@ -28,15 +28,18 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-/* ── Response Interceptor — Handle 401 ────────────────────── */
+/* ── Response Interceptor — Handle 401 / 403 ──────────────── */
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (axios.isAxiosError(error) && error.response?.status === 401) {
+    if (
+      axios.isAxiosError(error) &&
+      (error.response?.status === 401 || error.response?.status === 403)
+    ) {
       removeToken();
       // Only redirect if not already on login page
       if (!window.location.pathname.includes('/login')) {
-        window.location.href = '/login';
+        window.location.href = '/login?expired=true';
       }
     }
     return Promise.reject(error);
@@ -44,6 +47,28 @@ api.interceptors.response.use(
 );
 
 /* ── Token Helpers ────────────────────────────────────────── */
+export function isJwtExpired(token: string): boolean {
+  if (!token || token === 'dev-demo-token') return false;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    const base64Url = parts[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split('')
+        .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+        .join('')
+    );
+    const payload = JSON.parse(jsonPayload);
+    if (!payload.exp) return false;
+    // Se o timestamp atual passou do exp (em segundos)
+    return Date.now() >= payload.exp * 1000;
+  } catch {
+    return false;
+  }
+}
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -57,7 +82,13 @@ export function removeToken(): void {
 }
 
 export function isAuthenticated(): boolean {
-  return !!getToken();
+  const token = getToken();
+  if (!token) return false;
+  if (isJwtExpired(token)) {
+    removeToken();
+    return false;
+  }
+  return true;
 }
 
 /* ── Auth Endpoints ───────────────────────────────────────── */
