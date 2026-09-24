@@ -1,12 +1,14 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import type { PeriodType, RankingItem, RankingResponse } from '../types';
+import { PERIOD_LABELS } from '../types';
+import type { QuadrantFilter } from '../utils/matrixUtils';
+import { getDemoRanking } from '../utils/mockData';
 import { getRanking } from '../services/api';
 import Header from '../components/Header';
 import RegionFilter from '../components/RegionFilter';
 import PeriodFilter from '../components/PeriodFilter';
 import RankingTable from '../components/RankingTable';
-import Pagination from '../components/Pagination';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import DetailModal from '../components/DetailCard';
 import DashboardKpiBar from '../components/DashboardKpiBar';
@@ -20,23 +22,46 @@ export default function Dashboard() {
   const [items, setItems] = useState<RankingItem[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
+  const isFirstFetch = useRef(true);
+
+  // Estados sincronizados entre gráfico e lista
+  const [hoveredModel, setHoveredModel] = useState<string | null>(null);
+  const [activeQuadrant, setActiveQuadrant] = useState<QuadrantFilter>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const fetchRanking = useCallback(async () => {
-    setLoading(true);
+    if (isFirstFetch.current) {
+      setInitialLoading(true);
+    } else {
+      setIsRefreshing(true);
+    }
     setError('');
+
     try {
       const data: RankingResponse = await getRanking(region, period, page, 20);
       setItems(data.content);
       setTotalPages(data.totalPages);
       setTotalElements(data.totalElements);
     } catch {
-      setError('Erro ao carregar o ranking. Verifique a conexão com a API.');
-      setItems([]);
+      if (import.meta.env.DEV) {
+        // Micro-delay suave para transição perceptível e fluida no ambiente de desenvolvimento
+        await new Promise((resolve) => setTimeout(resolve, 180));
+        const demoData = getDemoRanking(period, region);
+        setItems(demoData);
+        setTotalPages(1);
+        setTotalElements(demoData.length);
+      } else {
+        setError('Erro ao carregar o ranking. Verifique a conexão com a API.');
+        setItems([]);
+      }
     } finally {
-      setLoading(false);
+      setInitialLoading(false);
+      setIsRefreshing(false);
+      isFirstFetch.current = false;
     }
   }, [region, period, page]);
 
@@ -52,6 +77,10 @@ export default function Dashboard() {
   const handlePeriodChange = (newPeriod: PeriodType) => {
     setPeriod(newPeriod);
     setPage(0);
+  };
+
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
   };
 
   return (
@@ -70,7 +99,7 @@ export default function Dashboard() {
             <h1 className="dashboard__title">Giro de Pátio no Mercado</h1>
             <p className="dashboard__subtitle">
               Modelos mais rápidos de venda na região de <strong>{region}</strong>
-              {!loading && totalElements > 0 && ` · ${totalElements} veículos monitorados`}
+              {!initialLoading && totalElements > 0 && ` · ${PERIOD_LABELS[period]} · ${totalElements} veículos monitorados`}
             </p>
           </div>
 
@@ -90,8 +119,8 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Real-time regional KPI Summary Bar */}
-        {!loading && items.length > 0 && (
+        {/* Resumo de KPIs Regionais */}
+        {!initialLoading && (
           <DashboardKpiBar items={items} totalElements={totalElements} region={region} />
         )}
 
@@ -100,9 +129,16 @@ export default function Dashboard() {
             <RegionFilter value={region} onChange={handleRegionChange} />
             <PeriodFilter value={period} onChange={handlePeriodChange} />
           </div>
+
+          {isRefreshing && (
+            <div className="dashboard__refresh-indicator" aria-live="polite">
+              <span className="dashboard__refresh-dot" />
+              <span>Atualizando {PERIOD_LABELS[period]}...</span>
+            </div>
+          )}
         </div>
 
-        <div className="dashboard__content">
+        <div className={`dashboard__content ${isRefreshing ? 'dashboard__content--refreshing' : ''}`}>
           {error && (
             <div className="login-form__error" style={{ marginBottom: 16 }}>
               <span>⚠</span>
@@ -110,27 +146,45 @@ export default function Dashboard() {
             </div>
           )}
 
-          {loading ? (
+          {initialLoading ? (
             <LoadingSkeleton />
           ) : (
-            <>
-              {items.length > 0 && (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${period}-${region}`}
+                className="dashboard__analytics-grid"
+                initial={{ opacity: 0.45, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0.45, y: -4 }}
+                transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
+              >
                 <OpportunityMatrix
                   items={items}
                   region={region}
                   onSelectModel={(model) => setSelectedModel(model)}
+                  activeFilter={activeQuadrant}
+                  onFilterChange={setActiveQuadrant}
+                  hoveredModel={hoveredModel}
+                  onHoverModel={setHoveredModel}
+                  searchQuery={searchQuery}
                 />
-              )}
-              <RankingTable
-                items={items}
-                onSelectModel={(model) => setSelectedModel(model)}
-              />
-              <Pagination
-                page={page}
-                totalPages={totalPages}
-                onPageChange={setPage}
-              />
-            </>
+                <RankingTable
+                  items={items}
+                  onSelectModel={(model) => setSelectedModel(model)}
+                  hoveredModel={hoveredModel}
+                  onHoverModel={setHoveredModel}
+                  activeFilter={activeQuadrant}
+                  onClearFilter={() => setActiveQuadrant('all')}
+                  searchQuery={searchQuery}
+                  onSearchChange={setSearchQuery}
+                  page={page}
+                  totalPages={totalPages}
+                  onPageChange={handlePageChange}
+                  totalElements={totalElements}
+                  currentPeriod={period}
+                />
+              </motion.div>
+            </AnimatePresence>
           )}
         </div>
       </motion.main>

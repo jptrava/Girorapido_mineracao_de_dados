@@ -1,19 +1,29 @@
-import { motion } from 'motion/react';
-import type { RankingItem } from '../types';
+import { useRef, useEffect } from 'react';
+import type { RankingItem, PeriodType } from '../types';
+import { PERIOD_LABELS } from '../types';
+import Pagination from './Pagination';
+import {
+  type QuadrantFilter,
+  QUADRANTS,
+  getPrice,
+  formatBRL,
+  resolveQuadrant,
+} from '../utils/matrixUtils';
 
 interface RankingTableProps {
   items: RankingItem[];
   onSelectModel: (model: string) => void;
-}
-
-function formatCurrency(value: number | null | undefined): string {
-  if (value == null) return '—';
-  return value.toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
+  hoveredModel?: string | null;
+  onHoverModel?: (model: string | null) => void;
+  activeFilter?: QuadrantFilter;
+  onClearFilter?: () => void;
+  searchQuery?: string;
+  onSearchChange?: (query: string) => void;
+  page: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+  totalElements?: number;
+  currentPeriod?: PeriodType;
 }
 
 function getPositionClass(position: number): string {
@@ -30,116 +40,223 @@ function getGiroStatus(days: number | null | undefined): { label: string; classN
   return { label: 'Giro Lento', className: 'giro-badge--slow' };
 }
 
-export default function RankingTable({ items, onSelectModel }: RankingTableProps) {
-  if (items.length === 0) {
-    return (
-      <div className="table-container">
-        <div className="empty-state">
-          <div className="empty-state__icon">
-            <svg
-              width="48"
-              height="48"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
-              <circle cx="7" cy="17" r="2" />
-              <path d="M9 17h6" />
-              <circle cx="17" cy="17" r="2" />
-            </svg>
-          </div>
-          <p className="empty-state__text">
-            Nenhum veículo encontrado para esta região e período.
-            <br />
-            Selecione outro estado no filtro acima para visualizar o estoque regional.
-          </p>
-        </div>
-      </div>
-    );
-  }
+export default function RankingTable({
+  items,
+  onSelectModel,
+  hoveredModel,
+  onHoverModel,
+  activeFilter = 'all',
+  onClearFilter,
+  searchQuery = '',
+  onSearchChange,
+  page,
+  totalPages,
+  onPageChange,
+  totalElements,
+  currentPeriod,
+}: RankingTableProps) {
+  const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Auto-scroll preciso para a linha sem cortar no cabeçalho sticky ou na borda inferior
+  useEffect(() => {
+    if (!hoveredModel) return;
+    const targetRow = rowRefs.current[hoveredModel];
+    const container = scrollContainerRef.current;
+    if (!targetRow || !container) return;
+
+    const rowRect = targetRow.getBoundingClientRect();
+    const containerRect = container.getBoundingClientRect();
+
+    const headerOffset = 48; // altura do thead sticky + respiro
+    const bottomOffset = 24; // respiro da borda inferior
+
+    if (rowRect.top < containerRect.top + headerOffset) {
+      container.scrollBy({
+        top: rowRect.top - (containerRect.top + headerOffset),
+        behavior: 'smooth',
+      });
+    } else if (rowRect.bottom > containerRect.bottom - bottomOffset) {
+      container.scrollBy({
+        top: rowRect.bottom - (containerRect.bottom - bottomOffset),
+        behavior: 'smooth',
+      });
+    }
+  }, [hoveredModel]);
+
+  const validDays = items.filter((i) => i.avgDaysOnMarket != null && i.avgDaysOnMarket > 0);
+  const avgDays = validDays.length > 0
+    ? Math.round(validDays.reduce((acc, i) => acc + i.avgDaysOnMarket, 0) / validDays.length)
+    : 25;
+  const avgPrice = items.length > 0
+    ? Math.round(items.reduce((acc, i) => acc + getPrice(i), 0) / items.length)
+    : 95000;
+
+  // Filtragem local por quadrante e por texto de busca
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredItems = items.filter((item) => {
+    if (activeFilter !== 'all') {
+      const q = resolveQuadrant(item.avgDaysOnMarket, getPrice(item), avgDays, avgPrice);
+      if (q !== activeFilter) return false;
+    }
+    if (normalizedQuery && !item.brandModel.toLowerCase().includes(normalizedQuery)) {
+      return false;
+    }
+    return true;
+  });
 
   return (
-    <div className="table-container">
-      <table className="table" id="ranking-table">
-        <thead>
-          <tr>
-            <th style={{ width: 60 }}>#</th>
-            <th>Veículo / Modelo</th>
-            <th>Tempo de Pátio</th>
-            <th>Ofertas Monitoradas</th>
-            <th>Preço Médio Anunciado</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item, idx) => {
-            const status = getGiroStatus(item.avgDaysOnMarket);
-            return (
-              <motion.tr
-                key={`${item.position}-${item.brandModel}`}
-                onClick={() => onSelectModel(item.brandModel)}
-                title={`Ver detalhes e concorrência de ${item.brandModel}`}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, delay: Math.min(idx * 0.02, 0.35) }}
-                whileHover={{ x: 3, transition: { duration: 0.12 } }}
+    <div className="table-card" id="ranking-section">
+      <div className="table-card__header">
+        <div className="table-card__title-row">
+          <div>
+            <h2 className="table-card__title">Lista de Veículos</h2>
+            <p className="table-card__subtitle">
+              {filteredItems.length} {filteredItems.length === 1 ? 'modelo exibido' : 'modelos exibidos'}
+              {currentPeriod && ` · ${PERIOD_LABELS[currentPeriod]}`}
+              {totalElements ? ` de ${totalElements} no total` : ''}
+            </p>
+          </div>
+
+          {activeFilter !== 'all' && onClearFilter && (
+            <div className="table-card__filter-pill">
+              <span>{QUADRANTS[activeFilter].shortLabel}</span>
+              <button
+                type="button"
+                className="table-card__filter-pill-clear"
+                onClick={onClearFilter}
+                title="Limpar filtro de quadrante"
+                aria-label="Limpar filtro"
               >
-                <td>
-                  <span className={getPositionClass(item.position)}>
-                    {item.position}
-                  </span>
-                </td>
-                <td>
-                  <div className="table__model-cell">
-                    <span className="car-icon">
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
-                        <circle cx="7" cy="17" r="2" />
-                        <path d="M9 17h6" />
-                        <circle cx="17" cy="17" r="2" />
-                      </svg>
-                    </span>
-                    <span className="model-name">{item.brandModel}</span>
-                  </div>
-                </td>
-                <td>
-                  <div className="table__giro-cell">
-                    <span className="giro-days">
-                      {item.avgDaysOnMarket != null ? `${Math.round(item.avgDaysOnMarket)} dias` : '—'}
-                    </span>
-                    {item.avgDaysOnMarket != null && (
-                      <span className={`giro-badge ${status.className}`}>
-                        {status.label}
+                ✕
+              </button>
+            </div>
+          )}
+        </div>
+
+        {onSearchChange && (
+          <div className="table-search-bar">
+            <span className="table-search-bar__icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </span>
+            <input
+              type="text"
+              className="table-search-bar__input"
+              placeholder="Buscar modelo ou marca..."
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              aria-label="Buscar modelo de veículo"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="table-search-bar__clear"
+                onClick={() => onSearchChange('')}
+                aria-label="Limpar busca"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="table-scroll-container" ref={scrollContainerRef}>
+        {filteredItems.length === 0 ? (
+          <div className="table-empty-filtered">
+            <p className="table-empty-filtered__title">Nenhum veículo encontrado</p>
+            <p className="table-empty-filtered__desc">
+              Não encontramos resultados para os filtros selecionados nesta página.
+            </p>
+            {(activeFilter !== 'all' || searchQuery) && (
+              <button
+                type="button"
+                className="table-empty-filtered__reset-btn"
+                onClick={() => {
+                  onClearFilter?.();
+                  onSearchChange?.('');
+                }}
+              >
+                Limpar filtros de busca
+              </button>
+            )}
+          </div>
+        ) : (
+          <table className="table" id="ranking-table">
+            <thead>
+              <tr>
+                <th style={{ width: 44 }}>#</th>
+                <th>Modelo</th>
+                <th>Tempo de Pátio</th>
+                <th>Ofertas</th>
+                <th style={{ textAlign: 'right' }}>Preço Médio</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredItems.map((item) => {
+                const status = getGiroStatus(item.avgDaysOnMarket);
+                const isHovered = hoveredModel === item.brandModel;
+
+                return (
+                  <tr
+                    key={item.brandModel}
+                    ref={(el) => {
+                      rowRefs.current[item.brandModel] = el;
+                    }}
+                    className={isHovered ? 'table-row--highlighted' : ''}
+                    onClick={() => onSelectModel(item.brandModel)}
+                    onMouseEnter={() => onHoverModel?.(item.brandModel)}
+                    onMouseLeave={() => onHoverModel?.(null)}
+                    title={`Ver detalhes e concorrência de ${item.brandModel}`}
+                  >
+                    <td>
+                      <span className={getPositionClass(item.position)}>
+                        {item.position}
                       </span>
-                    )}
-                  </div>
-                </td>
-                <td>
-                  <span className="sample-value">
-                    {item.sampleSize != null ? `${item.sampleSize} ofertas` : '—'}
-                  </span>
-                </td>
-                <td>
-                  <span className="price-value">{formatCurrency(item.avgPrice)}</span>
-                </td>
-              </motion.tr>
-            );
-          })}
-        </tbody>
-      </table>
+                    </td>
+                    <td>
+                      <div className="table__model-cell">
+                        <span className="model-name">{item.brandModel}</span>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="table__giro-cell">
+                        <span className="giro-days">
+                          {item.avgDaysOnMarket != null ? `${Math.round(item.avgDaysOnMarket)}d` : '—'}
+                        </span>
+                        {item.avgDaysOnMarket != null && (
+                          <span className={`giro-badge ${status.className}`}>
+                            {status.label}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <span className="sample-value">
+                        {item.sampleSize != null ? `${item.sampleSize}` : '—'}
+                      </span>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <span className="price-value">{formatBRL(getPrice(item))}</span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div className="table-card__footer">
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          onPageChange={onPageChange}
+        />
+      </div>
     </div>
   );
 }
-

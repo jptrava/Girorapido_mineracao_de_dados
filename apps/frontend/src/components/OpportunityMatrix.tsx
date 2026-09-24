@@ -1,132 +1,49 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import type { RankingItem } from '../types';
+import {
+  type QuadrantFilter,
+  QUADRANTS,
+  getPrice,
+  getSampleSize,
+  formatBRL,
+  formatShortBRL,
+  resolveQuadrant,
+} from '../utils/matrixUtils';
 
 interface OpportunityMatrixProps {
   items: RankingItem[];
   region: string;
   onSelectModel: (model: string) => void;
-}
-
-type QuadrantFilter = 'all' | 'high-fast' | 'low-fast' | 'high-slow' | 'low-slow';
-
-interface QuadrantConfig {
-  id: QuadrantFilter;
-  label: string;
-  shortLabel: string;
-}
-
-const QUADRANTS: Record<Exclude<QuadrantFilter, 'all'>, QuadrantConfig> = {
-  'high-fast': {
-    id: 'high-fast',
-    label: 'Alto valor · Saída rápida',
-    shortLabel: 'Alto valor / Rápido',
-  },
-  'low-fast': {
-    id: 'low-fast',
-    label: 'Entrada · Saída rápida',
-    shortLabel: 'Entrada / Rápido',
-  },
-  'high-slow': {
-    id: 'high-slow',
-    label: 'Alto valor · Saída lenta',
-    shortLabel: 'Alto valor / Lento',
-  },
-  'low-slow': {
-    id: 'low-slow',
-    label: 'Entrada · Saída lenta',
-    shortLabel: 'Entrada / Lento',
-  },
-};
-
-const REFERENCE_PRICES: Record<string, number> = {
-  'FIAT STRADA': 92000,
-  'CHEVROLET ONIX': 72500,
-  'HYUNDAI HB20': 74000,
-  'VOLKSWAGEN POLO': 86000,
-  'FIAT MOBI': 56000,
-  'RENAULT KWID': 52000,
-  'VOLKSWAGEN GOL': 54000,
-  'CHEVROLET TRACKER': 112000,
-  'HYUNDAI CRETA': 118000,
-  'VOLKSWAGEN T-CROSS': 124000,
-  'JEEP COMPASS': 152000,
-  'JEEP RENEGADE': 104000,
-  'TOYOTA COROLLA CROSS': 168000,
-  'HONDA HR-V': 142000,
-  'NISSAN KICKS': 106000,
-  'FIAT PULSE': 98000,
-  'FIAT FASTBACK': 128000,
-  'HONDA CIVIC': 120000,
-  'TOYOTA COROLLA': 130000,
-  'FIAT TORO': 138000,
-  'TOYOTA HILUX': 245000,
-  'CHEVROLET S10': 210000,
-  'FORD RANGER': 235000,
-  'VOLKSWAGEN NIVUS': 115000,
-  'PEUGEOT 208': 79000,
-  'CITROEN C3': 68000,
-  'RENAULT DUSTER': 95000,
-  'CHEVROLET SPIN': 88000,
-  'TOYOTA YARIS': 89000,
-  'HONDA CITY': 99000,
-  'HYUNDAI TUCSON': 82000,
-  'MITSUBISHI ECLIPSE CROSS': 148000,
-  'CHEVROLET MONTANA': 110000,
-  'VOLKSWAGEN SAVEIRO': 78000,
-  'RENAULT OROCH': 94000,
-  'BMW 320I': 285000,
-  'AUDI A3': 220000,
-  'MERCEDES-BENZ C180': 195000,
-  'VOLVO XC60': 310000,
-  'CAOA CHERY TIGGO 5X': 114000,
-  'CAOA CHERY TIGGO 7': 139000,
-  'CAOA CHERY TIGGO 8': 179000,
-  'RAM RAMPAGE': 239000,
-  'BYD SONG PLUS': 229000,
-  'BYD DOLPHIN': 149000,
-  'GWM HAVAL H6': 214000,
-  'KIA SPORTAGE': 175000,
-  'SUBARU FORESTER': 125000,
-  'MITSUBISHI PAJERO': 260000,
-  'SUZUKI JIMNY': 145000,
-};
-
-function getPrice(item: RankingItem): number {
-  if (item.avgPrice != null && item.avgPrice > 0) return item.avgPrice;
-  const key = (item.brandModel || '').toUpperCase().trim();
-  if (REFERENCE_PRICES[key]) return REFERENCE_PRICES[key];
-  for (const [name, price] of Object.entries(REFERENCE_PRICES)) {
-    if (key.includes(name) || name.includes(key)) return price;
-  }
-  return 85000;
-}
-
-function getSampleSize(item: RankingItem): number {
-  if (item.sampleSize != null && item.sampleSize > 0) return item.sampleSize;
-  return Math.max(14, 70 - item.position * 2);
-}
-
-function formatBRL(value: number): string {
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
-function formatShortBRL(value: number): string {
-  if (value >= 1000000) return `R$ ${(value / 1000000).toFixed(1)}M`;
-  if (value >= 1000) return `R$ ${Math.round(value / 1000)}k`;
-  return `R$ ${value}`;
+  activeFilter?: QuadrantFilter;
+  onFilterChange?: (filter: QuadrantFilter) => void;
+  hoveredModel?: string | null;
+  onHoverModel?: (model: string | null) => void;
+  searchQuery?: string;
 }
 
 export default function OpportunityMatrix({
   items,
   region,
   onSelectModel,
+  activeFilter: controlledFilter,
+  onFilterChange,
+  hoveredModel,
+  onHoverModel,
+  searchQuery = '',
 }: OpportunityMatrixProps) {
-  const [activeFilter, setActiveFilter] = useState<QuadrantFilter>('all');
+  const [internalFilter, setInternalFilter] = useState<QuadrantFilter>('all');
+  const activeFilter = controlledFilter !== undefined ? controlledFilter : internalFilter;
+
+  const handleFilterClick = (filter: QuadrantFilter) => {
+    const next = activeFilter === filter ? 'all' : filter;
+    if (onFilterChange) {
+      onFilterChange(next);
+    } else {
+      setInternalFilter(next);
+    }
+  };
+
   const [hovered, setHovered] = useState<{
     item: RankingItem;
     price: number;
@@ -152,15 +69,6 @@ export default function OpportunityMatrix({
     dataset.reduce((acc, i) => acc + i.price, 0) / dataset.length
   );
 
-  const resolveQuadrant = (days: number, price: number): Exclude<QuadrantFilter, 'all'> => {
-    const isFast = days <= avgDays;
-    const isHigh = price >= avgPrice;
-    if (isHigh && isFast) return 'high-fast';
-    if (!isHigh && isFast) return 'low-fast';
-    if (isHigh && !isFast) return 'high-slow';
-    return 'low-slow';
-  };
-
   const counts: Record<QuadrantFilter, number> = {
     all: dataset.length,
     'high-fast': 0,
@@ -170,13 +78,12 @@ export default function OpportunityMatrix({
   };
 
   dataset.forEach((car) => {
-    counts[resolveQuadrant(car.avgDaysOnMarket, car.price)]++;
+    counts[resolveQuadrant(car.avgDaysOnMarket, car.price, avgDays, avgPrice)]++;
   });
 
-  // Geometria do SVG
-  const width = 840;
-  const height = 390;
-  const pad = { top: 28, right: 32, bottom: 36, left: 68 };
+  const width = 760;
+  const height = 460;
+  const pad = { top: 22, right: 26, bottom: 34, left: 66 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -191,13 +98,15 @@ export default function OpportunityMatrix({
   const midX = getX(avgDays);
   const midY = getY(avgPrice);
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
   return (
     <section className="matrix-panel" aria-label="Matriz de Oportunidades do Pátio">
       <div className="matrix-panel__header">
         <div>
-          <h2 className="matrix-panel__title">Matriz de Oportunidades no Pátio</h2>
+          <h2 className="matrix-panel__title">Matriz de Oportunidades</h2>
           <p className="matrix-panel__subtitle">
-            Distribuição dos modelos por velocidade de venda e tíquete anunciado em {region}.
+            Velocidade de venda versus tíquete médio em {region}
           </p>
         </div>
 
@@ -205,35 +114,35 @@ export default function OpportunityMatrix({
           <button
             type="button"
             className={`matrix-tab ${activeFilter === 'all' ? 'matrix-tab--active' : ''}`}
-            onClick={() => setActiveFilter('all')}
+            onClick={() => handleFilterClick('all')}
           >
             Todos ({counts.all})
           </button>
           <button
             type="button"
             className={`matrix-tab ${activeFilter === 'high-fast' ? 'matrix-tab--active' : ''}`}
-            onClick={() => setActiveFilter(activeFilter === 'high-fast' ? 'all' : 'high-fast')}
+            onClick={() => handleFilterClick('high-fast')}
           >
             {QUADRANTS['high-fast'].shortLabel} ({counts['high-fast']})
           </button>
           <button
             type="button"
             className={`matrix-tab ${activeFilter === 'low-fast' ? 'matrix-tab--active' : ''}`}
-            onClick={() => setActiveFilter(activeFilter === 'low-fast' ? 'all' : 'low-fast')}
+            onClick={() => handleFilterClick('low-fast')}
           >
             {QUADRANTS['low-fast'].shortLabel} ({counts['low-fast']})
           </button>
           <button
             type="button"
             className={`matrix-tab ${activeFilter === 'high-slow' ? 'matrix-tab--active' : ''}`}
-            onClick={() => setActiveFilter(activeFilter === 'high-slow' ? 'all' : 'high-slow')}
+            onClick={() => handleFilterClick('high-slow')}
           >
             {QUADRANTS['high-slow'].shortLabel} ({counts['high-slow']})
           </button>
           <button
             type="button"
             className={`matrix-tab ${activeFilter === 'low-slow' ? 'matrix-tab--active' : ''}`}
-            onClick={() => setActiveFilter(activeFilter === 'low-slow' ? 'all' : 'low-slow')}
+            onClick={() => handleFilterClick('low-slow')}
           >
             {QUADRANTS['low-slow'].shortLabel} ({counts['low-slow']})
           </button>
@@ -247,13 +156,11 @@ export default function OpportunityMatrix({
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
-            {/* Gradiente escuro com profundidade */}
             <linearGradient id="matrixCanvasBg" x1="0%" y1="0%" x2="0%" y2="100%">
               <stop offset="0%" stopColor="#1a1119" />
               <stop offset="100%" stopColor="#130b12" />
             </linearGradient>
 
-            {/* Brilho sutil para quadrante de alta liquidez */}
             <radialGradient id="highFastGlow" cx="20%" cy="20%" r="60%">
               <stop offset="0%" stopColor="rgba(102, 156, 89, 0.08)" />
               <stop offset="100%" stopColor="transparent" />
@@ -272,7 +179,7 @@ export default function OpportunityMatrix({
             rx="8"
           />
 
-          {/* Iluminação suave no quadrante superior esquerdo (ouro/rápido) */}
+          {/* Iluminação suave no quadrante superior esquerdo (alta liquidez) */}
           <rect
             x={pad.left}
             y={pad.top}
@@ -283,67 +190,81 @@ export default function OpportunityMatrix({
           />
 
           {/* Linhas divisórias suaves de média */}
-          <line
-            x1={midX}
+          <motion.line
+            initial={false}
+            animate={{ x1: midX, x2: midX }}
+            transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
             y1={pad.top}
-            x2={midX}
             y2={pad.top + plotH}
             stroke="rgba(225, 217, 222, 0.18)"
             strokeDasharray="3 3"
             strokeWidth="1"
           />
-          <line
+          <motion.line
+            initial={false}
+            animate={{ y1: midY, y2: midY }}
+            transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
             x1={pad.left}
-            y1={midY}
             x2={pad.left + plotW}
-            y2={midY}
             stroke="rgba(225, 217, 222, 0.18)"
             strokeDasharray="3 3"
             strokeWidth="1"
           />
 
-          {/* Rótulos dos 4 quadrantes nos cantos */}
+          {/* Rótulos dos 4 quadrantes */}
           <text x={pad.left + 16} y={pad.top + 22} className="matrix-corner-label">
             ALTO VALOR · SAÍDA RÁPIDA
           </text>
           <text x={pad.left + 16} y={pad.top + plotH - 14} className="matrix-corner-label">
-            ENTRADA · SAÍDA RÁPIDA
+            BARATO · SAÍDA RÁPIDA
           </text>
           <text x={pad.left + plotW - 16} y={pad.top + 22} textAnchor="end" className="matrix-corner-label">
             ALTO VALOR · SAÍDA LENTA
           </text>
           <text x={pad.left + plotW - 16} y={pad.top + plotH - 14} textAnchor="end" className="matrix-corner-label">
-            ENTRADA · SAÍDA LENTA
+            BARATO · SAÍDA LENTA
           </text>
 
-          {/* Marcadores de média nas bordas dos eixos */}
-          <g transform={`translate(${midX}, ${pad.top + plotH + 12})`}>
+          {/* Marcadores de média nos eixos */}
+          <motion.g
+            initial={false}
+            animate={{ transform: `translate(${midX}px, ${pad.top + plotH + 12}px)` }}
+            transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+          >
             <rect x="-38" y="-9" width="76" height="18" rx="4" fill="#261b25" stroke="rgba(225, 217, 222, 0.2)" />
             <text x="0" y="4" textAnchor="middle" fill="#d1c5cd" fontSize="10" fontWeight="600">
               Giro: {avgDays}d
             </text>
-          </g>
+          </motion.g>
 
-          <g transform={`translate(${pad.left - 6}, ${midY})`}>
+          <motion.g
+            initial={false}
+            animate={{ transform: `translate(${pad.left - 6}px, ${midY}px)` }}
+            transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+          >
             <rect x="-56" y="-9" width="52" height="18" rx="4" fill="#261b25" stroke="rgba(225, 217, 222, 0.2)" />
             <text x="-26" y="4" textAnchor="middle" fill="#d1c5cd" fontSize="10" fontWeight="600">
               {formatShortBRL(avgPrice)}
             </text>
-          </g>
+          </motion.g>
 
-          {/* Pontos de dados (veículos) */}
-          {dataset.map((car, idx) => {
+          {/* Pontos de dados */}
+          {dataset.map((car) => {
             const cx = getX(car.avgDaysOnMarket);
             const cy = getY(car.price);
-            const quadrant = resolveQuadrant(car.avgDaysOnMarket, car.price);
-            const isHovered = hovered?.item.brandModel === car.brandModel;
-            const isDimmed = activeFilter !== 'all' && activeFilter !== quadrant;
+            const quadrant = resolveQuadrant(car.avgDaysOnMarket, car.price, avgDays, avgPrice);
+            const isHoveredLocal = hovered?.item.brandModel === car.brandModel;
+            const isHoveredExternal = hoveredModel === car.brandModel;
+            const isHovered = isHoveredLocal || isHoveredExternal;
+            const matchesQuadrant = activeFilter === 'all' || activeFilter === quadrant;
+            const matchesSearch = !normalizedQuery || car.brandModel.toLowerCase().includes(normalizedQuery);
+            const isDimmed = !matchesQuadrant || !matchesSearch;
 
             let fill = '#669c59'; // verde (rápido)
             if (car.avgDaysOnMarket > 30) {
-              fill = '#c95555'; // vermelho/lento
+              fill = '#c95555'; // vermelho (lento)
             } else if (car.avgDaysOnMarket > 15) {
-              fill = '#c98a2b'; // âmbar/médio
+              fill = '#c98a2b'; // âmbar (médio)
             }
 
             const radius = 6.5;
@@ -353,49 +274,66 @@ export default function OpportunityMatrix({
                 key={car.brandModel}
                 style={{
                   cursor: 'pointer',
-                  opacity: isDimmed ? 0.12 : 1,
+                  opacity: isDimmed ? 0.14 : 1,
                   transition: 'opacity 0.2s ease',
                 }}
                 onClick={() => onSelectModel(car.brandModel)}
-                onMouseEnter={() =>
+                onMouseEnter={() => {
                   setHovered({
                     item: car,
                     price: car.price,
                     sample: car.sample,
                     x: cx,
                     y: cy,
-                  })
-                }
-                onMouseLeave={() => setHovered(null)}
+                  });
+                  onHoverModel?.(car.brandModel);
+                }}
+                onMouseLeave={() => {
+                  setHovered(null);
+                  onHoverModel?.(null);
+                }}
               >
-                {/* Halo de brilho suave ao redor do ponto no hover */}
+                {/* Halo de destaque no hover */}
                 {isHovered && (
-                  <circle cx={cx} cy={cy} r={radius + 6} fill={fill} opacity="0.3" />
+                  <circle cx={cx} cy={cy} r={radius + 8} fill={fill} opacity="0.4" />
                 )}
 
                 <motion.circle
                   cx={cx}
                   cy={cy}
-                  r={isHovered ? radius + 2 : radius}
+                  r={isHovered ? radius + 2.5 : radius}
                   fill={fill}
                   stroke="#ffffff"
                   strokeWidth={isHovered ? 2.5 : 1.4}
-                  initial={{ scale: 0, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ duration: 0.25, delay: Math.min(idx * 0.015, 0.3) }}
+                  initial={false}
+                  animate={{ cx, cy, fill }}
+                  transition={{
+                    cx: { duration: 0.38, ease: [0.16, 1, 0.3, 1] },
+                    cy: { duration: 0.38, ease: [0.16, 1, 0.3, 1] },
+                    fill: { duration: 0.25 },
+                  }}
                 />
 
                 {(car.position <= 3 || isHovered) && (
-                  <text x={cx} y={cy - radius - 6} textAnchor="middle" className="matrix-node-tag">
+                  <motion.text
+                    initial={false}
+                    animate={{ x: cx, y: cy - radius - 6 }}
+                    transition={{
+                      x: { duration: 0.38, ease: [0.16, 1, 0.3, 1] },
+                      y: { duration: 0.38, ease: [0.16, 1, 0.3, 1] },
+                    }}
+                    textAnchor="middle"
+                    className="matrix-node-tag"
+                  >
                     #{car.position} {car.brandModel.split(' ')[1] || car.brandModel}
-                  </text>
+                  </motion.text>
                 )}
               </g>
             );
           })}
         </svg>
 
-        {/* Tooltip analítico moderno ao passar o mouse */}
+        {/* Tooltip analítico */}
         <AnimatePresence>
           {hovered && (
             <motion.div
@@ -429,12 +367,14 @@ export default function OpportunityMatrix({
                 </div>
                 <div className="matrix-card-tooltip__row">
                   <span>Classificação</span>
-                  <span>{QUADRANTS[resolveQuadrant(hovered.item.avgDaysOnMarket, hovered.price)].label}</span>
+                  <span>
+                    {QUADRANTS[resolveQuadrant(hovered.item.avgDaysOnMarket, hovered.price, avgDays, avgPrice)].label}
+                  </span>
                 </div>
               </div>
 
               <div className="matrix-card-tooltip__action">
-                Clique para ver detalhes e concorrência ↗
+                Clique para ver concorrência ↗
               </div>
             </motion.div>
           )}
@@ -443,7 +383,7 @@ export default function OpportunityMatrix({
 
       <div className="matrix-panel__footer">
         <div className="matrix-legend-simple">
-          <span>Faixas de saída:</span>
+          <span>Faixas:</span>
           <span className="matrix-legend-item">
             <span className="matrix-swatch matrix-swatch--fast" />
             Até 15 dias (rápida)
@@ -459,7 +399,7 @@ export default function OpportunityMatrix({
         </div>
 
         <div className="matrix-panel__caption">
-          Linhas pontilhadas indicam as médias estaduais ({avgDays} dias e {formatBRL(avgPrice)}).
+          Médias: {avgDays} dias · {formatBRL(avgPrice)}
         </div>
       </div>
     </section>
