@@ -9,6 +9,9 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+import java.util.List;
+
 @Tag(name = "Ranking", description = "Endpoints de consulta ao ranking e estatísticas de veículos")
 @RestController
 @RequestMapping("/ranking")
@@ -20,7 +23,15 @@ public class RankingController {
         this.rankingService = rankingService;
     }
 
-    @Operation(summary = "Listar ranking", description = "Retorna a listagem paginada do ranking de veículos por região e período")
+    @Operation(
+            summary = "Listar ranking",
+            description = """
+                    Retorna a listagem paginada do ranking de veículos por região e período.
+                    Todos os filtros além de `region` são opcionais e acumuláveis.
+                    A paginação é resolvida no banco (server-side), garantindo que `search` busque
+                    em todos os registros, não apenas nos da página atual.
+                    """
+    )
     @GetMapping
     public RankingResponse getRanking(
             @Parameter(description = "Sigla da região/UF dos anúncios (ex: SP, RJ, MG)", example = "SP", required = true)
@@ -28,6 +39,33 @@ public class RankingController {
 
             @Parameter(description = "Período das métricas", example = "CURRENT")
             @RequestParam(defaultValue = "CURRENT") PeriodType period,
+
+            @Parameter(description = "Cidade específica dentro da região (ex: São Paulo, Campinas)", example = "São Paulo")
+            @RequestParam(required = false) String city,
+
+            @Parameter(description = "Busca parcial por modelo em todo o banco (ex: CIVIC, ONIX)", example = "CIVIC")
+            @RequestParam(required = false) String search,
+
+            @Parameter(description = "Mínimo de dias médios no pátio", example = "5")
+            @RequestParam(required = false) BigDecimal minDays,
+
+            @Parameter(description = "Máximo de dias médios no pátio", example = "30")
+            @RequestParam(required = false) BigDecimal maxDays,
+
+            @Parameter(description = "Preço mínimo dos anúncios (em R$)", example = "30000")
+            @RequestParam(required = false) BigDecimal minPrice,
+
+            @Parameter(description = "Preço máximo dos anúncios (em R$)", example = "150000")
+            @RequestParam(required = false) BigDecimal maxPrice,
+
+            @Parameter(description = "Quantidade mínima de anúncios monitorados (sample_size ≥ N)", example = "5")
+            @RequestParam(required = false) Integer minOffers,
+
+            @Parameter(description = "Coluna de ordenação: days | price | offers | model", example = "days")
+            @RequestParam(required = false) String sortBy,
+
+            @Parameter(description = "Direção de ordenação: ASC ou DESC", example = "ASC")
+            @RequestParam(required = false) String sortDirection,
 
             @Parameter(description = "Número da página (base 0)", example = "0")
             @RequestParam(defaultValue = "0") int page,
@@ -38,12 +76,24 @@ public class RankingController {
         return rankingService.getRanking(
                 region,
                 period,
+                city,
+                search,
+                minDays,
+                maxDays,
+                minPrice,
+                maxPrice,
+                minOffers,
+                sortBy,
+                sortDirection,
                 page,
                 size
         );
     }
 
-    @Operation(summary = "Detalhes do veículo no ranking", description = "Retorna métricas detalhadas de um modelo de veículo em uma determinada região")
+    @Operation(
+            summary = "Detalhes do veículo no ranking",
+            description = "Retorna métricas detalhadas de um modelo de veículo em uma determinada região"
+    )
     @GetMapping("/details")
     public RankingDetailResponse getRankingDetail(
             @Parameter(description = "Sigla da região/UF dos anúncios (ex: SP, RJ, MG)", example = "SP", required = true)
@@ -56,5 +106,22 @@ public class RankingController {
                 region,
                 model
         );
+    }
+
+    @Operation(
+            summary = "Cidades disponíveis por região",
+            description = """
+                    Retorna a lista de cidades distintas que possuem anúncios cadastrados para
+                    a UF informada. Usado pelo frontend para popular o dropdown de cidades
+                    sem precisar fixar nomes no código.
+                    Exemplo de retorno: ["Campinas", "Ribeirão Preto", "São Paulo"]
+                    """
+    )
+    @GetMapping("/cities")
+    public List<String> getCities(
+            @Parameter(description = "Sigla da região/UF (ex: SP, RJ, MG)", example = "SP", required = true)
+            @RequestParam String region
+    ) {
+        return rankingService.getCities(region);
     }
 }

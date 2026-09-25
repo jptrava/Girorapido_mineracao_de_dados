@@ -8,6 +8,7 @@ import com.girorapido.api.ranking.repository.ListingRepository;
 import com.girorapido.api.ranking.repository.ModelMarketMetricRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -29,9 +30,52 @@ public class RankingService {
         this.listingRepository = listingRepository;
     }
 
+    /**
+     * Converte o parâmetro {@code sortBy} do frontend para o nome real do campo na entidade.
+     * Valores aceitos: {@code days} (padrão), {@code price}, {@code offers}, {@code model}.
+     */
+    private String resolveSort(String sortBy) {
+        if (sortBy == null) return "averageDaysOnLot";
+        return switch (sortBy.toLowerCase()) {
+            case "price"  -> "avgPrice";
+            case "offers" -> "sampleSize";
+            case "model"  -> "id.normalizedModel";
+            default       -> "averageDaysOnLot";
+        };
+    }
+
+    /**
+     * Retorna o ranking paginado com filtros e ordenação server-side opcionais.
+     *
+     * <p>Quando nenhum filtro opcional está presente, cai na query original (mais rápida).
+     * Caso contrário, usa a query filtrada com Sort dinâmico via {@link Pageable}.
+     *
+     * @param region        UF obrigatória (ex: "SP")
+     * @param period        período das métricas (sem efeito real no schema atual)
+     * @param city          cidade opcional
+     * @param search        busca parcial por modelo
+     * @param minDays       mínimo de dias médios no pátio
+     * @param maxDays       máximo de dias médios no pátio
+     * @param minPrice      preço médio mínimo
+     * @param maxPrice      preço médio máximo
+     * @param minOffers     quantidade mínima de anúncios (sampleSize)
+     * @param sortBy        coluna de ordenação: days | price | offers | model
+     * @param sortDirection ASC ou DESC
+     * @param page          número da página (base 0)
+     * @param size          itens por página
+     */
     public RankingResponse getRanking(
             String region,
             PeriodType period,
+            String city,
+            String search,
+            BigDecimal minDays,
+            BigDecimal maxDays,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Integer minOffers,
+            String sortBy,
+            String sortDirection,
             int page,
             int size
     ) {
@@ -39,16 +83,43 @@ public class RankingService {
          * O Worker é responsável pelo cálculo das métricas.
          * A API somente lê model_market_metrics.
          *
-         * O período ainda não altera a query porque o schema
-         * atual não possui métricas históricas por período.
+         * Estratégia de roteamento:
+         * - Sem filtros: query simples ordenada por averageDaysOnLot ASC (mais rápida, sem subquery)
+         * - Com filtros: query filtrada com Sort dinâmico via Pageable
          */
+        boolean hasFilters = city != null || search != null
+                || minDays != null || maxDays != null
+                || minPrice != null || maxPrice != null
+                || minOffers != null
+                || (sortBy != null && !sortBy.equalsIgnoreCase("days"))
+                || (sortDirection != null && sortDirection.equalsIgnoreCase("DESC"));
 
-        Page<ModelMarketMetric> metrics =
-                metricRepository
-                        .findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
-                                region,
-                                PageRequest.of(page, size)
-                        );
+        Sort.Direction direction = "DESC".equalsIgnoreCase(sortDirection)
+                ? Sort.Direction.DESC
+                : Sort.Direction.ASC;
+        String sortField = resolveSort(sortBy);
+
+        Page<ModelMarketMetric> metrics;
+
+        if (hasFilters) {
+            metrics = metricRepository.findByFilters(
+                    region,
+                    city,
+                    search,
+                    minDays,
+                    maxDays,
+                    minOffers,
+                    minPrice,
+                    maxPrice,
+                    PageRequest.of(page, size, Sort.by(direction, sortField))
+            );
+        } else {
+            metrics = metricRepository
+                    .findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
+                            region,
+                            PageRequest.of(page, size)
+                    );
+        }
 
         List<RankingItemResponse> content =
                 IntStream.range(0, metrics.getContent().size())
@@ -73,6 +144,19 @@ public class RankingService {
                 metrics.getTotalElements(),
                 metrics.getTotalPages()
         );
+    }
+
+    /**
+     * Retrocompatibilidade — assinatura original sem filtros opcionais.
+     * Mantida para não quebrar testes unitários existentes.
+     */
+    public RankingResponse getRanking(
+            String region,
+            PeriodType period,
+            int page,
+            int size
+    ) {
+        return getRanking(region, period, null, null, null, null, null, null, null, null, null, page, size);
     }
 
     public RankingDetailResponse getDetail(
@@ -151,5 +235,16 @@ public class RankingService {
                 listings.size(),
                 listingResponses
         );
+    }
+
+    /**
+     * Retorna a lista de cidades distintas que possuem anúncios cadastrados para a UF informada.
+     * Usado pelo endpoint {@code GET /ranking/cities?region=SP}.
+     *
+     * @param region UF obrigatória (ex: "SP")
+     * @return lista ordenada alfabeticamente de cidades com dados
+     */
+    public List<String> getCities(String region) {
+        return listingRepository.findDistinctCitiesByLocation(region);
     }
 }

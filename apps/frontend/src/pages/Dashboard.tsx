@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import type { PeriodType, RankingItem, RankingResponse } from '../types';
-import { PERIOD_LABELS } from '../types';
+import type { PeriodType, RankingItem, RankingResponse, RankingFilters } from '../types';
+import { PERIOD_LABELS, DEFAULT_RANKING_FILTERS } from '../types';
 import type { QuadrantFilter } from '../utils/matrixUtils';
-import { getDemoRanking } from '../utils/mockData';
-import { getRanking } from '../services/api';
+import { getDemoRanking, filterDemoRanking } from '../utils/mockData';
+import { getRanking, getCities } from '../services/api';
 import Header from '../components/Header';
 import RegionFilter from '../components/RegionFilter';
 import PeriodFilter from '../components/PeriodFilter';
@@ -17,6 +17,8 @@ import BackgroundAtmosphere from '../components/BackgroundAtmosphere';
 
 export default function Dashboard() {
   const [region, setRegion] = useState('SP');
+  const [city, setCity] = useState('');
+  const [availableCities, setAvailableCities] = useState<string[]>([]);
   const [period, setPeriod] = useState<PeriodType>('CURRENT');
   const [page, setPage] = useState(0);
   const [items, setItems] = useState<RankingItem[]>([]);
@@ -31,7 +33,28 @@ export default function Dashboard() {
   // Estados sincronizados entre gráfico e lista
   const [hoveredModel, setHoveredModel] = useState<string | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<QuadrantFilter>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+
+  // Filtros de ranking consolidados (giro, preço, ofertas, busca, ordenação)
+  const [filters, setFilters] = useState<RankingFilters>(DEFAULT_RANKING_FILTERS);
+
+  // Carrega cidades da região selecionada
+  useEffect(() => {
+    let isCurrent = true;
+    getCities(region)
+      .then((cities) => {
+        if (isCurrent) {
+          setAvailableCities(cities || []);
+        }
+      })
+      .catch(() => {
+        if (isCurrent) {
+          setAvailableCities([]);
+        }
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [region]);
 
   const fetchRanking = useCallback(async () => {
     if (isFirstFetch.current) {
@@ -42,7 +65,14 @@ export default function Dashboard() {
     setError('');
 
     try {
-      const data: RankingResponse = await getRanking(region, period, page, 20);
+      const data: RankingResponse = await getRanking(
+        region,
+        period,
+        page,
+        20,
+        filters,
+        city || undefined
+      );
       setItems(data.content);
       setTotalPages(data.totalPages);
       setTotalElements(data.totalElements);
@@ -51,9 +81,10 @@ export default function Dashboard() {
         // Micro-delay suave para transição perceptível e fluida no ambiente de desenvolvimento
         await new Promise((resolve) => setTimeout(resolve, 180));
         const demoData = getDemoRanking(period, region);
-        setItems(demoData);
+        const filtered = filterDemoRanking(demoData, filters);
+        setItems(filtered);
         setTotalPages(1);
-        setTotalElements(demoData.length);
+        setTotalElements(filtered.length);
       } else {
         setError('Erro ao carregar o ranking. Verifique a conexão com a API.');
         setItems([]);
@@ -63,7 +94,7 @@ export default function Dashboard() {
       setIsRefreshing(false);
       isFirstFetch.current = false;
     }
-  }, [region, period, page]);
+  }, [region, city, period, page, filters]);
 
   useEffect(() => {
     void fetchRanking();
@@ -71,6 +102,13 @@ export default function Dashboard() {
 
   const handleRegionChange = (newRegion: string) => {
     setRegion(newRegion);
+    setCity('');
+    setPage(0);
+    setFilters(DEFAULT_RANKING_FILTERS);
+  };
+
+  const handleCityChange = (newCity: string) => {
+    setCity(newCity);
     setPage(0);
   };
 
@@ -81,6 +119,11 @@ export default function Dashboard() {
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
+  };
+
+  const handleFiltersChange = (newFilters: RankingFilters) => {
+    setFilters(newFilters);
+    // page é resetado pelo próprio RankingTable quando muda um filtro
   };
 
   return (
@@ -99,6 +142,7 @@ export default function Dashboard() {
             <h1 className="dashboard__title">Giro de Pátio no Mercado</h1>
             <p className="dashboard__subtitle">
               Modelos mais rápidos de venda na região de <strong>{region}</strong>
+              {city && ` · ${city}`}
               {!initialLoading && totalElements > 0 && ` · ${PERIOD_LABELS[period]} · ${totalElements} veículos monitorados`}
             </p>
           </div>
@@ -127,6 +171,25 @@ export default function Dashboard() {
         <div className="dashboard__filters">
           <div className="filter-bar">
             <RegionFilter value={region} onChange={handleRegionChange} />
+            {availableCities.length > 0 && (
+              <div className="region-filter-wrapper">
+                <select
+                  id="city-filter"
+                  className="form-select region-select"
+                  value={city}
+                  onChange={(e) => handleCityChange(e.target.value)}
+                  aria-label="Selecionar Cidade"
+                >
+                  <option value="">Todas as Cidades</option>
+                  {availableCities.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <span className="region-badge-pill">{city || 'Todas'}</span>
+              </div>
+            )}
             <PeriodFilter value={period} onChange={handlePeriodChange} />
           </div>
 
@@ -166,7 +229,7 @@ export default function Dashboard() {
                   onFilterChange={setActiveQuadrant}
                   hoveredModel={hoveredModel}
                   onHoverModel={setHoveredModel}
-                  searchQuery={searchQuery}
+                  searchQuery={filters.search}
                 />
                 <RankingTable
                   items={items}
@@ -175,8 +238,8 @@ export default function Dashboard() {
                   onHoverModel={setHoveredModel}
                   activeFilter={activeQuadrant}
                   onClearFilter={() => setActiveQuadrant('all')}
-                  searchQuery={searchQuery}
-                  onSearchChange={setSearchQuery}
+                  filters={filters}
+                  onFiltersChange={handleFiltersChange}
                   page={page}
                   totalPages={totalPages}
                   onPageChange={handlePageChange}

@@ -28,6 +28,9 @@ public class Listing {
     @Column(nullable = false, length = 255)
     private String location;
 
+    @Column(length = 100)
+    private String city;
+
     @Column(length = 255)
     private String store;
 
@@ -80,6 +83,10 @@ public class Listing {
 
     public String getLocation() {
         return location;
+    }
+
+    public String getCity() {
+        return city;
     }
 
     public String getStore() {

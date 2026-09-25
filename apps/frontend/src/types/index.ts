@@ -51,6 +51,66 @@ export interface RankingDetail {
 
 export type PeriodType = 'CURRENT' | 'THIS_WEEK' | 'THIS_MONTH';
 
+/* ── Ranking Filter Types ─────────────────────────────────── */
+
+/** Filtro de giro/tempo de pátio (pills). */
+export type GiroFilter = 'all' | 'fast' | 'normal' | 'slow';
+
+/** Filtro de faixa de preço (tíquete médio). */
+export type PriceFilter = 'all' | 'economy' | 'mid' | 'premium';
+
+/** Filtro de amostra mínima. */
+export type MinOffersFilter = 'all' | 'min5' | 'min10';
+
+/** Colunas ordenáveis da tabela. */
+export type SortColumn = 'days' | 'price' | 'offers' | 'model';
+
+/** Direção de ordenação. */
+export type SortDirection = 'ASC' | 'DESC' | null;
+
+/** Objeto consolidado de todos os filtros de ranking. */
+export interface RankingFilters {
+  giro: GiroFilter;
+  price: PriceFilter;
+  minOffers: MinOffersFilter;
+  search: string;
+  sortBy: SortColumn | null;
+  sortDirection: SortDirection;
+}
+
+/** Valor padrão dos filtros. */
+export const DEFAULT_RANKING_FILTERS: RankingFilters = {
+  giro: 'all',
+  price: 'all',
+  minOffers: 'all',
+  search: '',
+  sortBy: null,
+  sortDirection: null,
+};
+
+/** Rótulos das pills de giro. */
+export const GIRO_FILTER_LABELS: Record<GiroFilter, string> = {
+  all: 'Todos',
+  fast: 'Alta Saída',
+  normal: 'Giro Regular',
+  slow: 'Giro Lento',
+};
+
+/** Rótulos das pills de preço. */
+export const PRICE_FILTER_LABELS: Record<PriceFilter, string> = {
+  all: 'Todos',
+  economy: 'Econômicos',
+  mid: 'Intermediários',
+  premium: 'Premium / SUVs',
+};
+
+/** Rótulos das pills de ofertas mínimas. */
+export const MIN_OFFERS_LABELS: Record<MinOffersFilter, string> = {
+  all: 'Qualquer qtd.',
+  min5: '≥ 5 ofertas',
+  min10: '≥ 10 ofertas',
+};
+
 export interface BrazilianState {
   uf: string;
   name: string;

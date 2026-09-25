@@ -5,6 +5,7 @@ import type {
   RankingResponse,
   RankingDetail,
   PeriodType,
+  RankingFilters,
 } from '../types';
 
 /* ── Constants ────────────────────────────────────────────── */
@@ -104,14 +105,76 @@ export function logout(): void {
 }
 
 /* ── Ranking Endpoints ────────────────────────────────────── */
+
+/**
+ * Traduz o filtro de giro (pills) para os parâmetros minDays/maxDays da API.
+ */
+function resolveGiroParams(giro: RankingFilters['giro']): {
+  minDays?: number;
+  maxDays?: number;
+} {
+  switch (giro) {
+    case 'fast':   return { minDays: 0, maxDays: 15 };
+    case 'normal': return { minDays: 16, maxDays: 30 };
+    case 'slow':   return { minDays: 31 };
+    default:       return {};
+  }
+}
+
+/**
+ * Traduz o filtro de preço (pills) para os parâmetros minPrice/maxPrice da API.
+ */
+function resolvePriceParams(price: RankingFilters['price']): {
+  minPrice?: number;
+  maxPrice?: number;
+} {
+  switch (price) {
+    case 'economy': return { maxPrice: 80000 };
+    case 'mid':     return { minPrice: 80000, maxPrice: 140000 };
+    case 'premium': return { minPrice: 140000 };
+    default:        return {};
+  }
+}
+
+/**
+ * Traduz o filtro de amostra mínima para o parâmetro minOffers da API.
+ */
+function resolveMinOffers(minOffers: RankingFilters['minOffers']): number | undefined {
+  switch (minOffers) {
+    case 'min5':  return 5;
+    case 'min10': return 10;
+    default:      return undefined;
+  }
+}
+
 export async function getRanking(
   region: string,
   period: PeriodType = 'CURRENT',
   page: number = 0,
-  size: number = 20
+  size: number = 20,
+  filters?: Partial<RankingFilters>,
+  city?: string
 ): Promise<RankingResponse> {
+  const giroParams  = resolveGiroParams(filters?.giro ?? 'all');
+  const priceParams = resolvePriceParams(filters?.price ?? 'all');
+  const minOffers   = resolveMinOffers(filters?.minOffers ?? 'all');
+
   const { data } = await api.get<RankingResponse>('/ranking', {
-    params: { region, period, page, size },
+    params: {
+      region,
+      period,
+      page,
+      size,
+      ...(city               && { city }),
+      ...(filters?.search    && { search: filters.search }),
+      ...(giroParams.minDays !== undefined && { minDays: giroParams.minDays }),
+      ...(giroParams.maxDays !== undefined && { maxDays: giroParams.maxDays }),
+      ...(priceParams.minPrice !== undefined && { minPrice: priceParams.minPrice }),
+      ...(priceParams.maxPrice !== undefined && { maxPrice: priceParams.maxPrice }),
+      ...(minOffers !== undefined && { minOffers }),
+      ...(filters?.sortBy    && { sortBy: filters.sortBy }),
+      ...(filters?.sortDirection && { sortDirection: filters.sortDirection }),
+    },
   });
   return data;
 }
@@ -122,6 +185,13 @@ export async function getRankingDetail(
 ): Promise<RankingDetail> {
   const { data } = await api.get<RankingDetail>('/ranking/details', {
     params: { region, model },
+  });
+  return data;
+}
+
+export async function getCities(region: string): Promise<string[]> {
+  const { data } = await api.get<string[]>('/ranking/cities', {
+    params: { region },
   });
   return data;
 }

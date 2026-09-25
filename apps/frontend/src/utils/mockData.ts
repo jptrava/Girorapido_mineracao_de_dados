@@ -1,4 +1,4 @@
-import type { PeriodType, RankingItem } from '../types';
+import type { PeriodType, RankingItem, RankingFilters } from '../types';
 
 export const DEMO_RANKING_ITEMS: RankingItem[] = [
   { position: 1, brandModel: 'FIAT STRADA', avgDaysOnMarket: 8, sampleSize: 42, avgPrice: 92000 },
@@ -76,4 +76,51 @@ export function getDemoRanking(period: PeriodType, _region: string): RankingItem
 
   // CURRENT (Padrão 30 dias)
   return DEMO_RANKING_ITEMS;
+}
+
+export function filterDemoRanking(
+  items: RankingItem[],
+  filters: Partial<RankingFilters>
+): RankingItem[] {
+  let res = [...items];
+
+  if (filters.search) {
+    const q = filters.search.toLowerCase().trim();
+    res = res.filter((i) => i.brandModel.toLowerCase().includes(q));
+  }
+
+  if (filters.giro === 'fast') {
+    res = res.filter((i) => i.avgDaysOnMarket <= 15);
+  } else if (filters.giro === 'normal') {
+    res = res.filter((i) => i.avgDaysOnMarket >= 16 && i.avgDaysOnMarket <= 30);
+  } else if (filters.giro === 'slow') {
+    res = res.filter((i) => i.avgDaysOnMarket > 30);
+  }
+
+  if (filters.price === 'economy') {
+    res = res.filter((i) => (i.avgPrice ?? 0) <= 80000);
+  } else if (filters.price === 'mid') {
+    res = res.filter((i) => (i.avgPrice ?? 0) >= 80000 && (i.avgPrice ?? 0) <= 140000);
+  } else if (filters.price === 'premium') {
+    res = res.filter((i) => (i.avgPrice ?? 0) > 140000);
+  }
+
+  if (filters.minOffers === 'min5') {
+    res = res.filter((i) => (i.sampleSize ?? 0) >= 5);
+  } else if (filters.minOffers === 'min10') {
+    res = res.filter((i) => (i.sampleSize ?? 0) >= 10);
+  }
+
+  if (filters.sortBy) {
+    const dir = filters.sortDirection === 'DESC' ? -1 : 1;
+    res.sort((a, b) => {
+      if (filters.sortBy === 'days') return (a.avgDaysOnMarket - b.avgDaysOnMarket) * dir;
+      if (filters.sortBy === 'price') return ((a.avgPrice ?? 0) - (b.avgPrice ?? 0)) * dir;
+      if (filters.sortBy === 'offers') return ((a.sampleSize ?? 0) - (b.sampleSize ?? 0)) * dir;
+      if (filters.sortBy === 'model') return a.brandModel.localeCompare(b.brandModel) * dir;
+      return 0;
+    });
+  }
+
+  return res.map((item, idx) => ({ ...item, position: idx + 1 }));
 }

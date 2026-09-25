@@ -29,6 +29,9 @@ public class DealerListing {
     @Column(nullable = false, length = 255)
     private String location;
 
+    @Column(length = 100)
+    private String city;
+
     @Column(length = 255)
     private String store;
 
@@ -68,6 +71,7 @@ public class DealerListing {
         listing.normalizedModel = normalizedModel;
         listing.price = payload.price();
         listing.location = payload.location();
+        listing.city = payload.city();
         listing.store = payload.store();
         listing.mileage = payload.mileage();
         listing.vehicleYear = payload.vehicleYear();
@@ -84,13 +88,13 @@ public class DealerListing {
 
     /**
      * Overload de retrocompatibilidade — campos opcionais ficam null.
-     * Usado por testes de integração e código legado que não envia store/mileage/vehicleYear/originalUrl.
+     * Usado por testes de integração e código legado que não envia store/mileage/vehicleYear/originalUrl/city.
      */
     public static DealerListing create(String externalId, String portal, String normalizedModel,
                                        BigDecimal price, String location, Instant seenAt) {
         RawListingPayload payload = new RawListingPayload(
                 externalId, portal, normalizedModel, price, location, seenAt,
-                null, null, null, null, null, null
+                null, null, null, null, null, null, null
         );
         return create(payload, normalizedModel, seenAt);
     }
@@ -103,6 +107,7 @@ public class DealerListing {
 
         // Campos opcionais: atualiza apenas se o payload trouxer valor novo.
         // Preserva dado existente quando o scraper não envia o campo.
+        if (payload.city() != null)       this.city = payload.city();
         if (payload.store() != null)      this.store = payload.store();
         if (payload.mileage() != null)    this.mileage = payload.mileage();
         if (payload.vehicleYear() != null) this.vehicleYear = payload.vehicleYear();
@@ -126,6 +131,7 @@ public class DealerListing {
     public String getNormalizedModel(){ return normalizedModel; }
     public BigDecimal getPrice()      { return price; }
     public String getLocation()       { return location; }
+    public String getCity()           { return city; }
     public String getStore()          { return store; }
     public Integer getMileage()       { return mileage; }
     public Integer getVehicleYear()   { return vehicleYear; }

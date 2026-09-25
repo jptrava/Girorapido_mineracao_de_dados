@@ -12,9 +12,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -178,6 +181,153 @@ class RankingServiceTest {
         RankingResponse result = rankingService.getRanking("Roraima", PeriodType.CURRENT, 0, 20);
 
         assertThat(result.content()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("getRanking(): usa query filtrada quando city é fornecida")
+    void getRanking_usesFilteredQueryWhenCityPresent() {
+        var m1 = buildMetric("Honda Civic", "SP", new BigDecimal("8.50"));
+        var page = new PageImpl<>(List.of(m1), PageRequest.of(0, 20), 1);
+
+        when(metricRepository.findByFilters(eq("SP"), eq("São Paulo"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any()))
+                .thenReturn(page);
+
+        RankingResponse result = rankingService.getRanking(
+                "SP", PeriodType.CURRENT, "São Paulo", null, null, null, null, null, null, null, null, 0, 20);
+
+        assertThat(result.content()).hasSize(1);
+        assertThat(result.content().get(0).brandModel()).isEqualTo("Honda Civic");
+        verify(metricRepository).findByFilters(eq("SP"), eq("São Paulo"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any());
+        verify(metricRepository, never())
+                .findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(any(), any());
+    }
+
+    @Test
+    @DisplayName("getRanking(): usa query filtrada quando search é fornecido")
+    void getRanking_usesFilteredQueryWhenSearchPresent() {
+        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList(), PageRequest.of(0, 20), 0);
+        when(metricRepository.findByFilters(eq("SP"), isNull(), eq("CIVIC"), isNull(), isNull(), isNull(), isNull(), isNull(), any()))
+                .thenReturn(page);
+
+        rankingService.getRanking("SP", PeriodType.CURRENT, null, "CIVIC", null, null, null, null, null, null, null, 0, 20);
+
+        verify(metricRepository).findByFilters(eq("SP"), isNull(), eq("CIVIC"), isNull(), isNull(), isNull(), isNull(), isNull(), any());
+        verify(metricRepository, never())
+                .findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(any(), any());
+    }
+
+    @Test
+    @DisplayName("getRanking(): usa query filtrada quando minDays é fornecido")
+    void getRanking_usesFilteredQueryWhenMinDaysPresent() {
+        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
+        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), eq(new BigDecimal("5")), isNull(), isNull(), isNull(), isNull(), any()))
+                .thenReturn(page);
+
+        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, new BigDecimal("5"), null, null, null, null, null, null, 0, 20);
+
+        verify(metricRepository).findByFilters(eq("SP"), isNull(), isNull(), eq(new BigDecimal("5")), isNull(), isNull(), isNull(), isNull(), any());
+    }
+
+    @Test
+    @DisplayName("getRanking(): filtra por minOffers quando fornecido")
+    void getRanking_usesFilteredQueryWhenMinOffersPresent() {
+        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
+        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), eq(5), isNull(), isNull(), any()))
+                .thenReturn(page);
+
+        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, 5, null, null, 0, 20);
+
+        verify(metricRepository).findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), eq(5), isNull(), isNull(), any());
+    }
+
+    @Test
+    @DisplayName("getRanking(): aplica ordenação por preço DESC no Pageable")
+    void getRanking_sortsByPriceDesc() {
+        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
+        var captor = ArgumentCaptor.forClass(Pageable.class);
+        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), captor.capture()))
+                .thenReturn(page);
+
+        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, "price", "DESC", 0, 20);
+
+        Pageable pageable = captor.getValue();
+        Sort.Order order = pageable.getSort().getOrderFor("avgPrice");
+        assertThat(order).isNotNull();
+        assertThat(order.getDirection()).isEqualTo(Sort.Direction.DESC);
+    }
+
+    @Test
+    @DisplayName("getRanking(): aplica ordenação por ofertas (sampleSize) ASC no Pageable")
+    void getRanking_sortsByOffersAsc() {
+        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
+        var captor = ArgumentCaptor.forClass(Pageable.class);
+        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), captor.capture()))
+                .thenReturn(page);
+
+        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, "offers", "ASC", 0, 20);
+
+        Pageable pageable = captor.getValue();
+        Sort.Order order = pageable.getSort().getOrderFor("sampleSize");
+        assertThat(order).isNotNull();
+        assertThat(order.getDirection()).isEqualTo(Sort.Direction.ASC);
+    }
+
+    @Test
+    @DisplayName("getRanking(): aplica ordenação por modelo (id.normalizedModel) ASC no Pageable")
+    void getRanking_sortsByModelAsc() {
+        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
+        var captor = ArgumentCaptor.forClass(Pageable.class);
+        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), captor.capture()))
+                .thenReturn(page);
+
+        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, "model", "ASC", 0, 20);
+
+        Pageable pageable = captor.getValue();
+        Sort.Order order = pageable.getSort().getOrderFor("id.normalizedModel");
+        assertThat(order).isNotNull();
+        assertThat(order.getDirection()).isEqualTo(Sort.Direction.ASC);
+    }
+
+    @Test
+    @DisplayName("getRanking(): aplica ordenação por dias DESC no Pageable")
+    void getRanking_sortsByDaysDesc() {
+        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
+        var captor = ArgumentCaptor.forClass(Pageable.class);
+        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), captor.capture()))
+                .thenReturn(page);
+
+        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, "days", "DESC", 0, 20);
+
+        Pageable pageable = captor.getValue();
+        Sort.Order order = pageable.getSort().getOrderFor("averageDaysOnLot");
+        assertThat(order).isNotNull();
+        assertThat(order.getDirection()).isEqualTo(Sort.Direction.DESC);
+    }
+
+    // ================================================================== //
+    //  getCities()                                                         //
+    // ================================================================== //
+
+    @Test
+    @DisplayName("getCities(): retorna lista de cidades distintas da região ordenada alfabeticamente")
+    void getCities_returnsDistinctCitiesSortedAlphabetically() {
+        var expected = List.of("Campinas", "Ribeirão Preto", "São Paulo");
+        when(listingRepository.findDistinctCitiesByLocation("SP")).thenReturn(expected);
+
+        List<String> result = rankingService.getCities("SP");
+
+        assertThat(result).containsExactly("Campinas", "Ribeirão Preto", "São Paulo");
+        verify(listingRepository).findDistinctCitiesByLocation("SP");
+    }
+
+    @Test
+    @DisplayName("getCities(): retorna lista vazia quando não há dados para a UF")
+    void getCities_returnsEmptyListWhenNoData() {
+        when(listingRepository.findDistinctCitiesByLocation("AC")).thenReturn(Collections.emptyList());
+
+        List<String> result = rankingService.getCities("AC");
+
+        assertThat(result).isEmpty();
     }
 
     // ================================================================== //

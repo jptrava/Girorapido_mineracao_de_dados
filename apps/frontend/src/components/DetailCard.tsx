@@ -67,7 +67,7 @@ export default function DetailModal({ region, model, onClose }: DetailModalProps
     >
       <motion.div
         className="modal"
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e: React.MouseEvent) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         initial={{ opacity: 0, scale: 0.95, y: 16 }}

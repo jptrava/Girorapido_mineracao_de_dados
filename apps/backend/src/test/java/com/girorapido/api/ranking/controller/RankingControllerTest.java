@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -45,15 +46,17 @@ class RankingControllerTest {
     // ================================================================== //
 
     @Test
-    @DisplayName("getRanking(): chamada direta ao método delega para o RankingService")
+    @DisplayName("getRanking(): chamada direta ao método delega para o RankingService com filtros nulos")
     void getRanking_directMethodCall() {
         var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
-        when(rankingService.getRanking("SP", PeriodType.CURRENT, 0, 20)).thenReturn(response);
+        when(rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, null, null, 0, 20))
+                .thenReturn(response);
 
-        RankingResponse result = rankingController.getRanking("SP", PeriodType.CURRENT, 0, 20);
+        RankingResponse result = rankingController.getRanking(
+                "SP", PeriodType.CURRENT, null, null, null, null, null, null, null, null, null, 0, 20);
 
         assertThat(result).isSameAs(response);
-        verify(rankingService).getRanking("SP", PeriodType.CURRENT, 0, 20);
+        verify(rankingService).getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, null, null, 0, 20);
     }
 
     @Test
@@ -64,7 +67,7 @@ class RankingControllerTest {
         );
         var response = new RankingResponse(items, 0, 20, 1, 1);
 
-        when(rankingService.getRanking("São Paulo", PeriodType.CURRENT, 0, 20))
+        when(rankingService.getRanking(eq("São Paulo"), any(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(response);
 
         mockMvc.perform(get("/ranking")
@@ -77,8 +80,6 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.content[0].position").value(1))
                 .andExpect(jsonPath("$.content[0].brandModel").value("Honda Civic"))
                 .andExpect(jsonPath("$.content[0].avgDaysOnMarket").value(8.50));
-
-        verify(rankingService).getRanking("São Paulo", PeriodType.CURRENT, 0, 20);
     }
 
     @Test
@@ -86,7 +87,7 @@ class RankingControllerTest {
     void getRanking_viaMockMvc_customParameters() throws Exception {
         var response = new RankingResponse(Collections.emptyList(), 2, 10, 50, 5);
 
-        when(rankingService.getRanking("RJ", PeriodType.THIS_MONTH, 2, 10))
+        when(rankingService.getRanking(eq("RJ"), eq(PeriodType.THIS_MONTH), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(2), eq(10)))
                 .thenReturn(response);
 
         mockMvc.perform(get("/ranking")
@@ -97,14 +98,183 @@ class RankingControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page").value(2))
                 .andExpect(jsonPath("$.size").value(10));
+    }
 
-        verify(rankingService).getRanking("RJ", PeriodType.THIS_MONTH, 2, 10);
+    @Test
+    @DisplayName("GET /ranking: filtra por city quando o param city é fornecido")
+    void getRanking_viaMockMvc_withCityFilter() throws Exception {
+        var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
+
+        when(rankingService.getRanking(eq("SP"), any(), eq("São Paulo"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/ranking")
+                        .param("region", "SP")
+                        .param("city", "São Paulo"))
+                .andExpect(status().isOk());
+
+        verify(rankingService).getRanking("SP", PeriodType.CURRENT, "São Paulo", null, null, null, null, null, null, null, null, 0, 20);
+    }
+
+    @Test
+    @DisplayName("GET /ranking: filtra por search quando o param search é fornecido")
+    void getRanking_viaMockMvc_withSearchFilter() throws Exception {
+        var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
+
+        when(rankingService.getRanking(eq("SP"), any(), isNull(), eq("CIVIC"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/ranking")
+                        .param("region", "SP")
+                        .param("search", "CIVIC"))
+                .andExpect(status().isOk());
+
+        verify(rankingService).getRanking("SP", PeriodType.CURRENT, null, "CIVIC", null, null, null, null, null, null, null, 0, 20);
+    }
+
+    @Test
+    @DisplayName("GET /ranking: filtra por faixa de preço (minPrice e maxPrice)")
+    void getRanking_viaMockMvc_withPriceRange() throws Exception {
+        var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
+
+        when(rankingService.getRanking(eq("SP"), any(), isNull(), isNull(), isNull(), isNull(),
+                eq(new BigDecimal("30000")), eq(new BigDecimal("150000")), isNull(), isNull(), isNull(), eq(0), eq(20)))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/ranking")
+                        .param("region", "SP")
+                        .param("minPrice", "30000")
+                        .param("maxPrice", "150000"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("GET /ranking: filtra por amostra mínima de ofertas (minOffers)")
+    void getRanking_viaMockMvc_withMinOffers() throws Exception {
+        var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
+
+        when(rankingService.getRanking(eq("SP"), any(), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), eq(5), isNull(), isNull(), eq(0), eq(20)))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/ranking")
+                        .param("region", "SP")
+                        .param("minOffers", "5"))
+                .andExpect(status().isOk());
+
+        verify(rankingService).getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, 5, null, null, 0, 20);
+    }
+
+    @Test
+    @DisplayName("GET /ranking: ordena por coluna customizada e direção (sortBy e sortDirection)")
+    void getRanking_viaMockMvc_withSorting() throws Exception {
+        var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
+
+        when(rankingService.getRanking(eq("SP"), any(), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), isNull(), eq("price"), eq("DESC"), eq(0), eq(20)))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/ranking")
+                        .param("region", "SP")
+                        .param("sortBy", "price")
+                        .param("sortDirection", "DESC"))
+                .andExpect(status().isOk());
+
+        verify(rankingService).getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, "price", "DESC", 0, 20);
+    }
+
+    @Test
+    @DisplayName("GET /ranking: aceita todos os filtros e ordenação combinados conforme contrato")
+    void getRanking_viaMockMvc_allFiltersAndSortingCombined() throws Exception {
+        var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
+
+        when(rankingService.getRanking(
+                eq("SP"),
+                eq(PeriodType.CURRENT),
+                eq("Campinas"),
+                eq("civic"),
+                eq(new BigDecimal("0")),
+                eq(new BigDecimal("15")),
+                isNull(),
+                eq(new BigDecimal("80000")),
+                eq(5),
+                eq("days"),
+                eq("ASC"),
+                eq(0),
+                eq(20)
+        )).thenReturn(response);
+
+        mockMvc.perform(get("/ranking")
+                        .param("region", "SP")
+                        .param("city", "Campinas")
+                        .param("search", "civic")
+                        .param("minDays", "0")
+                        .param("maxDays", "15")
+                        .param("maxPrice", "80000")
+                        .param("minOffers", "5")
+                        .param("sortBy", "days")
+                        .param("sortDirection", "ASC")
+                        .param("page", "0")
+                        .param("size", "20"))
+                .andExpect(status().isOk());
+
+        verify(rankingService).getRanking(
+                "SP",
+                PeriodType.CURRENT,
+                "Campinas",
+                "civic",
+                new BigDecimal("0"),
+                new BigDecimal("15"),
+                null,
+                new BigDecimal("80000"),
+                5,
+                "days",
+                "ASC",
+                0,
+                20
+        );
     }
 
     @Test
     @DisplayName("GET /ranking: retorna 400 Bad Request se o parâmetro region for omitido")
     void getRanking_viaMockMvc_missingRegion() throws Exception {
         mockMvc.perform(get("/ranking"))
+                .andExpect(status().isBadRequest());
+    }
+
+    // ================================================================== //
+    //  GET /ranking/cities                                                 //
+    // ================================================================== //
+
+    @Test
+    @DisplayName("GET /ranking/cities: retorna lista de cidades distintas da região")
+    void getCities_viaMockMvc_returnsSortedCities() throws Exception {
+        var cities = List.of("Campinas", "Ribeirão Preto", "São Paulo");
+        when(rankingService.getCities("SP")).thenReturn(cities);
+
+        mockMvc.perform(get("/ranking/cities").param("region", "SP"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value("Campinas"))
+                .andExpect(jsonPath("$[1]").value("Ribeirão Preto"))
+                .andExpect(jsonPath("$[2]").value("São Paulo"));
+
+        verify(rankingService).getCities("SP");
+    }
+
+    @Test
+    @DisplayName("GET /ranking/cities: retorna lista vazia quando não há dados para a região")
+    void getCities_viaMockMvc_emptyWhenNoData() throws Exception {
+        when(rankingService.getCities("AC")).thenReturn(Collections.emptyList());
+
+        mockMvc.perform(get("/ranking/cities").param("region", "AC"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    @DisplayName("GET /ranking/cities: retorna 400 Bad Request se o param region for omitido")
+    void getCities_viaMockMvc_missingRegion() throws Exception {
+        mockMvc.perform(get("/ranking/cities"))
                 .andExpect(status().isBadRequest());
     }
 

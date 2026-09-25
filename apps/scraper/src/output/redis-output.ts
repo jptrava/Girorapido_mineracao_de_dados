@@ -47,6 +47,7 @@ export async function sendToRedis(
         "brand", vehicle.brand,
         "price", String(vehicle.price),
         "location", vehicle.location,
+        "city", vehicle.city || "",
         "seenAt", vehicle.seenAt,
         "store", vehicle.sellerName || "",
         "mileage", vehicle.odometer ? String(vehicle.odometer) : "",

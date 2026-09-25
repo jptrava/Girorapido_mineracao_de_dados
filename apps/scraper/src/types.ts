@@ -219,6 +219,7 @@ export interface BackendPayload {
   brand: string;
   price: number;
   location: string;
+  city?: string;
   seenAt: string;
   publishedAt: string | null;
 }

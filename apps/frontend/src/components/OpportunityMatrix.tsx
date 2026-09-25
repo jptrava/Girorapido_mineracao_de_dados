@@ -60,7 +60,26 @@ export default function OpportunityMatrix({
       sample: getSampleSize(item),
     }));
 
-  if (dataset.length === 0) return null;
+  if (dataset.length === 0) {
+    return (
+      <section className="matrix-panel" aria-label="Matriz de Oportunidades do Pátio">
+        <div className="matrix-panel__header">
+          <div>
+            <h2 className="matrix-panel__title">Matriz de Oportunidades</h2>
+            <p className="matrix-panel__subtitle">
+              Velocidade de venda versus tíquete médio em {region}
+            </p>
+          </div>
+        </div>
+        <div className="table-empty-filtered" style={{ margin: 'auto' }}>
+          <p className="table-empty-filtered__title">Nenhum dado para o gráfico</p>
+          <p className="table-empty-filtered__desc">
+            Ajuste os filtros de giro, preço ou ofertas para visualizar as oportunidades de mercado.
+          </p>
+        </div>
+      </section>
+    );
+  }
 
   const avgDays = Math.round(
     dataset.reduce((acc, i) => acc + i.avgDaysOnMarket, 0) / dataset.length

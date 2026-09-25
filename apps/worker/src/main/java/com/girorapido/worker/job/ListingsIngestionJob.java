@@ -79,7 +79,8 @@ public class ListingsIngestionJob {
                 parseInteger(values.get("vehicleYear")),
                 values.get("originalUrl"),
                 parseInstant(values.get("publishedAt")),
-                values.get("brand")
+                values.get("brand"),
+                values.get("city")
         );
     }
 

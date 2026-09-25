@@ -18,6 +18,7 @@ function toBackendPayload(vehicle: ScrapedVehicle): BackendPayload {
     brand: vehicle.brand,
     price: vehicle.price,
     location: vehicle.location,
+    city: vehicle.city || "",
     seenAt: vehicle.seenAt,
     publishedAt: vehicle.publishedAt,
   };
