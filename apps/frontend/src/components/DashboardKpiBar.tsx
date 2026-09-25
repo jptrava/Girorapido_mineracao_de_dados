@@ -1,27 +1,33 @@
-import { motion } from "motion/react";
-import type { RankingItem } from "../types";
+import { motion } from 'motion/react';
+import type { RankingItem, RankingOverviewKpis } from "../types";
 import AnimatedCounter from "./AnimatedCounter";
 
 interface DashboardKpiBarProps {
   items: RankingItem[];
   totalElements: number;
   region: string;
+  overviewKpis?: RankingOverviewKpis | null;
 }
 
-export default function DashboardKpiBar({ items, totalElements, region }: DashboardKpiBarProps) {
-  if (items.length === 0) return null;
+export default function DashboardKpiBar({ items, totalElements, region, overviewKpis }: DashboardKpiBarProps) {
+  if (items.length === 0 && !overviewKpis) return null;
 
   const validDays = items.filter((i) => i.avgDaysOnMarket != null && i.avgDaysOnMarket > 0);
-  const avgGiro = validDays.length > 0
+  const avgGiro = overviewKpis
+    ? Math.round(overviewKpis.avgDaysOnLot)
+    : validDays.length > 0
     ? Math.round(validDays.reduce((acc, i) => acc + (i.avgDaysOnMarket || 0), 0) / validDays.length)
     : 0;
 
   const validPrices = items.filter((i) => i.avgPrice != null && i.avgPrice > 0);
-  const avgPrice = validPrices.length > 0
+  const avgPrice = overviewKpis
+    ? Math.round(overviewKpis.avgTicketPrice)
+    : validPrices.length > 0
     ? Math.round(validPrices.reduce((acc, i) => acc + (i.avgPrice || 0), 0) / validPrices.length)
     : 0;
 
-  const topModel = items[0];
+  const topModelName = overviewKpis?.topTurnoverModel?.brandModel || (items[0] ? items[0].brandModel : "—");
+  const topModelDays = overviewKpis?.topTurnoverModel?.avgDaysOnMarket || items[0]?.avgDaysOnMarket;
 
   const cards = [
     {
@@ -52,8 +58,8 @@ export default function DashboardKpiBar({ items, totalElements, region }: Dashbo
     },
     {
       label: "Líder de Giro (#1)",
-      value: topModel ? topModel.brandModel : "—",
-      sub: topModel?.avgDaysOnMarket ? "Saída em " + Math.round(topModel.avgDaysOnMarket) + " dias" : "Maior liquidez",
+      value: topModelName,
+      sub: topModelDays ? "Saída em " + Math.round(topModelDays) + " dias" : "Maior liquidez",
       icon: (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
@@ -102,3 +108,4 @@ export default function DashboardKpiBar({ items, totalElements, region }: Dashbo
     </motion.div>
   );
 }
+

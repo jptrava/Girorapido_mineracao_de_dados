@@ -38,13 +38,13 @@ public interface ModelMarketMetricRepository
               FROM ModelMarketMetric m
              WHERE m.id.location = :location
                AND m.averageDaysOnLot IS NOT NULL
-               AND (:search IS NULL OR UPPER(m.id.normalizedModel) LIKE UPPER(CONCAT('%', :search, '%')))
+               AND (CAST(:search AS string) IS NULL OR UPPER(m.id.normalizedModel) LIKE CONCAT('%', UPPER(CAST(:search AS string)), '%'))
                AND (:minDays IS NULL OR m.averageDaysOnLot >= :minDays)
                AND (:maxDays IS NULL OR m.averageDaysOnLot <= :maxDays)
                AND (:minOffers IS NULL OR m.sampleSize >= :minOffers)
                AND (:minPrice IS NULL OR m.avgPrice >= :minPrice)
                AND (:maxPrice IS NULL OR m.avgPrice <= :maxPrice)
-               AND (:city IS NULL OR EXISTS (
+               AND (CAST(:city AS string) IS NULL OR EXISTS (
                        SELECT 1 FROM Listing l
                         WHERE l.normalizedModel = m.id.normalizedModel
                           AND l.location = m.id.location

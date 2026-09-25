@@ -23,19 +23,22 @@ const api = axios.create({
 /* ── Request Interceptor — Inject JWT ─────────────────────── */
 api.interceptors.request.use((config) => {
   const token = getToken();
-  if (token) {
+  if (token && token !== 'dev-demo-token') {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
 
-/* ── Response Interceptor — Handle 401 / 403 ──────────────── */
+/* ── Response Interceptor — Handle 401 ────────────────────── */
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // 401 indica token inválido ou expirado em rotas autenticadas
     if (
       axios.isAxiosError(error) &&
-      (error.response?.status === 401 || error.response?.status === 403)
+      error.response?.status === 401 &&
+      getToken() &&
+      getToken() !== 'dev-demo-token'
     ) {
       removeToken();
       // Only redirect if not already on login page
@@ -159,6 +162,12 @@ export async function getRanking(
   const priceParams = resolvePriceParams(filters?.price ?? 'all');
   const minOffers   = resolveMinOffers(filters?.minOffers ?? 'all');
 
+  // Custom numeric ranges take precedence over preset pills
+  const finalMinDays = filters?.minDaysCustom != null ? filters.minDaysCustom : giroParams.minDays;
+  const finalMaxDays = filters?.maxDaysCustom != null ? filters.maxDaysCustom : giroParams.maxDays;
+  const finalMinPrice = filters?.minPriceCustom != null ? filters.minPriceCustom : priceParams.minPrice;
+  const finalMaxPrice = filters?.maxPriceCustom != null ? filters.maxPriceCustom : priceParams.maxPrice;
+
   const { data } = await api.get<RankingResponse>('/ranking', {
     params: {
       region,
@@ -166,17 +175,69 @@ export async function getRanking(
       page,
       size,
       ...(city               && { city }),
+      ...(filters?.brand     && { brand: filters.brand }),
       ...(filters?.search    && { search: filters.search }),
-      ...(giroParams.minDays !== undefined && { minDays: giroParams.minDays }),
-      ...(giroParams.maxDays !== undefined && { maxDays: giroParams.maxDays }),
-      ...(priceParams.minPrice !== undefined && { minPrice: priceParams.minPrice }),
-      ...(priceParams.maxPrice !== undefined && { maxPrice: priceParams.maxPrice }),
+      ...(finalMinDays !== undefined && { minDays: finalMinDays }),
+      ...(finalMaxDays !== undefined && { maxDays: finalMaxDays }),
+      ...(finalMinPrice !== undefined && { minPrice: finalMinPrice }),
+      ...(finalMaxPrice !== undefined && { maxPrice: finalMaxPrice }),
       ...(minOffers !== undefined && { minOffers }),
       ...(filters?.sortBy    && { sortBy: filters.sortBy }),
       ...(filters?.sortDirection && { sortDirection: filters.sortDirection }),
     },
   });
   return data;
+}
+
+export async function getRankingOverview(
+  region: string,
+  period: PeriodType = 'CURRENT',
+  filters?: Partial<RankingFilters>,
+  city?: string
+): Promise<import('../types').RankingOverviewResponse | null> {
+  const giroParams  = resolveGiroParams(filters?.giro ?? 'all');
+  const priceParams = resolvePriceParams(filters?.price ?? 'all');
+  const minOffers   = resolveMinOffers(filters?.minOffers ?? 'all');
+
+  const finalMinDays = filters?.minDaysCustom != null ? filters.minDaysCustom : giroParams.minDays;
+  const finalMaxDays = filters?.maxDaysCustom != null ? filters.maxDaysCustom : giroParams.maxDays;
+  const finalMinPrice = filters?.minPriceCustom != null ? filters.minPriceCustom : priceParams.minPrice;
+  const finalMaxPrice = filters?.maxPriceCustom != null ? filters.maxPriceCustom : priceParams.maxPrice;
+
+  try {
+    const { data } = await api.get<import('../types').RankingOverviewResponse>('/ranking/overview', {
+      params: {
+        region,
+        period,
+        ...(city               && { city }),
+        ...(filters?.brand     && { brand: filters.brand }),
+        ...(filters?.search    && { search: filters.search }),
+        ...(finalMinDays !== undefined && { minDays: finalMinDays }),
+        ...(finalMaxDays !== undefined && { maxDays: finalMaxDays }),
+        ...(finalMinPrice !== undefined && { minPrice: finalMinPrice }),
+        ...(finalMaxPrice !== undefined && { maxPrice: finalMaxPrice }),
+        ...(minOffers !== undefined && { minOffers }),
+      },
+    });
+    return data;
+  } catch {
+    // Graceful fallback se o backend ainda estiver implementando o endpoint
+    return null;
+  }
+}
+
+export async function getBrands(region?: string): Promise<string[]> {
+  try {
+    const { data } = await api.get<string[]>('/ranking/brands', {
+      params: { ...(region && { region }) },
+    });
+    if (Array.isArray(data) && data.length > 0) {
+      return data;
+    }
+  } catch {
+    // Silently fallback to catalog
+  }
+  return import('../types').then((m) => m.COMMON_BRANDS);
 }
 
 export async function getRankingDetail(
@@ -197,3 +258,4 @@ export async function getCities(region: string): Promise<string[]> {
 }
 
 export default api;
+

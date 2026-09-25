@@ -1,16 +1,13 @@
 import { useRef, useEffect } from 'react';
-import type { RankingItem, PeriodType, RankingFilters, GiroFilter, PriceFilter, MinOffersFilter, SortColumn, SortDirection } from '../types';
+import type { RankingItem, PeriodType, RankingFilters, SortColumn, SortDirection } from '../types';
 import {
   PERIOD_LABELS,
-  GIRO_FILTER_LABELS,
-  PRICE_FILTER_LABELS,
-  MIN_OFFERS_LABELS,
   DEFAULT_RANKING_FILTERS,
 } from '../types';
 import Pagination from './Pagination';
+import FilterToolbar from './FilterToolbar';
 import {
   type QuadrantFilter,
-  QUADRANTS,
   getPrice,
   formatBRL,
 } from '../utils/matrixUtils';
@@ -29,6 +26,7 @@ interface RankingTableProps {
   onPageChange: (page: number) => void;
   totalElements?: number;
   currentPeriod?: PeriodType;
+  brands?: string[];
 }
 
 function getPositionClass(position: number): string {
@@ -85,6 +83,7 @@ export default function RankingTable({
   onPageChange,
   totalElements,
   currentPeriod,
+  brands = [],
 }: RankingTableProps) {
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -111,26 +110,6 @@ export default function RankingTable({
 
   /* ── Handlers ─────────────────────────────────────────────── */
 
-  function setGiro(giro: GiroFilter) {
-    onFiltersChange({ ...filters, giro });
-    onPageChange(0);
-  }
-
-  function setPrice(price: PriceFilter) {
-    onFiltersChange({ ...filters, price });
-    onPageChange(0);
-  }
-
-  function setMinOffers(minOffers: MinOffersFilter) {
-    onFiltersChange({ ...filters, minOffers });
-    onPageChange(0);
-  }
-
-  function handleSearch(search: string) {
-    onFiltersChange({ ...filters, search });
-    onPageChange(0);
-  }
-
   function handleSort(col: SortColumn) {
     const { sortBy, sortDirection } = nextSort(col, filters.sortBy, filters.sortDirection);
     onFiltersChange({ ...filters, sortBy, sortDirection });
@@ -143,44 +122,13 @@ export default function RankingTable({
     onPageChange(0);
   }
 
-  /* ── Pills render helper ──────────────────────────────────── */
-  function PillGroup<T extends string>({
-    options,
-    value,
-    labels,
-    onChange,
-    className = '',
-  }: {
-    options: T[];
-    value: T;
-    labels: Record<T, string>;
-    onChange: (v: T) => void;
-    className?: string;
-  }) {
-    return (
-      <div className={`filter-pills ${className}`} role="group">
-        {options.map((opt) => (
-          <button
-            key={opt}
-            type="button"
-            className={`filter-pill${value === opt ? ' filter-pill--active' : ''}`}
-            onClick={() => onChange(opt)}
-            aria-pressed={value === opt}
-          >
-            {labels[opt]}
-          </button>
-        ))}
-      </div>
-    );
-  }
-
   const activeFilters = hasActiveFilters(filters);
   const hasAnyFilter = activeFilters || activeFilter !== 'all';
 
   return (
     <div className="table-card" id="ranking-section">
       <div className="table-card__header">
-        {/* Título + pill ativa do quadrante */}
+        {/* Título */}
         <div className="table-card__title-row">
           <div>
             <h2 className="table-card__title">Lista de Veículos</h2>
@@ -190,99 +138,17 @@ export default function RankingTable({
               {totalElements ? ` de ${totalElements} no total` : ''}
             </p>
           </div>
-
-          <div className="table-card__actions">
-            {activeFilter !== 'all' && onClearFilter && (
-              <div className="table-card__filter-pill">
-                <span>{QUADRANTS[activeFilter].shortLabel}</span>
-                <button
-                  type="button"
-                  className="table-card__filter-pill-clear"
-                  onClick={onClearFilter}
-                  title="Limpar filtro de quadrante"
-                  aria-label="Limpar filtro de quadrante"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-
-            {hasAnyFilter && (
-              <button
-                type="button"
-                className="btn-clear-filters"
-                onClick={clearAllFilters}
-                aria-label="Limpar todos os filtros"
-              >
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-                Limpar filtros
-              </button>
-            )}
-          </div>
         </div>
 
-        {/* Busca textual */}
-        <div className="table-search-bar">
-          <span className="table-search-bar__icon" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-          </span>
-          <input
-            type="text"
-            className="table-search-bar__input"
-            placeholder="Buscar modelo ou marca em toda a base..."
-            value={filters.search}
-            onChange={(e) => handleSearch(e.target.value)}
-            aria-label="Buscar modelo de veículo"
-          />
-          {filters.search && (
-            <button
-              type="button"
-              className="table-search-bar__clear"
-              onClick={() => handleSearch('')}
-              aria-label="Limpar busca"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-
-        {/* Pills de filtro */}
-        <div className="filter-panels">
-          <div className="filter-panel-row">
-            <span className="filter-panel-label">Giro</span>
-            <PillGroup
-              options={['all', 'fast', 'normal', 'slow'] as GiroFilter[]}
-              value={filters.giro}
-              labels={GIRO_FILTER_LABELS}
-              onChange={setGiro}
-            />
-          </div>
-
-          <div className="filter-panel-row">
-            <span className="filter-panel-label">Preço</span>
-            <PillGroup
-              options={['all', 'economy', 'mid', 'premium'] as PriceFilter[]}
-              value={filters.price}
-              labels={PRICE_FILTER_LABELS}
-              onChange={setPrice}
-            />
-          </div>
-
-          <div className="filter-panel-row">
-            <span className="filter-panel-label">Ofertas</span>
-            <PillGroup
-              options={['all', 'min5', 'min10'] as MinOffersFilter[]}
-              value={filters.minOffers}
-              labels={MIN_OFFERS_LABELS}
-              onChange={setMinOffers}
-            />
-          </div>
-        </div>
+        {/* Toolbar de Filtros moderna e compacta */}
+        <FilterToolbar
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+          onPageChange={onPageChange}
+          activeQuadrant={activeFilter}
+          onClearQuadrant={onClearFilter}
+          brands={brands}
+        />
       </div>
 
       <div className="table-scroll-container" ref={scrollContainerRef}>
@@ -401,3 +267,4 @@ export default function RankingTable({
     </div>
   );
 }
+

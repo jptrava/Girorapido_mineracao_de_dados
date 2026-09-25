@@ -87,7 +87,10 @@ public class RankingService {
          * - Sem filtros: query simples ordenada por averageDaysOnLot ASC (mais rápida, sem subquery)
          * - Com filtros: query filtrada com Sort dinâmico via Pageable
          */
-        boolean hasFilters = city != null || search != null
+        String cleanSearch = (search != null && !search.trim().isEmpty()) ? search.trim() : null;
+        String cleanCity = (city != null && !city.trim().isEmpty()) ? city.trim() : null;
+
+        boolean hasFilters = cleanCity != null || cleanSearch != null
                 || minDays != null || maxDays != null
                 || minPrice != null || maxPrice != null
                 || minOffers != null
@@ -104,8 +107,8 @@ public class RankingService {
         if (hasFilters) {
             metrics = metricRepository.findByFilters(
                     region,
-                    city,
-                    search,
+                    cleanCity,
+                    cleanSearch,
                     minDays,
                     maxDays,
                     minOffers,

@@ -74,6 +74,11 @@ export interface RankingFilters {
   price: PriceFilter;
   minOffers: MinOffersFilter;
   search: string;
+  brand: string;
+  minDaysCustom?: number | null;
+  maxDaysCustom?: number | null;
+  minPriceCustom?: number | null;
+  maxPriceCustom?: number | null;
   sortBy: SortColumn | null;
   sortDirection: SortDirection;
 }
@@ -84,9 +89,59 @@ export const DEFAULT_RANKING_FILTERS: RankingFilters = {
   price: 'all',
   minOffers: 'all',
   search: '',
+  brand: '',
+  minDaysCustom: null,
+  maxDaysCustom: null,
+  minPriceCustom: null,
+  maxPriceCustom: null,
   sortBy: null,
   sortDirection: null,
 };
+
+/* ── Overview & Analytics Types ───────────────────────────── */
+
+export interface MatrixPoint {
+  brandModel: string;
+  avgDaysOnMarket: number;
+  avgPrice: number;
+  sampleSize: number;
+}
+
+export interface RankingOverviewKpis {
+  totalModels: number;
+  totalActiveOffers: number;
+  avgDaysOnLot: number;
+  avgTicketPrice: number;
+  topTurnoverModel?: {
+    brandModel: string;
+    avgDaysOnMarket: number;
+  };
+}
+
+export interface RankingOverviewResponse {
+  region: string;
+  kpis: RankingOverviewKpis;
+  matrixPoints: MatrixPoint[];
+}
+
+export const COMMON_BRANDS: string[] = [
+  'CHEVROLET',
+  'CITROEN',
+  'FIAT',
+  'FORD',
+  'HONDA',
+  'HYUNDAI',
+  'JEEP',
+  'NISSAN',
+  'PEUGEOT',
+  'RENAULT',
+  'TOYOTA',
+  'VOLKSWAGEN',
+  'BMW',
+  'BYD',
+  'GWM',
+  'MERCEDES-BENZ',
+];
 
 /** Rótulos das pills de giro. */
 export const GIRO_FILTER_LABELS: Record<GiroFilter, string> = {
@@ -151,3 +206,4 @@ export const PERIOD_LABELS: Record<PeriodType, string> = {
   THIS_WEEK: 'Esta Semana',
   THIS_MONTH: 'Este Mês',
 };
+
