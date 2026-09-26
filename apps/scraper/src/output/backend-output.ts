@@ -1,16 +1,32 @@
 // ============================================================
 // Output Backend — POST para o IngestionController
+// @deprecated — Módulo legado. O fluxo principal usa Redis Stream
+//   (redis-output.ts). Mantido apenas como fallback caso redisUrl
+//   não esteja configurado.
 // ============================================================
 
 import { log } from "../utils/logger.js";
-import type { ScrapedVehicle, BackendPayload } from "../types.js";
+import type { ScrapedVehicle } from "../types.js";
 
 const BATCH_SIZE = 50;
 
+/** Payload enviado ao backend legado. */
+interface LegacyBackendPayload {
+  externalId: string;
+  portal: string;
+  model: string;
+  brand: string;
+  price: number;
+  location: string;
+  city?: string;
+  seenAt: string;
+  publishedAt: string | null;
+}
+
 /**
- * Converte ScrapedVehicle para o contrato do backend (RawListingPayload).
+ * Converte ScrapedVehicle para o contrato do backend legado.
  */
-function toBackendPayload(vehicle: ScrapedVehicle): BackendPayload {
+function toLegacyPayload(vehicle: ScrapedVehicle): LegacyBackendPayload {
   return {
     externalId: vehicle.externalId,
     portal: vehicle.portal,
@@ -25,21 +41,15 @@ function toBackendPayload(vehicle: ScrapedVehicle): BackendPayload {
 }
 
 /**
- * Extrai a sigla do estado a partir do campo state completo.
- * "São Paulo (SP)" → "SP"
- */
-function extractStateAbbr(state: string): string {
-  const match = state.match(/\(([A-Z]{2})\)/);
-  return match ? match[1] : state.substring(0, 2).toUpperCase();
-}
-
-/**
  * Envia os veículos coletados ao backend em lotes.
+ * @deprecated Usar Redis Stream (sendToRedis) como caminho principal.
  */
 export async function sendToBackend(
   vehicles: ScrapedVehicle[],
   backendUrl: string
 ): Promise<void> {
+  log.warn("Usando output backend legado (HTTP POST). Prefira configurar redisUrl.");
+
   log.info(`Enviando ${vehicles.length} veículos ao backend`, {
     url: backendUrl,
   });
@@ -49,7 +59,7 @@ export async function sendToBackend(
 
   for (let i = 0; i < vehicles.length; i += BATCH_SIZE) {
     const batch = vehicles.slice(i, i + BATCH_SIZE);
-    const payloads = batch.map(toBackendPayload);
+    const payloads = batch.map(toLegacyPayload);
 
     try {
       const response = await fetch(backendUrl, {

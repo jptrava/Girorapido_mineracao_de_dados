@@ -7,6 +7,7 @@ import { log } from "../utils/logger.js";
 
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 2000;
+const RATE_LIMIT_DELAY_MS = 30_000; // 30s base para 429/403 — multiplied by attempt
 
 interface ClientOptions {
   proxyUrl?: string;
@@ -16,7 +17,9 @@ interface ClientOptions {
  * Faz uma requisição GET à API da Webmotors com:
  * - Headers realistas de navegador
  * - Proxy residencial (se configurado)
- * - Retry com backoff exponencial
+ * - Retry com backoff inteligente:
+ *     - 429/403 (rate-limit): espera longa (30s × tentativa)
+ *     - Outros erros: backoff padrão (2s × tentativa)
  * - Parse automático de JSON
  */
 export async function fetchWebmotorsApi<T>(
@@ -48,6 +51,25 @@ export async function fetchWebmotorsApi<T>(
         },
       });
 
+      if (response.statusCode === 429 || response.statusCode === 403) {
+        // Rate-limit ou bloqueio anti-bot — backoff longo
+        const rateLimitDelay = RATE_LIMIT_DELAY_MS * attempt;
+        const isLast = attempt === MAX_RETRIES;
+
+        if (!isLast) {
+          log.warn(
+            `HTTP ${response.statusCode} (rate-limit/bloqueio), aguardando ${rateLimitDelay / 1000}s antes de retry`,
+            { tentativa: `${attempt}/${MAX_RETRIES}`, url: url.substring(0, 100) }
+          );
+          await sleep(rateLimitDelay);
+          continue;
+        }
+
+        throw new Error(
+          `Rate-limit persistente HTTP ${response.statusCode} para ${url.substring(0, 100)}`
+        );
+      }
+
       if (response.statusCode !== 200) {
         throw new Error(
           `HTTP ${response.statusCode} para ${url.substring(0, 100)}`
@@ -74,6 +96,7 @@ export async function fetchWebmotorsApi<T>(
     `Falha após ${MAX_RETRIES} tentativas: ${lastError?.message}`
   );
 }
+
 
 /**
  * Seleciona um proxy aleatório da lista (round-robin simples).

@@ -67,6 +67,11 @@ export async function fetchAllListings(
   let page = 1;
   let totalCount = 0;
   let totalPages = 1;
+  let failedPages = 0;
+  let consecutiveFailures = 0;
+  let duplicatesSkipped = 0;
+  const MAX_CONSECUTIVE_FAILURES = 3;
+  const seenIds = new Set<number>();
 
   log.info("Iniciando coleta da API de listagem", {
     state: config.state || "Brasil",
@@ -80,20 +85,60 @@ export async function fetchAllListings(
 
     log.info(`Buscando página ${page}/${totalPages}`, { url: url.substring(0, 120) });
 
-    const response = await fetchWebmotorsApi<WebmotorsSearchResponse>(url, {
-      proxyUrl,
-    });
+    try {
+      const response = await fetchWebmotorsApi<WebmotorsSearchResponse>(url, {
+        proxyUrl,
+      });
 
-    if (page === 1) {
-      totalCount = response.Count;
-      totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
-      log.info(`Total de veículos encontrados: ${totalCount} em ${totalPages} páginas`);
+      if (page === 1) {
+        totalCount = response.Count;
+        totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
+        log.info(`Total de veículos encontrados: ${totalCount} em ${totalPages} páginas`);
+      }
+
+      const items = response.SearchResults || [];
+
+      // Dedup in-memory: a Webmotors pode reordenar entre páginas,
+      // fazendo o mesmo anúncio aparecer 2x. Filtramos por UniqueId.
+      const newItems = items.filter((item) => {
+        if (seenIds.has(item.UniqueId)) {
+          duplicatesSkipped++;
+          return false;
+        }
+        seenIds.add(item.UniqueId);
+        return true;
+      });
+
+      allResults.push(...newItems);
+      consecutiveFailures = 0; // Reset ao ter sucesso
+
+      log.progress(allResults.length, totalCount, "Veículos coletados");
+    } catch (error) {
+      const err = error as Error;
+      failedPages++;
+      consecutiveFailures++;
+
+      if (page === 1) {
+        // Primeira página é obrigatória — sem ela não temos totalPages
+        log.error("Falha na primeira página — impossível continuar", { error: err.message });
+        throw error;
+      }
+
+      log.warn(`Página ${page}/${totalPages} falhou, pulando`, {
+        error: err.message,
+        falhasConsecutivas: consecutiveFailures,
+        totalFalhas: failedPages,
+      });
+
+      // Abort se muitas páginas consecutivas falharem (provavelmente rate-limited)
+      if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+        log.error(
+          `${MAX_CONSECUTIVE_FAILURES} falhas consecutivas — provável rate-limit, abortando paginação`,
+          { paginasColetadas: allResults.length, paginasFalharam: failedPages }
+        );
+        break;
+      }
     }
-
-    const items = response.SearchResults || [];
-    allResults.push(...items);
-
-    log.progress(allResults.length, totalCount, "Veículos coletados");
 
     // Verificar limite de itens
     if (config.maxItems && allResults.length >= config.maxItems) {
@@ -109,14 +154,24 @@ export async function fetchAllListings(
     }
   }
 
+  if (failedPages > 0) {
+    log.warn(`Coleta concluída com ${failedPages} página(s) que falharam`, {
+      coletados: allResults.length,
+      totalEsperado: totalCount,
+    });
+  }
+
   // Aplicar limite de itens se definido
   const results = config.maxItems
     ? allResults.slice(0, config.maxItems)
     : allResults;
 
-  log.info(`Coleta de listagem concluída: ${results.length} veículos`);
+  log.info(`Coleta de listagem concluída: ${results.length} veículos`, {
+    duplicatasIgnoradas: duplicatesSkipped,
+  });
   return results;
 }
+
 
 /**
  * Mapeia sigla do estado para nome completo (para o param estadocidade).

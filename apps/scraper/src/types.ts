@@ -210,19 +210,8 @@ export interface ScrapedVehicle {
   url: string;
 }
 
-// --- Payload enviado ao Backend (contrato RawListingPayload) ---
 
-export interface BackendPayload {
-  externalId: string;
-  portal: "Webmotors";
-  model: string;
-  brand: string;
-  price: number;
-  location: string;
-  city?: string;
-  seenAt: string;
-  publishedAt: string | null;
-}
+
 
 // --- Cache de IDs já vistos ---
 

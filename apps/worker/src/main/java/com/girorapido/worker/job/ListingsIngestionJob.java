@@ -67,13 +67,22 @@ public class ListingsIngestionJob {
     private RawListingPayload deserialize(MapRecord<String, String, String> record) {
         Map<String, String> values = record.getValue();
 
+        // Validação defensiva: campos obrigatórios devem estar presentes e não-vazios.
+        // Sem isso, new BigDecimal(null) ou Instant.parse(null) causam NPE/exceção,
+        // travando a mensagem no PEL do Redis sem nunca ser processada.
+        requireField(values, "externalId", record);
+        requireField(values, "portal", record);
+        requireField(values, "price", record);
+        requireField(values, "seenAt", record);
+        requireField(values, "location", record);
+
         return new RawListingPayload(
                 values.get("externalId"),
                 values.get("portal"),
                 values.get("model"),
-                new BigDecimal(values.get("price")),
+                parseBigDecimal(values.get("price"), "price", record),
                 values.get("location"),
-                Instant.parse(values.get("seenAt")),
+                parseRequiredInstant(values.get("seenAt"), "seenAt", record),
                 values.get("store"),
                 parseInteger(values.get("mileage")),
                 parseInteger(values.get("vehicleYear")),
@@ -82,6 +91,50 @@ public class ListingsIngestionJob {
                 values.get("brand"),
                 values.get("city")
         );
+    }
+
+    /**
+     * Valida que um campo obrigatório está presente e não-vazio na mensagem do Redis.
+     * Lança {@link IllegalArgumentException} com contexto suficiente para diagnóstico.
+     */
+    private void requireField(Map<String, String> values, String fieldName,
+                              MapRecord<String, String, String> record) {
+        String value = values.get(fieldName);
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Campo obrigatório '" + fieldName + "' ausente ou vazio na mensagem Redis. "
+                    + "messageId=" + record.getId() + ", values=" + values);
+        }
+    }
+
+    /**
+     * Parse seguro de BigDecimal para campos obrigatórios.
+     * Lança exceção descritiva em vez de NPE genérico se o valor for inválido.
+     */
+    private BigDecimal parseBigDecimal(String value, String fieldName,
+                                       MapRecord<String, String, String> record) {
+        try {
+            return new BigDecimal(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(
+                    "Campo '" + fieldName + "' com valor não-numérico: '" + value + "'. "
+                    + "messageId=" + record.getId(), e);
+        }
+    }
+
+    /**
+     * Parse seguro de Instant para campos obrigatórios.
+     * Lança exceção descritiva em vez de DateTimeParseException genérico.
+     */
+    private Instant parseRequiredInstant(String value, String fieldName,
+                                         MapRecord<String, String, String> record) {
+        try {
+            return Instant.parse(value);
+        } catch (Exception e) {
+            throw new IllegalArgumentException(
+                    "Campo '" + fieldName + "' com formato de data inválido: '" + value + "'. "
+                    + "messageId=" + record.getId(), e);
+        }
     }
 
     /**
@@ -98,19 +151,29 @@ public class ListingsIngestionJob {
 
     /**
      * Parse seguro para campos inteiros opcionais do Redis.
-     * Retorna null se o valor estiver ausente ou vazio — nenhum dado é inventado.
+     * Retorna null se o valor estiver ausente, vazio ou não-numérico — nenhum dado é inventado.
      */
     private Integer parseInteger(String value) {
         if (value == null || value.isBlank()) return null;
-        return Integer.valueOf(value);
+        try {
+            return Integer.valueOf(value);
+        } catch (NumberFormatException e) {
+            logger.warn("Valor inteiro inválido ignorado: '{}'", value);
+            return null;
+        }
     }
 
     /**
      * Parse seguro para campos de data opcionais do Redis.
-     * Retorna null se o valor estiver ausente ou vazio — nenhum dado é inventado.
+     * Retorna null se o valor estiver ausente, vazio ou com formato inválido — nenhum dado é inventado.
      */
     private Instant parseInstant(String value) {
         if (value == null || value.isBlank()) return null;
-        return Instant.parse(value);
+        try {
+            return Instant.parse(value);
+        } catch (Exception e) {
+            logger.warn("Data inválida ignorada: '{}'", value);
+            return null;
+        }
     }
 }

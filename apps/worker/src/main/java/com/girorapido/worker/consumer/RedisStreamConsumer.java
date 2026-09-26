@@ -70,15 +70,24 @@ public class RedisStreamConsumer {
 
     private void handleMessage(MapRecord<String, String, String> message) {
         try {
-            logger.info("Redis Stream message received. id={}, message={}", message.getId(), message);
+            logger.info("Redis Stream message received. id={}", message.getId());
 
             listingsIngestionJob.process(message);
 
             acknowledge(message);
+        } catch (IllegalArgumentException e) {
+            // Mensagem malformada (campo obrigatório ausente, tipo inválido, etc.)
+            // Acknowledge para não acumular no PEL — reprocessar não vai resolver.
+            logger.warn("Mensagem descartada (dados inválidos). id={}, motivo={}",
+                    message.getId(), e.getMessage());
+            acknowledge(message);
         } catch (Exception e) {
-            logger.info("Error processing Redis Stream message. id={}", message.getId(), e);
+            // Erro inesperado (falha de banco, conexão, etc.) — NÃO acknowledge.
+            // A mensagem fica no PEL para retry automático.
+            logger.error("Erro ao processar mensagem Redis. id={}", message.getId(), e);
         }
     }
+
 
     private void acknowledge(MapRecord<String, String, String> message) {
         redisTemplate.opsForStream().acknowledge(GROUP_NAME, message);

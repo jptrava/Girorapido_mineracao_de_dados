@@ -8,6 +8,7 @@ import { saveToJson } from "../output/json-output.js";
 import { sendToBackend } from "../output/backend-output.js";
 import { sendToRedis } from "../output/redis-output.js";
 import { buildPublicUrl } from "../utils/slug.js";
+import { extractStateAbbr } from "../utils/state.js";
 import { log } from "../utils/logger.js";
 import type {
   ScraperInput,
@@ -148,15 +149,3 @@ function mapToScrapedVehicle(
   };
 }
 
-/**
- * Extrai sigla do estado.
- * "São Paulo (SP)" → "SP"
- * "SP" → "SP"
- */
-function extractStateAbbr(state: string): string {
-  const match = state.match(/\(([A-Z]{2})\)/);
-  if (match) return match[1];
-  // Se já for sigla
-  if (/^[A-Z]{2}$/.test(state)) return state;
-  return state.substring(0, 2).toUpperCase();
-}
