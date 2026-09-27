@@ -23,7 +23,7 @@ RUN mvn -f apps/worker/pom.xml dependency:go-offline -B
 COPY apps/worker/src/ ./apps/worker/src/
 
 # Compila e empacota (sem rodar testes — testes rodam na CI)
-RUN mvn -f apps/worker/pom.xml package -DskipTests -B
+RUN mvn -f apps/worker/pom.xml package -DskipTests -Dmaven.test.skip=true -B
 
 # ── STAGE 2: Runtime ────────────────────────────────────────
 FROM eclipse-temurin:21-jre-alpine AS runtime

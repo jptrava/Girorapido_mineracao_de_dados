@@ -39,7 +39,7 @@ class DealerListingTest {
         RawListingPayload payload = new RawListingPayload(
                 "ext-full", "webmotors", "Honda Civic LXR",
                 new BigDecimal("95000.00"), "Rio de Janeiro - RJ", FIRST_SEEN,
-                "Premium Motors", 45000, 2023, "https://webmotors.com.br/civic-123", null, "Honda"
+                "Premium Motors", 45000, 2023, "https://webmotors.com.br/civic-123", null, "Honda", "Rio de Janeiro"
         );
         return DealerListing.create(payload, "HONDA CIVIC", FIRST_SEEN);
     }
@@ -47,7 +47,7 @@ class DealerListingTest {
     private RawListingPayload payload(String model, BigDecimal price, String location, Instant seenAt) {
         return new RawListingPayload(
                 "ext-001", "olx", model, price, location, seenAt,
-                null, null, null, null, null, null
+                null, null, null, null, null, null, null
         );
     }
 
@@ -127,7 +127,7 @@ class DealerListingTest {
         RawListingPayload payload = new RawListingPayload(
                 "ext-pub", "webmotors", "Honda Civic LXR",
                 new BigDecimal("95000.00"), "Rio de Janeiro - RJ", FIRST_SEEN,
-                null, null, null, null, publishedAt, null
+                null, null, null, null, publishedAt, null, null
         );
 
         DealerListing listing = DealerListing.create(payload, "HONDA CIVIC", FIRST_SEEN);
@@ -142,7 +142,7 @@ class DealerListingTest {
         RawListingPayload payload = new RawListingPayload(
                 "ext-nopub", "webmotors", "Honda Civic LXR",
                 new BigDecimal("95000.00"), "Rio de Janeiro - RJ", FIRST_SEEN,
-                null, null, null, null, null, null
+                null, null, null, null, null, null, null
         );
 
         DealerListing listing = DealerListing.create(payload, "HONDA CIVIC", FIRST_SEEN);
@@ -163,7 +163,7 @@ class DealerListingTest {
         RawListingPayload payload = new RawListingPayload(
                 "ext-001", "olx", "VW Gol 1.6",
                 new BigDecimal("37500.00"), "Campinas - SP", updatedAt,
-                null, null, null, null, null, null
+                null, null, null, null, null, null, null
         );
 
         listing.updateFrom(payload, "VW Gol 1.6", updatedAt);
@@ -220,7 +220,7 @@ class DealerListingTest {
         RawListingPayload update = new RawListingPayload(
                 "ext-full", "webmotors", "Honda Civic",
                 new BigDecimal("93000.00"), "Rio de Janeiro - RJ", updatedAt,
-                null, null, null, null, null, null
+                null, null, null, null, null, null, null
         );
 
         listing.updateFrom(update, "HONDA CIVIC", updatedAt);
@@ -243,7 +243,7 @@ class DealerListingTest {
         RawListingPayload update = new RawListingPayload(
                 "ext-full", "webmotors", "Honda Civic",
                 new BigDecimal("93000.00"), "Rio de Janeiro - RJ", updatedAt,
-                "Nova Loja", 48000, 2024, "https://webmotors.com.br/civic-456", null, null
+                "Nova Loja", 48000, 2024, "https://webmotors.com.br/civic-456", null, null, "Rio de Janeiro"
         );
 
         listing.updateFrom(update, "HONDA CIVIC", updatedAt);
