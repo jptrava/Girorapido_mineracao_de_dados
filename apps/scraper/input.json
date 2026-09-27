@@ -2,7 +2,7 @@
   "state": "SP",
   "maxPrice": 150000,
   "minPrice": null,
-  "maxItems": 5,
+  "maxItems": 20000,
   "sellerType": "PJ",
   "displayOrder": 1,
   "fetchDetailForPublishedAt": true,
