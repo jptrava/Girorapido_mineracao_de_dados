@@ -81,13 +81,12 @@ export async function fetchAllListings(
 
   while (page <= totalPages) {
     const url = buildSearchParams(config, page);
-    const proxyUrl = getNextProxy(config.proxyUrls);
 
     log.info(`Buscando página ${page}/${totalPages}`, { url: url.substring(0, 120) });
 
     try {
       const response = await fetchWebmotorsApi<WebmotorsSearchResponse>(url, {
-        proxyUrl,
+        proxyUrls: config.proxyUrls,
       });
 
       if (page === 1) {

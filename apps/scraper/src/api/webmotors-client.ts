@@ -9,17 +9,18 @@ const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 2000;
 const RATE_LIMIT_DELAY_MS = 30_000; // 30s base para 429/403 — multiplied by attempt
 
-interface ClientOptions {
+export interface ClientOptions {
   proxyUrl?: string;
+  proxyUrls?: string[];
 }
 
 /**
  * Faz uma requisição GET à API da Webmotors com:
  * - Headers realistas de navegador
- * - Proxy residencial (se configurado)
- * - Retry com backoff inteligente:
- *     - 429/403 (rate-limit): espera longa (30s × tentativa)
- *     - Outros erros: backoff padrão (2s × tentativa)
+ * - Proxy residencial com rotação por tentativa (se configurado)
+ * - Retry inteligente:
+ *     - Com proxy: rotação imediata e delay curto (~800ms) em 429/403/erros
+ *     - Sem proxy: backoff longo (30s base) para rate-limit
  * - Parse automático de JSON
  */
 export async function fetchWebmotorsApi<T>(
@@ -27,8 +28,14 @@ export async function fetchWebmotorsApi<T>(
   options: ClientOptions = {}
 ): Promise<T> {
   let lastError: Error | null = null;
+  const hasProxyPool = !!(options.proxyUrls && options.proxyUrls.length > 0);
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    // Rotaciona para um novo proxy a cada tentativa se uma lista foi fornecida
+    const currentProxy = hasProxyPool
+      ? getNextProxy(options.proxyUrls!)
+      : options.proxyUrl;
+
     try {
       const response = await gotScraping({
         url,
@@ -41,7 +48,7 @@ export async function fetchWebmotorsApi<T>(
           "sec-fetch-mode": "cors",
           "sec-fetch-site": "same-origin",
         },
-        proxyUrl: options.proxyUrl || undefined,
+        proxyUrl: currentProxy || undefined,
         responseType: "json",
         timeout: {
           request: 30_000,
@@ -52,13 +59,15 @@ export async function fetchWebmotorsApi<T>(
       });
 
       if (response.statusCode === 429 || response.statusCode === 403) {
-        // Rate-limit ou bloqueio anti-bot — backoff longo
-        const rateLimitDelay = RATE_LIMIT_DELAY_MS * attempt;
+        // Se temos proxies, não precisamos esperar 30s/60s: rotacionamos para o próximo proxy rapidamente
+        const rateLimitDelay = hasProxyPool ? 800 : RATE_LIMIT_DELAY_MS * attempt;
         const isLast = attempt === MAX_RETRIES;
 
         if (!isLast) {
           log.warn(
-            `HTTP ${response.statusCode} (rate-limit/bloqueio), aguardando ${rateLimitDelay / 1000}s antes de retry`,
+            hasProxyPool
+              ? `HTTP ${response.statusCode} (bloqueio no proxy), rotacionando proxy e tentando em ${rateLimitDelay}ms`
+              : `HTTP ${response.statusCode} (rate-limit sem proxy), aguardando ${rateLimitDelay / 1000}s antes de retry`,
             { tentativa: `${attempt}/${MAX_RETRIES}`, url: url.substring(0, 100) }
           );
           await sleep(rateLimitDelay);
@@ -80,10 +89,10 @@ export async function fetchWebmotorsApi<T>(
     } catch (error) {
       lastError = error as Error;
       const isLast = attempt === MAX_RETRIES;
-      const delay = RETRY_DELAY_MS * attempt;
+      const delay = hasProxyPool ? 800 : RETRY_DELAY_MS * attempt;
 
       if (!isLast) {
-        log.warn(`Tentativa ${attempt}/${MAX_RETRIES} falhou, retry em ${delay}ms`, {
+        log.warn(`Tentativa ${attempt}/${MAX_RETRIES} falhou, rotacionando e tentando em ${delay}ms`, {
           url: url.substring(0, 100),
           error: lastError.message,
         });

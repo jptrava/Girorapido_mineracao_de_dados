@@ -63,6 +63,13 @@ export async function loadConfig(
     config.proxyUrls = process.env.PROXY_URLS.split(",").filter(Boolean);
   }
 
+  // Normalização de proxy: aceita array ou string única ("proxyUrls" ou "proxyUrl")
+  if (typeof config.proxyUrls === "string") {
+    config.proxyUrls = [(config.proxyUrls as unknown as string).trim()].filter(Boolean);
+  } else if ((fileInput as Record<string, unknown>).proxyUrl && typeof (fileInput as Record<string, unknown>).proxyUrl === "string") {
+    config.proxyUrls = [((fileInput as Record<string, unknown>).proxyUrl as string).trim()].filter(Boolean);
+  }
+
   // Validações
   if (config.maxPrice <= 0) {
     throw new Error("maxPrice deve ser maior que 0");
