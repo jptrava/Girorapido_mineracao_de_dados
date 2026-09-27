@@ -86,10 +86,8 @@ export async function fetchPublishedDates(
       const id = String(item.UniqueId);
       try {
         const url = buildDetailApiUrl(item);
-        const proxyUrl = getNextProxy(config.proxyUrls);
-
         const detail = await fetchWebmotorsApi<WebmotorsDetailResponse>(url, {
-          proxyUrl,
+          proxyUrls: config.proxyUrls,
         });
 
         // Extrair CreatedDate (data de criação do anúncio)
