@@ -51,7 +51,7 @@ flowchart TD
 
     subgraph PRESENTATION["4. Camada de Apresentação"]
         PG -->|Consultas Otimizadas / BuyList| API
-        API -->|REST API JSON| FRONTEND["Dashboard React / Vite (apps/frontend)"]
+        API -->|REST API JSON| FRONTEND["Landing + Dashboard React / Vite (apps/frontend)"]
     end
 ```
 
@@ -116,11 +116,13 @@ GiroRapido/
 │   │   ├── pom.xml
 │   │   └── .env.example
 │   │
-│   └── frontend/                      # Interface Web do Usuário (Lojista) — sem mudanças
+│   └── frontend/                      # Interface Web do Usuário (Lojista)
+│       ├── assets/car-frames/         # Sequência de frames do hero da landing
 │       ├── src/
 │       │   ├── components/            # BuyListTable, DetailCard, KPICards, Header, etc.
-│       │   ├── pages/                 # Dashboard.tsx (Visão geral de métricas e Buy List)
-│       │   ├── services/              # api.ts (Cliente Axios conectado na API REST)
+│       │   ├── landing/               # Landing page (/), hero com canvas, conteúdo mock (content.ts)
+│       │   ├── pages/                 # Dashboard.tsx (/dashboard), LoginPage.tsx, SignupPage.tsx (/criar-conta)
+│       │   ├── services/              # api.ts (Cliente Axios), checkout.ts (fronteira de pagamento, ainda sem backend)
 │       │   ├── types/                 # DTOs e Tipos TypeScript do Domínio
 │       │   ├── App.tsx
 │       │   └── main.tsx
@@ -256,7 +258,7 @@ cd apps/frontend
 npm install
 npm run dev
 ```
-*(Acesse o Dashboard em `http://localhost:5173`).*
+*(Landing em `http://localhost:5173/`, cadastro em `/criar-conta`, Dashboard em `/dashboard`).*
 
 ---
 

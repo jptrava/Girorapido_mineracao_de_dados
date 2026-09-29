@@ -2,6 +2,8 @@ import axios from 'axios';
 import type {
   LoginRequest,
   AuthResponse,
+  RegisterRequest,
+  RegisterResponse,
   RankingResponse,
   RankingDetail,
   PeriodType,
@@ -99,6 +101,12 @@ export function isAuthenticated(): boolean {
 export async function login(credentials: LoginRequest): Promise<AuthResponse> {
   const { data } = await api.post<AuthResponse>('/auth/login', credentials);
   setToken(data.token);
+  return data;
+}
+
+/** Cria a conta (201). O backend não devolve token; é preciso chamar `login` em seguida. */
+export async function register(request: RegisterRequest): Promise<RegisterResponse> {
+  const { data } = await api.post<RegisterResponse>('/auth/register', request);
   return data;
 }
 

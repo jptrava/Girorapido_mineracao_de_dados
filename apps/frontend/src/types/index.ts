@@ -9,6 +9,18 @@ export interface AuthResponse {
   token: string;
 }
 
+/** Payload de POST /auth/register: e-mail válido e senha de 8 a 100 caracteres. */
+export interface RegisterRequest {
+  email: string;
+  password: string;
+}
+
+export interface RegisterResponse {
+  id: string;
+  email: string;
+  role: string;
+}
+
 /* ── Ranking Types ────────────────────────────────────────── */
 
 export interface RankingItem {

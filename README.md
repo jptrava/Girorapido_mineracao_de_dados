@@ -42,7 +42,7 @@ flowchart TD
     end
 
     subgraph L6["Frontend (React + Vite)"]
-        UI["Dashboard do Lojista"]
+        UI["Landing + Cadastro + Dashboard do Lojista"]
         API --> UI
     end
 ```
@@ -54,7 +54,7 @@ flowchart TD
 3.  **Worker (`apps/worker`, Java 21 + Spring Boot):** consome o stream via consumer group, normaliza "marca + modelo" para a forma canônica do catálogo (`VehicleNormalizer`, fuzzy match com Levenshtein + coeficiente de Dice) e persiste em `listings`. Também roda os jobs agendados (`ListingRemovalDetectionJob` marca anúncios como vendidos/fantasma; `GiroEngineJob` recalcula as métricas de mercado por modelo/região).
 4.  **PostgreSQL:** fonte única de dados — as migrations (Flyway) vivem em `apps/backend`; o Worker só valida o schema (`ddl-auto=validate`), não o gerencia.
 5.  **Backend (`apps/backend`, Java 21 + Spring Boot):** expõe a API REST de leitura (autenticação JWT e ranking/métricas) que alimenta o Dashboard. Não recebe anúncios via HTTP — a ingestão é 100% via Redis Stream.
-6.  **Frontend (`apps/frontend`, React 19 + Vite):** dashboard do lojista, consumindo a API do Backend.
+6.  **Frontend (`apps/frontend`, React 19 + Vite):** landing page pública (`/`), cadastro (`/criar-conta`), login (`/login`) e dashboard do lojista (`/dashboard`, protegido por JWT), consumindo a API do Backend. Veja [Frontend: rotas e landing page](#frontend-rotas-e-landing-page).
 
 ---
 
@@ -79,6 +79,20 @@ flowchart TD
 *   **Ferramenta de Build:** `Vite`
 *   **Linguagem:** `TypeScript`
 
+#### Frontend: rotas e landing page
+
+| Rota | Página | Acesso |
+| --- | --- | --- |
+| `/` | Landing page comercial (`src/landing/`) | Pública |
+| `/criar-conta` | Cadastro (`src/pages/SignupPage.tsx`), aceita `?plano=essencial\|revenda\|rede` | Pública |
+| `/login` | Login | Pública |
+| `/dashboard` | Dashboard do lojista | Autenticada (JWT) |
+
+*   **Hero com sequência de frames:** os frames ficam em `apps/frontend/assets/car-frames/` (`frame-0001.webp` …). A quantidade é descoberta no build (`import.meta.glob`); basta trocar os arquivos. O carregador (`src/landing/frameSequence.ts`) baixa os arquivos comprimidos progressivamente e mantém só uma janela pequena de frames decodificados (16 no desktop, 10 no celular, 6 em aparelhos com pouca memória ou economia de dados, que também pulam um frame a cada dois). Com `prefers-reduced-motion`, a sequência nem é baixada: aparece o primeiro frame parado. Verificação rápida da lógica: `node --experimental-transform-types src/landing/frameSequence.check.ts`.
+*   **Planos, preços e depoimentos são mock**, centralizados em `src/landing/content.ts`. Landing e cadastro leem desse arquivo.
+*   **Cadastro:** usa `POST /auth/register` e, em seguida, `POST /auth/login` (o cadastro não devolve token).
+*   **Pagamento:** ainda **não existe** no backend. `src/services/checkout.ts` sempre responde "indisponível" e documenta o ponto de integração futuro com Stripe (sessão criada no backend, redirect no frontend, confirmação via webhook). Nenhuma chave do Stripe fica no frontend. Passo a passo para ativar: [docs/INTEGRACAO_STRIPE.md](docs/INTEGRACAO_STRIPE.md).
+
 ### Infraestrutura
 *   **Contêineres:** `Docker` e `Docker Compose` (`infrastructure/docker-compose.yml` para dev local, `docker-compose.prod.yml` para produção)
 *   **Proxies de Scraping:** proxies residenciais rotativos (opcional, configurável via `PROXY_URLS`)
@@ -96,7 +110,8 @@ GiroRapido/
 │   │   └── src/main/resources/db/migration/   # Migrations Flyway (fonte única do schema)
 │   ├── worker/                  # Consumer do Redis Stream + jobs agendados (Java 21 + Spring Boot)
 │   ├── scraper/                 # Scraper Webmotors (Node.js + TypeScript)
-│   └── frontend/                # Dashboard do lojista (React 19 + Vite)
+│   └── frontend/                # Landing, cadastro e dashboard do lojista (React 19 + Vite)
+│       └── assets/car-frames/   # Sequência de frames do hero da landing
 ├── infrastructure/
 │   ├── docker-compose.yml       # Postgres + Redis para desenvolvimento local
 │   ├── docker-compose.prod.yml  # Stack completa de produção (build de todos os apps)
@@ -207,6 +222,12 @@ cp .env.example .env   # na primeira vez
 ```
 *   API REST em `http://localhost:8080` — Swagger UI em `/swagger-ui.html`.
 *   Na primeira execução, o Flyway aplica as migrations e cria o schema.
+*   As migrations foram consolidadas em uma única `V1__initial_schema.sql` (antes V1, V2 e V3), já que ainda não houve deploy. Se o seu banco local foi criado com as migrations antigas, o Flyway vai recusar subir. Como os dados locais são mock, recrie o schema e rode o seed de novo:
+    ```bash
+    docker exec girorapido-postgres psql -U postgres -d girorapido_db -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+    ./scripts/dev.sh        # aplica a V1 consolidada
+    ./scripts/seed.sh       # em outro terminal, com o backend no ar
+    ```
 
 #### Passo 3: Worker (consome o Redis Stream)
 Em outro terminal — **depois** do Backend já estar de pé (o Worker só valida o schema, não o cria):
@@ -233,7 +254,7 @@ cd apps/frontend
 npm install
 npm run dev
 ```
-*   Dashboard em `http://localhost:5173`.
+*   Landing page em `http://localhost:5173/`, cadastro em `/criar-conta`, dashboard em `/dashboard`.
 
 ### Verificando o fluxo de ingestão
 ```bash

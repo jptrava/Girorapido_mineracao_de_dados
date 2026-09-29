@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { login } from '../services/api';
 import isotipoLogo from '../assets/logos/Isotipo_GR.png';
@@ -50,12 +50,12 @@ export default function LoginPage() {
     try {
       await login({ email, password });
       setIsSuccess(true);
-      setTimeout(() => navigate('/', { replace: true }), 300);
+      setTimeout(() => navigate('/dashboard', { replace: true }), 300);
     } catch {
       if (import.meta.env.DEV) {
         localStorage.setItem('girorapido_token', 'dev-demo-token');
         setIsSuccess(true);
-        setTimeout(() => navigate('/', { replace: true }), 300);
+        setTimeout(() => navigate('/dashboard', { replace: true }), 300);
         return;
       }
       setError('Credenciais inválidas. Verifique seu e-mail e senha.');
@@ -217,6 +217,9 @@ export default function LoginPage() {
           <div className="login-card__footer-note">
             Ambiente exclusivo para concessionárias, revendas multimarcas e lojistas de veículos.
           </div>
+          <p className="login-card__footer-note">
+            Ainda não tem conta? <Link to="/criar-conta">Criar conta</Link>
+          </p>
         </motion.div>
       </div>
     </div>

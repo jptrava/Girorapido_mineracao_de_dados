@@ -98,9 +98,30 @@
   --bg-header-glass: rgba(28, 19, 27, 0.82);
   --backdrop-blur: blur(16px);
 
+  /* Motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --dur-press: 140ms;
+  --dur-ui: 220ms;
+
+  /* Spacing — escala do estudo de marca */
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 24px;
+  --esp-6: 32px;
+  --esp-7: 48px;
+  --esp-8: 64px;
+  --esp-9: 96px;
+
+  /* Breakpoints (referência; media queries não aceitam var()):
+     mobile < 768px · tablet 768–1023px · notebook 1024–1279px · desktop ≥ 1280px */
+
   /* Layout */
   --header-height: 64px;
   --max-width: 1440px;
+  --content-width: 1200px;
 }
 
 /* ── Reset & Base ─────────────────────────────────────────── */

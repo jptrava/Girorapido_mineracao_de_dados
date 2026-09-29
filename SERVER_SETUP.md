@@ -31,7 +31,7 @@ O sistema roda em containers Docker isolados comunicando-se através da rede int
 | **Infra: Fila** | `girorapido-redis` | Redis 7 | Interna (6379) | Buffer de eventos via Redis Stream (`girorapido:events`). |
 | **Backend API** | `girorapido-api` | Java 21 + Spring Boot 3 | `8080` (host) | API REST (Auth JWT, métricas e ranking) + Migrations Flyway. |
 | **Worker** | `girorapido-worker` | Java 21 + Spring Boot 3 | Nenhuma (background) | Consome a fila Redis, normaliza veículos e roda jobs de liquidez. |
-| **Frontend** | `girorapido-frontend` | React 19 + Vite + Nginx | `80` (host) | Dashboard web de visualização para o lojista. |
+| **Frontend** | `girorapido-frontend` | React 19 + Vite + Nginx | `80` (host) | Landing page (`/`), cadastro (`/criar-conta`) e dashboard do lojista (`/dashboard`). |
 | **Scraper** | `girorapido-scraper` | Node.js 20 + TypeScript | Sob demanda / Cron | Coleta anúncios da Webmotors e publica no Redis. |
 | **Verificador**| `girorapido-scraper` | Node.js 20 + TypeScript | Sob demanda / Cron | Checa se anúncios ativos continuam no ar ou se foram vendidos. |
 
