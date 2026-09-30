@@ -516,6 +516,9 @@ class JobsIntegrationTest {
                     "ka-old", "olx", "Ford Ka", new BigDecimal("30000"), "PR", ref.minus(400, ChronoUnit.DAYS));
             old.markSold(ref.minus(40, ChronoUnit.DAYS));
             persist(old);
+            // Outro modelo ativo mantém a base não vazia (base vazia não remove nada — ver teste abaixo)
+            persist(DealerListing.create(
+                    "uno-ativo", "olx", "Fiat Uno", new BigDecimal("25000"), "PR", ref.minus(1, ChronoUnit.DAYS)));
             em.flush();
             em.clear();
 
@@ -537,6 +540,33 @@ class JobsIntegrationTest {
             em.clear();
 
             assertThat(metricRepo.findById(new ModelMarketMetricId("Ford Ka", "PR"))).isEmpty();
+        }
+    
+        @Test
+        @DisplayName("base vazia (ingestão parada) preserva as métricas anteriores")
+        void emptyBase_keepsPreviousMetrics() {
+            Instant ref = Instant.now();
+            DealerListing l = DealerListing.create(
+                    "hb20-1", "olx", "Hyundai HB20", new BigDecimal("70000"), "SC", ref.minus(6, ChronoUnit.DAYS));
+            l.markSold(ref.minus(1, ChronoUnit.DAYS));
+            persist(l);
+            em.flush();
+            em.clear();
+
+            giroEngine.calculateMarketMetrics();
+            em.flush();
+            em.clear();
+            assertThat(metricRepo.findById(new ModelMarketMetricId("Hyundai HB20", "SC"))).isPresent();
+
+            listingRepo.deleteAll();
+            em.flush();
+            em.clear();
+
+            giroEngine.calculateMarketMetrics();
+            em.flush();
+            em.clear();
+
+            assertThat(metricRepo.findById(new ModelMarketMetricId("Hyundai HB20", "SC"))).isPresent();
         }
     }
 }

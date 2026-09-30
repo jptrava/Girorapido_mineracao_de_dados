@@ -1,5 +1,6 @@
 -- V1__initial_schema.sql
--- Schema inicial consolidado (antes: V1 migration, V2 vehicle_models/metric fields, V3 listings.city).
+-- Schema inicial consolidado (antes: V1 migration, V2 vehicle_models/metric fields, V3 listings.city,
+-- V2 windowed metrics).
 
 CREATE TABLE listings (
     id UUID PRIMARY KEY,
@@ -55,9 +56,7 @@ CREATE TABLE listings (
           )
 );
 
-CREATE INDEX idx_listings_normalized_model_location
-    ON listings (normalized_model, location);
-
+-- Detalhe do modelo e EXISTS de cidade/ano no ranking (normalized_model, location, status).
 CREATE INDEX idx_listings_model_location_status
     ON listings (normalized_model, location, status);
 
@@ -76,12 +75,20 @@ CREATE INDEX idx_listings_first_seen_at
 CREATE INDEX idx_listings_last_seen_at
     ON listings (last_seen_at);
 
+-- GiroEngineJob: vendidos dentro da janela de 30 dias, sem varrer o histórico de vendas.
+CREATE INDEX idx_listings_sold_at
+    ON listings (sold_at)
+    WHERE status = 'SOLD';
+
 
 CREATE TABLE model_market_metrics (
     normalized_model VARCHAR(255) NOT NULL,
     location VARCHAR(255) NOT NULL,
 
-    average_days_on_lot NUMERIC(10, 2),
+    -- Métricas por janela móvel (calculadas pelo Worker a partir de sold_at).
+    -- Média nula = nenhuma venda na janela.
+    average_days_on_lot_7d NUMERIC(10, 2),
+    average_days_on_lot_30d NUMERIC(10, 2),
 
     active_listings_count INTEGER NOT NULL DEFAULT 0,
 
@@ -89,9 +96,9 @@ CREATE TABLE model_market_metrics (
 
     sold_last_30_days INTEGER NOT NULL DEFAULT 0,
 
-    ranking_score NUMERIC(12, 4),
-
-    sample_size INTEGER NOT NULL DEFAULT 0,
+    -- score = vendas na janela / (média de dias de pátio + 5); 0 sem vendas.
+    ranking_score_7d NUMERIC(12, 4) NOT NULL DEFAULT 0,
+    ranking_score_30d NUMERIC(12, 4) NOT NULL DEFAULT 0,
 
     avg_price NUMERIC(12, 2),
 
@@ -100,11 +107,11 @@ CREATE TABLE model_market_metrics (
     CONSTRAINT pk_model_market_metrics
       PRIMARY KEY (normalized_model, location),
 
-    CONSTRAINT chk_model_market_metrics_average_days
-      CHECK (
-          average_days_on_lot IS NULL
-              OR average_days_on_lot >= 0
-          ),
+    CONSTRAINT chk_model_market_metrics_average_days_7d
+      CHECK (average_days_on_lot_7d IS NULL OR average_days_on_lot_7d >= 0),
+
+    CONSTRAINT chk_model_market_metrics_average_days_30d
+      CHECK (average_days_on_lot_30d IS NULL OR average_days_on_lot_30d >= 0),
 
     CONSTRAINT chk_model_market_metrics_active_count
       CHECK (active_listings_count >= 0),
@@ -116,14 +123,19 @@ CREATE TABLE model_market_metrics (
       CHECK (sold_last_30_days >= 0)
 );
 
-CREATE INDEX idx_model_market_metrics_location_avg_days
-    ON model_market_metrics (
-        location,
-        average_days_on_lot
-    );
+-- GET /ranking filtra sempre por location e ordena pela janela escolhida:
+-- score DESC (padrão) ou dias de pátio (sortBy=days / filtros minDays e maxDays).
+CREATE INDEX idx_model_market_metrics_location_score_7d
+    ON model_market_metrics (location, ranking_score_7d DESC);
 
-CREATE INDEX idx_model_market_metrics_ranking_score
-    ON model_market_metrics (ranking_score DESC);
+CREATE INDEX idx_model_market_metrics_location_score_30d
+    ON model_market_metrics (location, ranking_score_30d DESC);
+
+CREATE INDEX idx_model_market_metrics_location_days_7d
+    ON model_market_metrics (location, average_days_on_lot_7d);
+
+CREATE INDEX idx_model_market_metrics_location_days_30d
+    ON model_market_metrics (location, average_days_on_lot_30d);
 
 
 CREATE TABLE users (
@@ -149,11 +161,20 @@ CREATE INDEX idx_users_email
 COMMENT ON COLUMN listings.city IS
     'Cidade do anunciante (ex: "São Paulo", "Campinas"). Extraída do campo city do payload do Scraper.';
 
-COMMENT ON COLUMN model_market_metrics.sample_size IS
-    'Quantidade de anúncios SOLD que entraram no cálculo do average_days_on_lot no período.';
+COMMENT ON COLUMN model_market_metrics.average_days_on_lot_7d IS
+    'Média de dias de pátio (sold_at - first_seen_at) das vendas dos últimos 7 dias; NULL sem vendas.';
+
+COMMENT ON COLUMN model_market_metrics.average_days_on_lot_30d IS
+    'Média de dias de pátio (sold_at - first_seen_at) das vendas dos últimos 30 dias; NULL sem vendas.';
+
+COMMENT ON COLUMN model_market_metrics.ranking_score_7d IS
+    'sold_last_7_days / (average_days_on_lot_7d + 5): premia volume alto e pátio curto; 0 sem vendas.';
+
+COMMENT ON COLUMN model_market_metrics.ranking_score_30d IS
+    'sold_last_30_days / (average_days_on_lot_30d + 5): premia volume alto e pátio curto; 0 sem vendas.';
 
 COMMENT ON COLUMN model_market_metrics.avg_price IS
-    'Preço médio dos anúncios SOLD que compõem as métricas do período.';
+    'Preço médio dos anúncios ativos e dos vendidos nos últimos 30 dias.';
 
 
 -- Catálogo de referência para o VehicleNormalizer

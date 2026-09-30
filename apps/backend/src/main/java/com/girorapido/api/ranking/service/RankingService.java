@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.stream.IntStream;
 
 @Service
@@ -28,6 +29,11 @@ public class RankingService {
     ) {
         this.metricRepository = metricRepository;
         this.listingRepository = listingRepository;
+    }
+
+    /** Escapa os curingas do LIKE para que {@code %} e {@code _} digitados sejam literais (ESCAPE '\\'). */
+    static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
     /**
@@ -97,9 +103,9 @@ public class RankingService {
          * A API somente lê model_market_metrics.
          */
         boolean weekly = period == PeriodType.LAST_7_DAYS;
-        String cleanSearch = (search != null && !search.trim().isEmpty()) ? search.trim() : null;
+        String cleanSearch = (search != null && !search.trim().isEmpty()) ? escapeLike(search.trim()) : null;
         String cleanCity = (city != null && !city.trim().isEmpty()) ? city.trim() : null;
-        String cleanBrand = (brand != null && !brand.trim().isEmpty()) ? brand.trim().toUpperCase() : null;
+        String cleanBrand = (brand != null && !brand.trim().isEmpty()) ? escapeLike(brand.trim().toUpperCase()) : null;
 
         Page<ModelMarketMetric> metrics = metricRepository.findByFilters(
                 region,
@@ -155,14 +161,28 @@ public class RankingService {
                                 ListingStatus.ACTIVE
                         );
 
-        if (listings.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "No active listings found for the requested model and region"
+        /*
+         * O tempo médio de giro deve vir do read model do Worker.
+         */
+        ModelMarketMetric metric =
+                metricRepository.findById(
+                        new com.girorapido.api.ranking.entity.ModelMarketMetricId(
+                                normalizedModel,
+                                region
+                        )
+                ).orElse(null);
+
+        // Modelo que só teve vendas na janela (sem anúncio ativo) aparece no ranking:
+        // o detalhe responde com as métricas e a lista de anúncios vazia.
+        if (listings.isEmpty() && metric == null) {
+            throw new NoSuchElementException(
+                    "No listings or metrics found for the requested model and region"
             );
         }
 
-        BigDecimal avgPrice =
-                listings.stream()
+        BigDecimal avgPrice = listings.isEmpty()
+                ? null
+                : listings.stream()
                         .map(Listing::getPrice)
                         .reduce(BigDecimal.ZERO, BigDecimal::add)
                         .divide(
@@ -195,18 +215,6 @@ public class RankingService {
                                 )
                         )
                         .toList();
-
-        /*
-         * O tempo médio de giro e a quantidade de anúncios
-         * da métrica devem vir do read model do Worker.
-         */
-        ModelMarketMetric metric =
-                metricRepository.findById(
-                        new com.girorapido.api.ranking.entity.ModelMarketMetricId(
-                                normalizedModel,
-                                region
-                        )
-                ).orElse(null);
 
         return new RankingDetailResponse(
                 normalizedModel,

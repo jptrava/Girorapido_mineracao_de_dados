@@ -22,7 +22,8 @@ import java.util.Map;
  * <p>Agrega os anúncios ativos e os vendidos nos últimos 30 dias (excluindo ghosts) em duas
  * janelas móveis — 7d e 30d — e persiste em {@code model_market_metrics} via upsert atômico.
  * Vendas fora da janela não entram na média, então o giro de hoje não carrega histórico antigo.
- * Métricas que a rodada não recalculou são removidas.
+ * Métricas que a rodada não recalculou são removidas — exceto quando a base vem vazia,
+ * caso em que a rodada é ignorada para não apagar o read model por falha a montante.
  *
  * <h2>Fórmula do Ranking Score (por janela)</h2>
  * <pre>
@@ -55,6 +56,13 @@ public class GiroEngineJob {
 
         List<DealerListing> listings = dealerListingRepository
                 .findForMetrics(now.minus(Duration.ofDays(30)));
+
+        // Base vazia indica falha a montante (ingestão parada, tabela truncada), não mercado vazio:
+        // preserva as últimas métricas válidas em vez de apagar o read model inteiro.
+        if (listings.isEmpty()) {
+            logger.warn("GiroEngineJob skipped: no ACTIVE or recently SOLD listings; keeping previous metrics.");
+            return;
+        }
 
         Map<MetricKey, MetricAccumulator> metrics = aggregate(listings, now);
 

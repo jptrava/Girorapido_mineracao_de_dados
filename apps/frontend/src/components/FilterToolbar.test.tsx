@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import FilterToolbar from './FilterToolbar';
-import RangeFilter, { formatRange } from './RangeFilter';
-import { DEFAULT_RANKING_FILTERS, PRICE_PRESETS, type RankingFilters } from '../types';
+import RangeFilter, { formatRange, rangeLabel } from './RangeFilter';
+import { DEFAULT_RANKING_FILTERS, GIRO_PRESETS, PRICE_PRESETS, type RankingFilters } from '../types';
 import { toRankingParams } from '../services/api';
 
 afterEach(cleanup);
@@ -28,6 +28,21 @@ describe('formatRange', () => {
     expect(formatRange({ min: 1, max: null })).toBe('≥ 1');
     expect(formatRange({ min: null, max: 2 })).toBe('≤ 2');
     expect(formatRange({ min: null, max: null })).toBe('');
+  });
+});
+
+describe('GIRO_PRESETS', () => {
+  it('cobre qualquer média de dias sem lacunas entre as faixas', () => {
+    const fits = (d: number) =>
+      GIRO_PRESETS.filter((p) => (p.min == null || d >= p.min) && (p.max == null || d <= p.max)).length;
+    for (const d of [0, 15, 15.01, 15.5, 29.99, 30, 30.01, 30.4, 120]) {
+      expect(fits(d), `média ${d}`).toBe(1);
+    }
+  });
+
+  it('rangeLabel usa o rótulo do atalho ou formata a faixa livre', () => {
+    expect(rangeLabel({ min: 30.01, max: null }, GIRO_PRESETS)).toBe('Giro Lento (> 30d)');
+    expect(rangeLabel({ min: 10, max: 20 }, GIRO_PRESETS)).toBe('10 – 20');
   });
 });
 
@@ -81,15 +96,15 @@ describe('FilterToolbar', () => {
   });
 
   it('mostra uma pill por filtro ativo e remove individualmente', () => {
-    const filters = { city: 'Campinas', brand: 'HONDA', minPrice: 50000, maxPrice: 80000, minYear: 2020 };
+    const filters = { city: 'Campinas', brand: 'HONDA', minPrice: 45000, maxPrice: 70000, minYear: 2020 };
     const { onFiltersChange } = renderToolbar(filters);
 
     expect(screen.getByText('Cidade: Campinas')).toBeTruthy();
     expect(screen.getByText('Marca: HONDA')).toBeTruthy();
-    expect(screen.getByText('Preço: R$ 50 mil – R$ 80 mil')).toBeTruthy();
+    expect(screen.getByText('Preço: R$ 45 mil – R$ 70 mil')).toBeTruthy();
     expect(screen.getByText('Ano: ≥ 2020')).toBeTruthy();
 
-    fireEvent.click(screen.getByLabelText('Remover filtro Preço: R$ 50 mil – R$ 80 mil'));
+    fireEvent.click(screen.getByLabelText('Remover filtro Preço: R$ 45 mil – R$ 70 mil'));
 
     expect(onFiltersChange).toHaveBeenCalledWith({
       ...DEFAULT_RANKING_FILTERS,
@@ -97,6 +112,13 @@ describe('FilterToolbar', () => {
       minPrice: null,
       maxPrice: null,
     });
+  });
+
+  it('faixa igual a um atalho mostra o rótulo do atalho', () => {
+    renderToolbar({ minPrice: 50000, maxPrice: 80000, minDays: 15.01, maxDays: 30 });
+
+    expect(screen.getByText('Preço: R$ 50k – 80k')).toBeTruthy();
+    expect(screen.getByText('Giro: Giro Regular (15–30d)')).toBeTruthy();
   });
 
   it('limpar filtros reseta tudo para o padrão', () => {

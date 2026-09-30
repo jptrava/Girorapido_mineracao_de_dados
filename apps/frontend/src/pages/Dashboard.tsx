@@ -14,6 +14,8 @@ import DashboardKpiBar from '../components/DashboardKpiBar';
 import OpportunityMatrix from '../components/OpportunityMatrix';
 import BackgroundAtmosphere from '../components/BackgroundAtmosphere';
 
+const FILTER_DEBOUNCE_MS = 300;
+
 export default function Dashboard() {
   const [region, setRegion] = useState('SP');
   const [availableCities, setAvailableCities] = useState<string[]>([]);
@@ -28,6 +30,8 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [selectedModel, setSelectedModel] = useState<string | null>(null);
   const isFirstFetch = useRef(true);
+  // Id da requisição mais recente: respostas de requisições anteriores são descartadas.
+  const latestRequest = useRef(0);
 
   // Estados sincronizados entre gráfico e lista
   const [hoveredModel, setHoveredModel] = useState<string | null>(null);
@@ -35,6 +39,13 @@ export default function Dashboard() {
 
   // Filtros de ranking consolidados (cidade, marca, preço, giro, ano, ofertas, busca, ordenação)
   const [filters, setFilters] = useState<RankingFilters>(DEFAULT_RANKING_FILTERS);
+
+  // Busca e campos de faixa mudam a cada tecla: a requisição usa os filtros estabilizados.
+  const [debouncedFilters, setDebouncedFilters] = useState<RankingFilters>(DEFAULT_RANKING_FILTERS);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedFilters(filters), FILTER_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [filters]);
 
   // Carrega cidades e marcas da região selecionada
   useEffect(() => {
@@ -59,6 +70,9 @@ export default function Dashboard() {
   }, [region]);
 
   const fetchRanking = useCallback(async () => {
+    const requestId = ++latestRequest.current;
+    const isStale = () => requestId !== latestRequest.current;
+
     if (isFirstFetch.current) {
       setInitialLoading(true);
     } else {
@@ -72,23 +86,27 @@ export default function Dashboard() {
         period,
         page,
         20,
-        filters
+        debouncedFilters
       );
+      if (isStale()) return;
       setItems(data.content);
       setTotalPages(data.totalPages);
       setTotalElements(data.totalElements);
     } catch {
+      if (isStale()) return;
       // Sem fallback para dados de demonstração: o lojista nunca deve ver números inventados.
       setError('Erro ao carregar o ranking. Verifique a conexão com a API.');
       setItems([]);
       setTotalPages(0);
       setTotalElements(0);
     } finally {
-      setInitialLoading(false);
-      setIsRefreshing(false);
-      isFirstFetch.current = false;
+      if (!isStale()) {
+        setInitialLoading(false);
+        setIsRefreshing(false);
+        isFirstFetch.current = false;
+      }
     }
-  }, [region, period, page, filters]);
+  }, [region, period, page, debouncedFilters]);
 
   useEffect(() => {
     void fetchRanking();
@@ -98,6 +116,7 @@ export default function Dashboard() {
     setRegion(newRegion);
     setPage(0);
     setFilters(DEFAULT_RANKING_FILTERS);
+    setDebouncedFilters(DEFAULT_RANKING_FILTERS);
   };
 
   const handleCityChange = (city: string) => {

@@ -14,6 +14,12 @@ export function formatRange({ min, max }: RangeValue, format: (v: number) => str
   return '';
 }
 
+/** Rótulo do atalho quando a faixa coincide com um; senão, a faixa formatada. */
+export function rangeLabel(value: RangeValue, presets: RangePreset[], format: (v: number) => string = String): string {
+  const preset = presets.find((p) => p.min === value.min && p.max === value.max);
+  return preset ? preset.label : formatRange(value, format);
+}
+
 function parseInput(raw: string): number | null {
   if (raw.trim() === '') return null;
   const n = Number(raw);
@@ -47,7 +53,7 @@ export default function RangeFilter({
 }: RangeFilterProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const summary = formatRange(value, format);
+  const summary = rangeLabel(value, presets, format);
 
   useEffect(() => {
     if (!isOpen) return;

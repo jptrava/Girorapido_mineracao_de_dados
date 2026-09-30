@@ -53,10 +53,11 @@ export interface ListingSummary {
 
 export interface RankingDetail {
   brandModel: string;
-  avgDaysOnMarket: number;
-  avgPrice: number;
-  minPrice: number;
-  maxPrice: number;
+  /** Média de dias de pátio na janela pedida; null sem vendas na janela. */
+  avgDaysOnMarket: number | null;
+  avgPrice: number | null;
+  minPrice: number | null;
+  maxPrice: number | null;
   activeListingsCount: number;
   listings: ListingSummary[];
 }
@@ -123,10 +124,14 @@ export const PRICE_PRESETS: RangePreset[] = [
   { label: 'Acima de R$ 120k', min: 120000, max: null },
 ];
 
+/**
+ * Mesmas faixas das badges da tabela (≤ 15, > 15 e ≤ 30, > 30). A média de dias tem 2 casas
+ * decimais, então os limites inferiores são 15.01/30.01 — com 16/31, 15.5 não caberia em nenhuma.
+ */
 export const GIRO_PRESETS: RangePreset[] = [
   { label: 'Alta Saída (até 15d)', min: null, max: 15 },
-  { label: 'Giro Regular (16–30d)', min: 16, max: 30 },
-  { label: 'Giro Lento (> 30d)', min: 31, max: null },
+  { label: 'Giro Regular (15–30d)', min: 15.01, max: 30 },
+  { label: 'Giro Lento (> 30d)', min: 30.01, max: null },
 ];
 
 export const YEAR_PRESETS: RangePreset[] = [

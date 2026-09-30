@@ -10,25 +10,46 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    /** Parâmetro inválido ou ausente (ex: {@code period=CURRENT}, {@code minPrice=abc}) é erro do cliente, não 500. */
-    @ExceptionHandler({
-            IllegalArgumentException.class,
-            MethodArgumentTypeMismatchException.class,
-            MissingServletRequestParameterException.class
-    })
-    public ResponseEntity<Map<String, Object>> handleBadRequest(Exception ex) {
-        log.warn("Bad request: {}", ex.getMessage());
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> handleIllegalArgumentException(IllegalArgumentException ex) {
+        return badRequest(ex.getMessage() != null ? ex.getMessage() : "Invalid parameter");
+    }
+
+    /**
+     * Parâmetro com tipo/valor inválido (ex: {@code period=CURRENT}, {@code minPrice=abc}) é erro do cliente.
+     * A mensagem cita só o nome do parâmetro — a do Spring expõe tipos Java internos.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return badRequest("Invalid value for parameter '" + ex.getName() + "'");
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Map<String, Object>> handleMissingParameter(MissingServletRequestParameterException ex) {
+        return badRequest("Missing required parameter '" + ex.getParameterName() + "'");
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(NoSuchElementException ex) {
+        log.warn("Not found: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(Map.of(
-                        "error", "Bad Request",
-                        "message", ex.getMessage() != null ? ex.getMessage() : "Invalid parameter"
+                        "error", "Not Found",
+                        "message", ex.getMessage() != null ? ex.getMessage() : "Resource not found"
                 ));
+    }
+
+    private ResponseEntity<Map<String, Object>> badRequest(String message) {
+        log.warn("Bad request: {}", message);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", "Bad Request", "message", message));
     }
 
     @ExceptionHandler(Exception.class)

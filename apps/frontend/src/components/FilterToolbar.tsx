@@ -8,7 +8,7 @@ import {
   YEAR_PRESETS,
 } from '../types';
 import { type QuadrantFilter, QUADRANTS } from '../utils/matrixUtils';
-import RangeFilter, { formatRange, type RangeValue } from './RangeFilter';
+import RangeFilter, { formatRange, rangeLabel, type RangeValue } from './RangeFilter';
 
 interface FilterToolbarProps {
   filters: RankingFilters;
@@ -190,13 +190,13 @@ export default function FilterToolbar({
   if (filters.city) pills.push({ key: 'city', label: `Cidade: ${filters.city}`, onRemove: () => update({ city: '' }) });
   if (filters.brand) pills.push({ key: 'brand', label: `Marca: ${filters.brand}`, onRemove: () => update({ brand: '' }) });
   if (formatRange(price)) {
-    pills.push({ key: 'price', label: `Preço: ${formatRange(price, formatPrice)}`, onRemove: () => update({ minPrice: null, maxPrice: null }) });
+    pills.push({ key: 'price', label: `Preço: ${rangeLabel(price, PRICE_PRESETS, formatPrice)}`, onRemove: () => update({ minPrice: null, maxPrice: null }) });
   }
   if (formatRange(days)) {
-    pills.push({ key: 'days', label: `Giro: ${formatRange(days, formatDays)}`, onRemove: () => update({ minDays: null, maxDays: null }) });
+    pills.push({ key: 'days', label: `Giro: ${rangeLabel(days, GIRO_PRESETS, formatDays)}`, onRemove: () => update({ minDays: null, maxDays: null }) });
   }
   if (formatRange(year)) {
-    pills.push({ key: 'year', label: `Ano: ${formatRange(year)}`, onRemove: () => update({ minYear: null, maxYear: null }) });
+    pills.push({ key: 'year', label: `Ano: ${rangeLabel(year, YEAR_PRESETS)}`, onRemove: () => update({ minYear: null, maxYear: null }) });
   }
   if (filters.minSales !== 'all') {
     pills.push({ key: 'sales', label: `Vendas: ${MIN_SALES_LABELS[filters.minSales]}`, onRemove: () => update({ minSales: 'all' }) });

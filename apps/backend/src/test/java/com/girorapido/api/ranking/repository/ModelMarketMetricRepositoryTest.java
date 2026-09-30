@@ -76,6 +76,15 @@ class ModelMarketMetricRepositoryTest {
     }
 
     @Test
+    @DisplayName("curingas do LIKE em marca e busca são literais, não 'casa tudo'")
+    void likeWildcardsAreEscaped() {
+        assertThat(new RankingService(repository, listingRepository)
+                .getRanking("SP", PeriodType.LAST_30_DAYS, null, "%", null, null, null, null, null, "_",
+                        null, null, null, null, 0, 20).content()).isEmpty();
+        assertThat(ranking(PeriodType.LAST_30_DAYS, null, null, null, null)).hasSize(4);
+    }
+
+    @Test
     @DisplayName("marca + preço livre + cidade combinados")
     void brandPriceCity() {
         assertThat(models("Campinas", new BigDecimal("100000"), null, "HONDA", null, null))

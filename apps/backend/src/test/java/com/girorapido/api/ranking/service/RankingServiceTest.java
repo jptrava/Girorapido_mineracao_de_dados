@@ -362,14 +362,37 @@ class RankingServiceTest {
     }
 
     @Test
-    @DisplayName("getDetail(): lança IllegalArgumentException quando não há listings ativos")
-    void getDetail_throwsWhenNoActiveListings() {
+    @DisplayName("getDetail(): lança NoSuchElementException (404) sem listings nem métrica")
+    void getDetail_throwsWhenNoListingsAndNoMetric() {
         when(listingRepository.findByNormalizedModelAndLocationAndStatusAndGhostFalseOrderByPriceAsc(
                 any(), any(), any())).thenReturn(Collections.emptyList());
+        when(metricRepository.findById(any())).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> rankingService.getDetail("SP", "Modelo Inexistente", PeriodType.LAST_30_DAYS))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("No active listings");
+                .isInstanceOf(java.util.NoSuchElementException.class);
+    }
+
+    @Test
+    @DisplayName("getDetail(): modelo só com vendas na janela (sem ativos) retorna métricas e lista vazia")
+    void getDetail_soldOnlyModelReturnsMetricWithoutListings() {
+        when(listingRepository.findByNormalizedModelAndLocationAndStatusAndGhostFalseOrderByPriceAsc(
+                any(), any(), any())).thenReturn(Collections.emptyList());
+        when(metricRepository.findById(any()))
+                .thenReturn(Optional.of(buildMetric("Kia Soul", "SP", new BigDecimal("11.00"))));
+
+        RankingDetailResponse result = rankingService.getDetail("SP", "Kia Soul", PeriodType.LAST_30_DAYS);
+
+        assertThat(result.avgDaysOnMarket()).isEqualByComparingTo("11.00");
+        assertThat(result.listings()).isEmpty();
+        assertThat(result.activeListingsCount()).isZero();
+        assertThat(result.avgPrice()).isNull();
+        assertThat(result.minPrice()).isNull();
+    }
+
+    @Test
+    @DisplayName("escapeLike(): % _ e \\ viram literais")
+    void escapeLike_escapesWildcards() {
+        assertThat(RankingService.escapeLike("50%_a\\b")).isEqualTo("50\\%\\_a\\\\b");
     }
 
     @Test

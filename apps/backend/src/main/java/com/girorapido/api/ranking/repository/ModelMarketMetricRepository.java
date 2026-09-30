@@ -26,6 +26,8 @@ public interface ModelMarketMetricRepository
      *   <li>{@code minYear}/{@code maxYear} — pelo menos um listing ativo no intervalo de ano</li>
      * </ul>
      *
+     * <p>{@code search} e {@code brand} chegam com {@code % _ \\} já escapados (ver RankingService#escapeLike).
+     *
      * <p>Cidade e ano são avaliados no mesmo EXISTS: o anúncio que casa a cidade precisa casar o ano.
      * As métricas retornadas continuam sendo as agregadas da UF.
      *
@@ -35,13 +37,13 @@ public interface ModelMarketMetricRepository
             SELECT m
               FROM ModelMarketMetric m
              WHERE m.id.location = :location
-               AND (CAST(:search AS string) IS NULL OR UPPER(m.id.normalizedModel) LIKE CONCAT('%', UPPER(CAST(:search AS string)), '%'))
+               AND (CAST(:search AS string) IS NULL OR UPPER(m.id.normalizedModel) LIKE CONCAT('%', UPPER(CAST(:search AS string)), '%') ESCAPE '\\')
                AND (:minDays IS NULL OR (CASE WHEN :weekly = true THEN m.averageDaysOnLot7d ELSE m.averageDaysOnLot30d END) >= :minDays)
                AND (:maxDays IS NULL OR (CASE WHEN :weekly = true THEN m.averageDaysOnLot7d ELSE m.averageDaysOnLot30d END) <= :maxDays)
                AND (:minSales IS NULL OR (CASE WHEN :weekly = true THEN m.soldLast7Days ELSE m.soldLast30Days END) >= :minSales)
                AND (:minPrice IS NULL OR m.avgPrice >= :minPrice)
                AND (:maxPrice IS NULL OR m.avgPrice <= :maxPrice)
-               AND (CAST(:brand AS string) IS NULL OR m.id.normalizedModel LIKE CONCAT(CAST(:brand AS string), ' %'))
+               AND (CAST(:brand AS string) IS NULL OR m.id.normalizedModel LIKE CONCAT(CAST(:brand AS string), ' %') ESCAPE '\\')
                AND ((CAST(:city AS string) IS NULL AND :minYear IS NULL AND :maxYear IS NULL) OR EXISTS (
                        SELECT 1 FROM Listing l
                         WHERE l.normalizedModel = m.id.normalizedModel

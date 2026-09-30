@@ -377,10 +377,24 @@ class RankingControllerTest {
                 .build();
 
         withAdvice.perform(get("/ranking").param("region", "SP").param("period", "CURRENT"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid value for parameter 'period'"));
         withAdvice.perform(get("/ranking").param("region", "SP").param("minPrice", "abc"))
                 .andExpect(status().isBadRequest());
         withAdvice.perform(get("/ranking"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("GET /ranking/details: modelo inexistente retorna 404")
+    void getRankingDetail_notFound_returns404() throws Exception {
+        MockMvc withAdvice = MockMvcBuilders.standaloneSetup(rankingController)
+                .setControllerAdvice(new com.girorapido.api.config.GlobalExceptionHandler())
+                .build();
+        when(rankingService.getDetail("SP", "NADA", PeriodType.LAST_30_DAYS))
+                .thenThrow(new java.util.NoSuchElementException("not found"));
+
+        withAdvice.perform(get("/ranking/details").param("region", "SP").param("model", "NADA"))
+                .andExpect(status().isNotFound());
     }
 }
