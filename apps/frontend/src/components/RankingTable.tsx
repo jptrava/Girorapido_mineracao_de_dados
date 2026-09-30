@@ -37,7 +37,7 @@ function getPositionClass(position: number): string {
 }
 
 function getGiroStatus(days: number | null | undefined): { label: string; className: string } {
-  if (days == null) return { label: '—', className: 'giro-badge--normal' };
+  if (days == null) return { label: 'Sem vendas', className: 'giro-badge--none' };
   if (days <= 15) return { label: 'Alta Saída', className: 'giro-badge--fast' };
   if (days <= 30) return { label: 'Giro Normal', className: 'giro-badge--normal' };
   return { label: 'Giro Lento', className: 'giro-badge--slow' };
@@ -60,12 +60,8 @@ function nextSort(col: SortColumn, currentCol: SortColumn | null, currentDir: So
 
 /** Verifica se algum filtro está ativo (diferente do padrão). */
 function hasActiveFilters(filters: RankingFilters): boolean {
-  return (
-    filters.giro !== 'all' ||
-    filters.price !== 'all' ||
-    filters.minOffers !== 'all' ||
-    filters.search !== '' ||
-    filters.sortBy !== null
+  return (Object.keys(DEFAULT_RANKING_FILTERS) as (keyof RankingFilters)[]).some(
+    (key) => filters[key] !== DEFAULT_RANKING_FILTERS[key]
   );
 }
 
@@ -189,10 +185,11 @@ export default function RankingTable({
                 </th>
                 <th
                   className="th-sortable"
-                  onClick={() => handleSort('offers')}
-                  aria-sort={filters.sortBy === 'offers' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
+                  onClick={() => handleSort('sales')}
+                  aria-sort={filters.sortBy === 'sales' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
+                  title="Unidades vendidas na janela selecionada"
                 >
-                  Ofertas <SortIcon col="offers" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                  Vendas <SortIcon col="sales" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
                 <th
                   className="th-sortable"
@@ -232,18 +229,16 @@ export default function RankingTable({
                     <td>
                       <div className="table__giro-cell">
                         <span className="giro-days">
-                          {item.avgDaysOnMarket != null ? `${Math.round(item.avgDaysOnMarket)}d` : '—'}
+                          {item.avgDaysOnMarket != null ? `${Math.round(item.avgDaysOnMarket)} dias` : '—'}
                         </span>
-                        {item.avgDaysOnMarket != null && (
-                          <span className={`giro-badge ${status.className}`}>
-                            {status.label}
-                          </span>
-                        )}
+                        <span className={`giro-badge ${status.className}`}>
+                          {status.label}
+                        </span>
                       </div>
                     </td>
                     <td>
                       <span className="sample-value">
-                        {item.sampleSize != null ? `${item.sampleSize}` : '—'}
+                        {item.salesVolume} {item.salesVolume === 1 ? 'venda' : 'vendas'}
                       </span>
                     </td>
                     <td style={{ textAlign: 'right' }}>

@@ -5,7 +5,6 @@ import {
   type QuadrantFilter,
   QUADRANTS,
   getPrice,
-  getSampleSize,
   formatBRL,
   formatShortBRL,
   resolveQuadrant,
@@ -45,19 +44,21 @@ export default function OpportunityMatrix({
   };
 
   const [hovered, setHovered] = useState<{
-    item: RankingItem;
+    item: RankingItem & { avgDaysOnMarket: number };
     price: number;
     sample: number;
     x: number;
     y: number;
   } | null>(null);
 
+  // Modelos sem venda na janela não têm tempo de pátio: ficam fora da matriz.
   const dataset = items
     .filter((i) => i.avgDaysOnMarket != null && i.avgDaysOnMarket > 0)
     .map((item) => ({
       ...item,
+      avgDaysOnMarket: item.avgDaysOnMarket as number,
       price: getPrice(item),
-      sample: getSampleSize(item),
+      sample: item.salesVolume,
     }));
 
   if (dataset.length === 0) {
@@ -381,8 +382,8 @@ export default function OpportunityMatrix({
                   <strong>{formatBRL(hovered.price)}</strong>
                 </div>
                 <div className="matrix-card-tooltip__row">
-                  <span>Amostra regional</span>
-                  <span>{hovered.sample} veículos</span>
+                  <span>Vendas na janela</span>
+                  <span>{hovered.sample} {hovered.sample === 1 ? 'venda' : 'vendas'}</span>
                 </div>
                 <div className="matrix-card-tooltip__row">
                   <span>Classificação</span>

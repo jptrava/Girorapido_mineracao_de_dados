@@ -10,8 +10,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -21,34 +19,23 @@ import java.util.Map;
 /**
  * Job principal de cálculo de métricas de mercado.
  *
- * <p>Agrega dados de todos os listings (ACTIVE + SOLD, excluindo ghosts) e persiste
- * na tabela {@code model_market_metrics} via upsert atômico.
+ * <p>Agrega os anúncios ativos e os vendidos nos últimos 30 dias (excluindo ghosts) em duas
+ * janelas móveis — 7d e 30d — e persiste em {@code model_market_metrics} via upsert atômico.
+ * Vendas fora da janela não entram na média, então o giro de hoje não carrega histórico antigo.
+ * Métricas que a rodada não recalculou são removidas.
  *
- * <h2>Fórmula do Ranking Score</h2>
+ * <h2>Fórmula do Ranking Score (por janela)</h2>
  * <pre>
- *   score = (sold7d × 0.6 + sold30d × 0.4) / (avgDaysOnLot + SMOOTHING_CONSTANT)
+ *   score = vendas na janela / (média de dias de pátio na janela + 5)
  * </pre>
- *
- * <p>O {@code SMOOTHING_CONSTANT} (5) evita divisão por zero e suaviza modelos com
- * poucas amostras — impede que um carro vendido em 1 dia domine o ranking.
- * Quanto <b>menor</b> o tempo médio de pátio e <b>maior</b> o volume de vendas,
- * maior o score → modelo com alto giro.
+ * Ver {@link MetricAccumulator.SalesWindow#rankingScore()}.
  */
 @Component
 public class GiroEngineJob {
 
     private static final Logger logger = LoggerFactory.getLogger(GiroEngineJob.class);
 
-    // --- Pesos da fórmula de ranking ---
-    private static final BigDecimal SEVEN_DAY_WEIGHT = new BigDecimal("0.6");
-    private static final BigDecimal THIRTY_DAY_WEIGHT = new BigDecimal("0.4");
-
-    /**
-     * Constante de suavização no denominador da fórmula de ranking.
-     * Valor 5 foi escolhido empiricamente: baixo o suficiente para não achatar
-     * o ranking, alto o suficiente para evitar sensibilidade a outliers.
-     */
-    private static final BigDecimal SMOOTHING_CONSTANT = new BigDecimal("5");
+    private static final double SECONDS_PER_DAY = 86_400.0;
 
     private final DealerListingRepository dealerListingRepository;
     private final ModelMarketMetricRepository modelMarketMetricRepository;
@@ -59,27 +46,35 @@ public class GiroEngineJob {
         this.modelMarketMetricRepository = modelMarketMetricRepository;
     }
 
-    @Scheduled(cron = "0 */30 * * * *")
+    /** Roda 2 min após o boot (métricas frescas após deploy/seed) e depois a cada 30 min. */
+    @Scheduled(initialDelayString = "PT2M", fixedDelayString = "PT30M")
     @Transactional
     public void calculateMarketMetrics() {
 
         Instant now = Instant.now();
 
         List<DealerListing> listings = dealerListingRepository
-                .findByStatusIn(List.of(ListingStatus.ACTIVE, ListingStatus.SOLD));
+                .findForMetrics(now.minus(Duration.ofDays(30)));
 
         Map<MetricKey, MetricAccumulator> metrics = aggregate(listings, now);
 
         persist(metrics, now);
 
-        logger.info("GiroEngineJob completed. listings={}, metrics={}", listings.size(), metrics.size());
+        int removed = modelMarketMetricRepository.deleteNotUpdatedSince(now);
+
+        logger.info("GiroEngineJob completed. listings={}, metrics={}, removed={}",
+                listings.size(), metrics.size(), removed);
     }
 
     // ------------------------------------------------------------------ //
     //  Agregação                                                          //
     // ------------------------------------------------------------------ //
 
-    private Map<MetricKey, MetricAccumulator> aggregate(List<DealerListing> listings, Instant now) {
+    /**
+     * Agrupa por (modelo, UF). Vendas contam nas janelas de 7d/30d conforme {@code soldAt};
+     * vendas mais antigas que 30d, sem datas ou com duração negativa são descartadas.
+     */
+    static Map<MetricKey, MetricAccumulator> aggregate(List<DealerListing> listings, Instant now) {
 
         Map<MetricKey, MetricAccumulator> metrics = new HashMap<>();
 
@@ -91,29 +86,27 @@ public class GiroEngineJob {
 
             MetricKey key = new MetricKey(listing.getNormalizedModel(), listing.getLocation());
 
-            MetricAccumulator accumulator = metrics.computeIfAbsent(key, ignored -> new MetricAccumulator());
-
-            // Preço é acumulado para TODOS os listings não-ghost (ativo + vendido)
-            accumulator.addPrice(listing.getPrice());
-
             if (listing.getStatus() == ListingStatus.ACTIVE) {
+                MetricAccumulator accumulator = metrics.computeIfAbsent(key, ignored -> new MetricAccumulator());
                 accumulator.incrementActive();
-            } else if (listing.getStatus() == ListingStatus.SOLD) {
-                if (listing.getSoldAt() == null) { continue; }
+                accumulator.addPrice(listing.getPrice());
+                continue;
+            }
 
-                Instant soldAt = listing.getSoldAt();
+            Instant soldAt = listing.getSoldAt();
+            if (listing.getStatus() != ListingStatus.SOLD || soldAt == null || listing.getFirstSeenAt() == null
+                    || soldAt.isBefore(thirtyDaysAgo)) {
+                continue;
+            }
 
-                if (!soldAt.isBefore(thirtyDaysAgo)) {
-                    accumulator.incrementSoldLast30Days();
-                }
+            double daysOnLot = Duration.between(listing.getFirstSeenAt(), soldAt).toSeconds() / SECONDS_PER_DAY;
+            if (daysOnLot < 0) { continue; }
 
-                if (!soldAt.isBefore(sevenDaysAgo)) {
-                    accumulator.incrementSoldLast7Days();
-                }
-
-                Duration daysOnLot = Duration.between(listing.getFirstSeenAt(), soldAt);
-
-                accumulator.addDaysOnLot(daysOnLot.toSeconds() / 86400.0);
+            MetricAccumulator accumulator = metrics.computeIfAbsent(key, ignored -> new MetricAccumulator());
+            accumulator.addPrice(listing.getPrice());
+            accumulator.last30Days().addSale(daysOnLot);
+            if (!soldAt.isBefore(sevenDaysAgo)) {
+                accumulator.last7Days().addSale(daysOnLot);
             }
         }
 
@@ -128,19 +121,19 @@ public class GiroEngineJob {
         for (Map.Entry<MetricKey, MetricAccumulator> entry : metrics.entrySet()) {
             MetricKey key = entry.getKey();
             MetricAccumulator accumulator = entry.getValue();
-
-            BigDecimal averageDaysOnLot = accumulator.averageDaysOnLot();
-            BigDecimal rankingScore = calculateRankingScore(accumulator, averageDaysOnLot);
+            MetricAccumulator.SalesWindow last7Days = accumulator.last7Days();
+            MetricAccumulator.SalesWindow last30Days = accumulator.last30Days();
 
             modelMarketMetricRepository.upsert(
                     key.normalizedModel(),
                     key.location(),
-                    averageDaysOnLot,
+                    last7Days.averageDaysOnLot(),
+                    last30Days.averageDaysOnLot(),
                     accumulator.activeListingsCount(),
-                    accumulator.soldLast7Days(),
-                    accumulator.soldLast30Days(),
-                    rankingScore,
-                    accumulator.sampleSize(),
+                    last7Days.sold(),
+                    last30Days.sold(),
+                    last7Days.rankingScore(),
+                    last30Days.rankingScore(),
                     accumulator.avgPrice(),
                     updatedAt
             );
@@ -148,35 +141,10 @@ public class GiroEngineJob {
     }
 
     // ------------------------------------------------------------------ //
-    //  Fórmula de ranking                                                 //
-    // ------------------------------------------------------------------ //
-
-    /**
-     * Calcula o ranking score corrigido:
-     * <pre>
-     *   score = (sold7d × 0.6 + sold30d × 0.4) / (avgDaysOnLot + 5)
-     * </pre>
-     *
-     * <p>Se {@code avgDaysOnLot} for null (sem vendas com daysOnLot), o denominador
-     * é apenas o {@link #SMOOTHING_CONSTANT}. Na prática, isso só ocorre quando
-     * não há vendas — o numerador também é 0, resultando em score 0.
-     */
-    private BigDecimal calculateRankingScore(MetricAccumulator accumulator, BigDecimal averageDaysOnLot) {
-        BigDecimal weightedSales = BigDecimal.valueOf(accumulator.soldLast7Days())
-                .multiply(SEVEN_DAY_WEIGHT)
-                .add(BigDecimal.valueOf(accumulator.soldLast30Days()).multiply(THIRTY_DAY_WEIGHT));
-
-        BigDecimal denominator = (averageDaysOnLot != null ? averageDaysOnLot : BigDecimal.ZERO)
-                .add(SMOOTHING_CONSTANT);
-
-        return weightedSales.divide(denominator, 4, RoundingMode.HALF_UP);
-    }
-
-    // ------------------------------------------------------------------ //
     //  Chave de agrupamento                                               //
     // ------------------------------------------------------------------ //
 
-    private record MetricKey(
+    record MetricKey(
             String normalizedModel,
             String location
     ) {}

@@ -94,11 +94,6 @@ export function getPrice(item: RankingItem): number {
   return 85000;
 }
 
-export function getSampleSize(item: RankingItem): number {
-  if (item.sampleSize != null && item.sampleSize > 0) return item.sampleSize;
-  return Math.max(14, 70 - item.position * 2);
-}
-
 export function formatBRL(value: number): string {
   return new Intl.NumberFormat('pt-BR', {
     style: 'currency',

@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
-import type { RankingDetail } from '../types';
+import type { PeriodType, RankingDetail } from '../types';
 import { getRankingDetail } from '../services/api';
 import MetricCards from './MetricCards';
 
 interface DetailModalProps {
   region: string;
+  period: PeriodType;
   model: string;
   onClose: () => void;
 }
@@ -25,7 +26,7 @@ function formatMileage(km: number | null | undefined): string {
   return km.toLocaleString('pt-BR') + ' km';
 }
 
-export default function DetailModal({ region, model, onClose }: DetailModalProps) {
+export default function DetailModal({ region, period, model, onClose }: DetailModalProps) {
   const [detail, setDetail] = useState<RankingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -34,14 +35,14 @@ export default function DetailModal({ region, model, onClose }: DetailModalProps
     setLoading(true);
     setError('');
     try {
-      const data = await getRankingDetail(region, model);
+      const data = await getRankingDetail(region, model, period);
       setDetail(data);
     } catch {
       setError('Erro ao carregar detalhes do veículo.');
     } finally {
       setLoading(false);
     }
-  }, [region, model]);
+  }, [region, model, period]);
 
   useEffect(() => {
     void fetchDetail();

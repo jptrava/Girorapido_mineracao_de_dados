@@ -31,35 +31,45 @@ public class RankingService {
     }
 
     /**
-     * Converte o parâmetro {@code sortBy} do frontend para o nome real do campo na entidade.
-     * Valores aceitos: {@code days} (padrão), {@code price}, {@code offers}, {@code model}.
+     * Converte o parâmetro {@code sortBy} do frontend em ordenação da entidade, lendo as
+     * colunas da janela ({@code period}) pedida. Valores aceitos: {@code days}, {@code sales},
+     * {@code price}, {@code model}; sem valor, ordena pelo ranking score da janela (DESC),
+     * que combina menor tempo de pátio com maior volume de vendas.
+     *
+     * <p>Modelos sem venda na janela (média nula) ficam sempre no final.
      */
-    private String resolveSort(String sortBy) {
-        if (sortBy == null) return "averageDaysOnLot";
-        return switch (sortBy.toLowerCase()) {
-            case "price"  -> "avgPrice";
-            case "offers" -> "sampleSize";
-            case "model"  -> "id.normalizedModel";
-            default       -> "averageDaysOnLot";
+    private Sort resolveSort(PeriodType period, String sortBy, String sortDirection) {
+        boolean weekly = period == PeriodType.LAST_7_DAYS;
+        Sort.Direction direction = "DESC".equalsIgnoreCase(sortDirection)
+                ? Sort.Direction.DESC
+                : Sort.Direction.ASC;
+
+        Sort.Order primary = switch (sortBy == null ? "" : sortBy.toLowerCase()) {
+            case "days"  -> new Sort.Order(direction, weekly ? "averageDaysOnLot7d" : "averageDaysOnLot30d").nullsLast();
+            case "sales" -> new Sort.Order(direction, weekly ? "soldLast7Days" : "soldLast30Days");
+            case "price" -> new Sort.Order(direction, "avgPrice").nullsLast();
+            case "model" -> new Sort.Order(direction, "id.normalizedModel");
+            default      -> Sort.Order.desc(weekly ? "rankingScore7d" : "rankingScore30d");
         };
+        return Sort.by(primary, Sort.Order.asc("id.normalizedModel"));
     }
 
     /**
-     * Retorna o ranking paginado com filtros e ordenação server-side opcionais.
-     *
-     * <p>Quando nenhum filtro opcional está presente, cai na query original (mais rápida).
-     * Caso contrário, usa a query filtrada com Sort dinâmico via {@link Pageable}.
+     * Retorna o ranking paginado da janela {@code period}, com filtros e ordenação server-side.
      *
      * @param region        UF obrigatória (ex: "SP")
-     * @param period        período das métricas (sem efeito real no schema atual)
+     * @param period        janela das métricas: últimos 30 ou 7 dias
      * @param city          cidade opcional
      * @param search        busca parcial por modelo
-     * @param minDays       mínimo de dias médios no pátio
-     * @param maxDays       máximo de dias médios no pátio
+     * @param minDays       mínimo de dias médios no pátio (na janela)
+     * @param maxDays       máximo de dias médios no pátio (na janela)
      * @param minPrice      preço médio mínimo
      * @param maxPrice      preço médio máximo
-     * @param minOffers     quantidade mínima de anúncios (sampleSize)
-     * @param sortBy        coluna de ordenação: days | price | offers | model
+     * @param minSales      mínimo de vendas na janela
+     * @param brand         marca/montadora (ex: HONDA)
+     * @param minYear       ano mínimo do veículo (anúncios ativos)
+     * @param maxYear       ano máximo do veículo (anúncios ativos)
+     * @param sortBy        coluna de ordenação: days | sales | price | model (padrão: ranking score)
      * @param sortDirection ASC ou DESC
      * @param page          número da página (base 0)
      * @param size          itens por página
@@ -73,56 +83,39 @@ public class RankingService {
             BigDecimal maxDays,
             BigDecimal minPrice,
             BigDecimal maxPrice,
-            Integer minOffers,
+            Integer minSales,
+            String brand,
+            Integer minYear,
+            Integer maxYear,
             String sortBy,
             String sortDirection,
             int page,
             int size
     ) {
         /*
-         * O Worker é responsável pelo cálculo das métricas.
+         * O Worker é responsável pelo cálculo das métricas por janela.
          * A API somente lê model_market_metrics.
-         *
-         * Estratégia de roteamento:
-         * - Sem filtros: query simples ordenada por averageDaysOnLot ASC (mais rápida, sem subquery)
-         * - Com filtros: query filtrada com Sort dinâmico via Pageable
          */
+        boolean weekly = period == PeriodType.LAST_7_DAYS;
         String cleanSearch = (search != null && !search.trim().isEmpty()) ? search.trim() : null;
         String cleanCity = (city != null && !city.trim().isEmpty()) ? city.trim() : null;
+        String cleanBrand = (brand != null && !brand.trim().isEmpty()) ? brand.trim().toUpperCase() : null;
 
-        boolean hasFilters = cleanCity != null || cleanSearch != null
-                || minDays != null || maxDays != null
-                || minPrice != null || maxPrice != null
-                || minOffers != null
-                || (sortBy != null && !sortBy.equalsIgnoreCase("days"))
-                || (sortDirection != null && sortDirection.equalsIgnoreCase("DESC"));
-
-        Sort.Direction direction = "DESC".equalsIgnoreCase(sortDirection)
-                ? Sort.Direction.DESC
-                : Sort.Direction.ASC;
-        String sortField = resolveSort(sortBy);
-
-        Page<ModelMarketMetric> metrics;
-
-        if (hasFilters) {
-            metrics = metricRepository.findByFilters(
-                    region,
-                    cleanCity,
-                    cleanSearch,
-                    minDays,
-                    maxDays,
-                    minOffers,
-                    minPrice,
-                    maxPrice,
-                    PageRequest.of(page, size, Sort.by(direction, sortField))
-            );
-        } else {
-            metrics = metricRepository
-                    .findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
-                            region,
-                            PageRequest.of(page, size)
-                    );
-        }
+        Page<ModelMarketMetric> metrics = metricRepository.findByFilters(
+                region,
+                weekly,
+                cleanCity,
+                cleanSearch,
+                minDays,
+                maxDays,
+                minSales,
+                minPrice,
+                maxPrice,
+                cleanBrand,
+                minYear,
+                maxYear,
+                PageRequest.of(page, size, resolveSort(period, sortBy, sortDirection))
+        );
 
         List<RankingItemResponse> content =
                 IntStream.range(0, metrics.getContent().size())
@@ -133,8 +126,8 @@ public class RankingService {
                             return new RankingItemResponse(
                                     ((long) page * size) + index + 1,
                                     metric.getId().getNormalizedModel(),
-                                    metric.getAverageDaysOnLot(),
-                                    metric.getSampleSize(),
+                                    weekly ? metric.getAverageDaysOnLot7d() : metric.getAverageDaysOnLot30d(),
+                                    weekly ? metric.getSoldLast7Days() : metric.getSoldLast30Days(),
                                     metric.getAvgPrice()
                             );
                         })
@@ -149,22 +142,10 @@ public class RankingService {
         );
     }
 
-    /**
-     * Retrocompatibilidade — assinatura original sem filtros opcionais.
-     * Mantida para não quebrar testes unitários existentes.
-     */
-    public RankingResponse getRanking(
-            String region,
-            PeriodType period,
-            int page,
-            int size
-    ) {
-        return getRanking(region, period, null, null, null, null, null, null, null, null, null, page, size);
-    }
-
     public RankingDetailResponse getDetail(
             String region,
-            String normalizedModel
+            String normalizedModel,
+            PeriodType period
     ) {
         List<Listing> listings =
                 listingRepository
@@ -229,9 +210,11 @@ public class RankingService {
 
         return new RankingDetailResponse(
                 normalizedModel,
-                metric != null
-                        ? metric.getAverageDaysOnLot()
-                        : null,
+                metric == null
+                        ? null
+                        : period == PeriodType.LAST_7_DAYS
+                        ? metric.getAverageDaysOnLot7d()
+                        : metric.getAverageDaysOnLot30d(),
                 avgPrice,
                 minPrice,
                 maxPrice,
@@ -249,5 +232,13 @@ public class RankingService {
      */
     public List<String> getCities(String region) {
         return listingRepository.findDistinctCitiesByLocation(region);
+    }
+
+    /**
+     * Marcas com métricas na UF informada, para popular o seletor de marca.
+     * Usado pelo endpoint {@code GET /ranking/brands?region=SP}.
+     */
+    public List<String> getBrands(String region) {
+        return metricRepository.findBrandsByLocation(region);
     }
 }

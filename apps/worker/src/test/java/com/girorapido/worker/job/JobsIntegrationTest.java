@@ -46,9 +46,9 @@ import static org.mockito.Mockito.lenient;
  * <p>{@link VehicleNormalizer} é mockado como passthrough — testes de normalização
  * estão em {@code VehicleNormalizerTest}. Aqui testamos persistência e lógica de jobs.
  *
- * <h2>Fórmula de ranking (corrigida)</h2>
+ * <h2>Fórmula de ranking (por janela)</h2>
  * <pre>
- *   score = (sold7d × 0.6 + sold30d × 0.4) / (avgDaysOnLot + 5)
+ *   score = vendas na janela / (média de dias de pátio na janela + 5)
  * </pre>
  *
  * <p>Cenários cobertos:
@@ -56,7 +56,7 @@ import static org.mockito.Mockito.lenient;
  *   <li>Listing novo criado corretamente via {@link ListingsIngestionJob}</li>
  *   <li>Listing existente atualiza {@code lastSeenAt} sem duplicar</li>
  *   <li>Listing vira SOLD após ficar sem scraping via {@link ListingRemovalDetectionJob}</li>
- *   <li>{@code ranking_score} calculado corretamente para 2-3 modelos via {@link GiroEngineJob}</li>
+ *   <li>{@code ranking_score_7d/_30d} calculados por janela via {@link GiroEngineJob}</li>
  * </ol>
  */
 @DataJpaTest
@@ -336,22 +336,18 @@ class JobsIntegrationTest {
     // ================================================================== //
 
     @Nested
-    @DisplayName("Cenário 4: ranking_score recalculado com fórmula corrigida")
+    @DisplayName("Cenário 4: métricas por janela de 7d e 30d")
     class RankingScoreCalculation {
 
         /**
-         * Fórmula corrigida:
-         *   score = (sold7d × 0.6 + sold30d × 0.4) / (avgDaysOnLot + 5)
-         *
-         * <p>Para "VW Gol" em "SP": 3 vendidos nos 7d + 5 vendidos nos 30d.
+         * Para "VW Gol" em "SP": 3 vendidos nos 7d + 2 vendidos entre 8d e 30d.
          * <pre>
-         *   daysOnLot = [9, 8, 7, 26, 25] → avg = 75/5 = 15.00
-         *   weighted  = 3×0.6 + 5×0.4 = 1.8 + 2.0 = 3.8
-         *   score     = 3.8 / (15.0 + 5) = 3.8 / 20.0 = 0.1900
+         *   7d:  daysOnLot = [9, 8, 7]         → avg  8.00 → score 3 / (8 + 5)  = 0.2308
+         *   30d: daysOnLot = [9, 8, 7, 26, 25] → avg 15.00 → score 5 / (15 + 5) = 0.2500
          * </pre>
          */
         @Test
-        @DisplayName("score com fórmula corrigida: 3.8 / (15+5) = 0.1900")
+        @DisplayName("média e score calculados separadamente por janela")
         void rankingScore_isCalculatedWithCorrectedFormula() {
             Instant ref = Instant.now();
 
@@ -386,11 +382,10 @@ class JobsIntegrationTest {
 
             assertThat(metric.getSoldLast7Days()).isEqualTo(3);
             assertThat(metric.getSoldLast30Days()).isEqualTo(5);
-            // score = (3×0.6 + 5×0.4) / (15.0 + 5) = 3.8 / 20.0 = 0.1900
-            assertThat(metric.getRankingScore())
-                    .isNotNull()
-                    .isEqualByComparingTo("0.1900");
-            assertThat(metric.getSampleSize()).isEqualTo(5);
+            assertThat(metric.getAverageDaysOnLot7d()).isEqualByComparingTo("8.00");
+            assertThat(metric.getAverageDaysOnLot30d()).isEqualByComparingTo("15.00");
+            assertThat(metric.getRankingScore7d()).isEqualByComparingTo("0.2308");
+            assertThat(metric.getRankingScore30d()).isEqualByComparingTo("0.2500");
             assertThat(metric.getAvgPrice()).isEqualByComparingTo("35000.00");
         }
 
@@ -429,13 +424,13 @@ class JobsIntegrationTest {
                     .findById(new ModelMarketMetricId("Toyota Corolla", "RJ"))
                     .orElseThrow();
 
-            // Civic: daysOnLot=[9,8] avg=8.5 → (2×0.6+2×0.4)/(8.5+5) = 2.0/13.5 ≈ 0.1481
+            // Civic: daysOnLot=[9,8] avg=8.5 → 2 / (8.5+5) ≈ 0.1481
             assertThat(civic.getSoldLast7Days()).isEqualTo(2);
-            assertThat(civic.getRankingScore()).isEqualByComparingTo("0.1481");
+            assertThat(civic.getRankingScore7d()).isEqualByComparingTo("0.1481");
 
-            // Corolla: daysOnLot=[8] avg=8.0 → (1×0.6+1×0.4)/(8.0+5) = 1.0/13.0 ≈ 0.0769
+            // Corolla: daysOnLot=[8] avg=8.0 → 1 / (8.0+5) ≈ 0.0769
             assertThat(corolla.getSoldLast7Days()).isEqualTo(1);
-            assertThat(corolla.getRankingScore()).isEqualByComparingTo("0.0769");
+            assertThat(corolla.getRankingScore7d()).isEqualByComparingTo("0.0769");
         }
 
         @Test
@@ -463,10 +458,10 @@ class JobsIntegrationTest {
             assertThat(metric.getActiveListingsCount()).isEqualTo(2);
             assertThat(metric.getSoldLast7Days()).isZero();
             assertThat(metric.getSoldLast30Days()).isZero();
-            // 0 / (0+5) = 0.0000
-            assertThat(metric.getRankingScore()).isEqualByComparingTo("0.0000");
-            assertThat(metric.getAverageDaysOnLot()).isNull();
-            assertThat(metric.getSampleSize()).isZero();
+            assertThat(metric.getRankingScore7d()).isEqualByComparingTo("0.0000");
+            assertThat(metric.getRankingScore30d()).isEqualByComparingTo("0.0000");
+            assertThat(metric.getAverageDaysOnLot7d()).isNull();
+            assertThat(metric.getAverageDaysOnLot30d()).isNull();
             assertThat(metric.getAvgPrice()).isEqualByComparingTo("60000.00");
         }
 
@@ -506,6 +501,42 @@ class JobsIntegrationTest {
             ModelMarketMetric second = metricRepo.findById(new ModelMarketMetricId("Fiat Uno", "BA")).orElseThrow();
             assertThat(second.getSoldLast7Days()).isZero();
             assertThat(second.getActiveListingsCount()).isEqualTo(1);
+        }
+    
+        @Test
+        @DisplayName("métrica sem anúncio ativo nem venda em 30d é removida; venda antiga não conta")
+        void staleMetric_isRemoved() {
+            Instant ref = Instant.now();
+
+            DealerListing recent = DealerListing.create(
+                    "ka-1", "olx", "Ford Ka", new BigDecimal("30000"), "PR", ref.minus(12, ChronoUnit.DAYS));
+            recent.markSold(ref.minus(2, ChronoUnit.DAYS));
+            persist(recent);
+            DealerListing old = DealerListing.create(
+                    "ka-old", "olx", "Ford Ka", new BigDecimal("30000"), "PR", ref.minus(400, ChronoUnit.DAYS));
+            old.markSold(ref.minus(40, ChronoUnit.DAYS));
+            persist(old);
+            em.flush();
+            em.clear();
+
+            giroEngine.calculateMarketMetrics();
+            em.flush();
+            em.clear();
+
+            ModelMarketMetric ka = metricRepo.findById(new ModelMarketMetricId("Ford Ka", "PR")).orElseThrow();
+            assertThat(ka.getSoldLast30Days()).isEqualTo(1);
+            assertThat(ka.getAverageDaysOnLot30d()).isEqualByComparingTo("10.00");
+
+            // A venda recente sai da base: nada ativo nem vendido em 30d → métrica removida
+            listingRepo.delete(listingRepo.findByPortalAndExternalId("olx", "ka-1").orElseThrow());
+            em.flush();
+            em.clear();
+
+            giroEngine.calculateMarketMetrics();
+            em.flush();
+            em.clear();
+
+            assertThat(metricRepo.findById(new ModelMarketMetricId("Ford Ka", "PR"))).isEmpty();
         }
     }
 }

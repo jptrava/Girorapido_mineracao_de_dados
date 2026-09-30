@@ -1179,13 +1179,25 @@ a:hover {
   flex-shrink: 0;
 }
 
-/* ── Botão Filtros Livres / Avançados ──────────────────────── */
-.btn-advanced-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+/* ── Filtros de faixa (preço, giro, ano) e marca ─────────── */
+.range-filter__popover {
+  min-width: 240px;
+}
+
+.range-filter__inputs {
+  padding: 8px 4px 2px;
+  margin-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.range-filter__inputs .filter-advanced-input {
+  min-width: 0;
+}
+
+.filter-toolbar__select {
   height: 36px;
-  padding: 0 12px;
+  max-width: 180px;
+  padding: 0 10px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
@@ -1194,97 +1206,24 @@ a:hover {
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  white-space: nowrap;
+  outline: none;
   transition: all var(--transition-fast);
 }
 
-.btn-advanced-toggle:hover {
-  background: rgba(255, 255, 255, 0.08);
+.filter-toolbar__select:hover,
+.filter-toolbar__select:focus-visible {
   border-color: var(--border-strong);
   color: var(--text-primary);
 }
 
-.btn-advanced-toggle--active {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.25);
-  color: var(--text-primary);
-}
-
-.btn-advanced-toggle--has-filters {
-  border-color: rgba(201, 138, 43, 0.45);
-  background: rgba(201, 138, 43, 0.12);
-  color: #f5c879;
-}
-
-.btn-advanced-toggle--has-filters:hover {
-  background: rgba(201, 138, 43, 0.18);
-  border-color: rgba(201, 138, 43, 0.6);
-}
-
-.btn-advanced-toggle__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #f5c879;
-  display: inline-block;
-  box-shadow: 0 0 6px rgba(201, 138, 43, 0.8);
-}
-
-/* ── Gaveta de Filtros Livres ──────────────────────────────── */
-.filter-advanced-drawer {
-  margin-top: 4px;
-  padding: 14px 16px;
-  background: rgba(22, 15, 21, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: var(--radius-md);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  animation: slideDown 180ms ease;
-}
-
-.filter-advanced-drawer__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px;
-  align-items: flex-end;
-}
-
-.filter-advanced-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.filter-advanced-label {
-  font-size: 11px;
+.filter-toolbar__select--active {
+  background: rgba(102, 156, 89, 0.12);
+  border-color: rgba(102, 156, 89, 0.4);
+  color: #a3e69d;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
-  color: var(--text-tertiary);
 }
 
-.filter-advanced-select {
-  height: 36px;
-  padding: 0 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  font-size: 13px;
-  font-family: inherit;
-  outline: none;
-  cursor: pointer;
-  transition: border-color var(--transition-fast);
-}
-
-.filter-advanced-select:focus {
-  border-color: rgba(102, 156, 89, 0.5);
-}
-
-.filter-advanced-select option {
+.filter-toolbar__select option {
   background: #181117;
   color: #ffffff;
 }
@@ -1324,29 +1263,7 @@ a:hover {
   flex-shrink: 0;
 }
 
-.filter-advanced-drawer__footer {
-  display: flex;
-  justify-content: flex-end;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
 
-.btn-clear-advanced {
-  background: transparent;
-  border: none;
-  color: #f5c879;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  transition: all var(--transition-fast);
-}
-
-.btn-clear-advanced:hover {
-  background: rgba(201, 138, 43, 0.15);
-  color: #ffda94;
-}
 
 /* ── Linha de Filtros Ativos ───────────────────────────────── */
 .filter-toolbar__active {
@@ -1737,6 +1654,12 @@ a:hover {
   background: rgba(255, 255, 255, 0.08);
   color: var(--text-secondary);
   border: 1px solid var(--border-subtle);
+}
+
+.giro-badge--none {
+  background: transparent;
+  color: var(--text-tertiary);
+  border: 1px dashed var(--border-default);
 }
 
 .giro-badge--slow {
@@ -2761,4 +2684,8 @@ a:hover {
   .dashboard-kpi-bar {
     grid-template-columns: 1fr;
   }
+}
+.region-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }

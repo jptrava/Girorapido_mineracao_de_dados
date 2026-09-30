@@ -3,8 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import type { PeriodType, RankingItem, RankingResponse, RankingFilters } from '../types';
 import { PERIOD_LABELS, DEFAULT_RANKING_FILTERS } from '../types';
 import type { QuadrantFilter } from '../utils/matrixUtils';
-import { getDemoRanking, filterDemoRanking } from '../utils/mockData';
-import { getRanking, getCities } from '../services/api';
+import { getRanking, getCities, getBrands } from '../services/api';
 import Header from '../components/Header';
 import RegionFilter from '../components/RegionFilter';
 import PeriodFilter from '../components/PeriodFilter';
@@ -17,9 +16,9 @@ import BackgroundAtmosphere from '../components/BackgroundAtmosphere';
 
 export default function Dashboard() {
   const [region, setRegion] = useState('SP');
-  const [city, setCity] = useState('');
   const [availableCities, setAvailableCities] = useState<string[]>([]);
-  const [period, setPeriod] = useState<PeriodType>('CURRENT');
+  const [availableBrands, setAvailableBrands] = useState<string[]>([]);
+  const [period, setPeriod] = useState<PeriodType>('LAST_30_DAYS');
   const [page, setPage] = useState(0);
   const [items, setItems] = useState<RankingItem[]>([]);
   const [totalPages, setTotalPages] = useState(0);
@@ -34,12 +33,15 @@ export default function Dashboard() {
   const [hoveredModel, setHoveredModel] = useState<string | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<QuadrantFilter>('all');
 
-  // Filtros de ranking consolidados (giro, preço, ofertas, busca, ordenação)
+  // Filtros de ranking consolidados (cidade, marca, preço, giro, ano, ofertas, busca, ordenação)
   const [filters, setFilters] = useState<RankingFilters>(DEFAULT_RANKING_FILTERS);
 
-  // Carrega cidades da região selecionada
+  // Carrega cidades e marcas da região selecionada
   useEffect(() => {
     let isCurrent = true;
+    getBrands(region).then((brands) => {
+      if (isCurrent) setAvailableBrands(brands);
+    });
     getCities(region)
       .then((cities) => {
         if (isCurrent) {
@@ -70,31 +72,23 @@ export default function Dashboard() {
         period,
         page,
         20,
-        filters,
-        city || undefined
+        filters
       );
       setItems(data.content);
       setTotalPages(data.totalPages);
       setTotalElements(data.totalElements);
     } catch {
-      if (import.meta.env.DEV) {
-        // Micro-delay suave para transição perceptível e fluida no ambiente de desenvolvimento
-        await new Promise((resolve) => setTimeout(resolve, 180));
-        const demoData = getDemoRanking(period, region);
-        const filtered = filterDemoRanking(demoData, filters);
-        setItems(filtered);
-        setTotalPages(1);
-        setTotalElements(filtered.length);
-      } else {
-        setError('Erro ao carregar o ranking. Verifique a conexão com a API.');
-        setItems([]);
-      }
+      // Sem fallback para dados de demonstração: o lojista nunca deve ver números inventados.
+      setError('Erro ao carregar o ranking. Verifique a conexão com a API.');
+      setItems([]);
+      setTotalPages(0);
+      setTotalElements(0);
     } finally {
       setInitialLoading(false);
       setIsRefreshing(false);
       isFirstFetch.current = false;
     }
-  }, [region, city, period, page, filters]);
+  }, [region, period, page, filters]);
 
   useEffect(() => {
     void fetchRanking();
@@ -102,13 +96,12 @@ export default function Dashboard() {
 
   const handleRegionChange = (newRegion: string) => {
     setRegion(newRegion);
-    setCity('');
     setPage(0);
     setFilters(DEFAULT_RANKING_FILTERS);
   };
 
-  const handleCityChange = (newCity: string) => {
-    setCity(newCity);
+  const handleCityChange = (city: string) => {
+    setFilters((prev) => ({ ...prev, city }));
     setPage(0);
   };
 
@@ -142,7 +135,7 @@ export default function Dashboard() {
             <h1 className="dashboard__title">Giro de Pátio no Mercado</h1>
             <p className="dashboard__subtitle">
               Modelos mais rápidos de venda na região de <strong>{region}</strong>
-              {city && ` · ${city}`}
+              {filters.city && ` · ${filters.city}`}
               {!initialLoading && totalElements > 0 && ` · ${PERIOD_LABELS[period]} · ${totalElements} veículos monitorados`}
             </p>
           </div>
@@ -171,25 +164,27 @@ export default function Dashboard() {
         <div className="dashboard__filters">
           <div className="filter-bar">
             <RegionFilter value={region} onChange={handleRegionChange} />
-            {availableCities.length > 0 && (
-              <div className="region-filter-wrapper">
-                <select
-                  id="city-filter"
-                  className="form-select region-select"
-                  value={city}
-                  onChange={(e) => handleCityChange(e.target.value)}
-                  aria-label="Selecionar Cidade"
-                >
-                  <option value="">Todas as Cidades</option>
-                  {availableCities.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-                <span className="region-badge-pill">{city || 'Todas'}</span>
-              </div>
-            )}
+            <div className="region-filter-wrapper">
+              <select
+                id="city-filter"
+                className="form-select region-select"
+                value={filters.city}
+                onChange={(e) => handleCityChange(e.target.value)}
+                disabled={availableCities.length === 0}
+                aria-label="Selecionar Cidade"
+                title={availableCities.length === 0 ? `Sem anúncios com cidade informada em ${region}` : undefined}
+              >
+                <option value="">
+                  {availableCities.length === 0 ? 'Sem cidades com dados' : 'Todas as Cidades'}
+                </option>
+                {availableCities.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <span className="region-badge-pill">{filters.city || 'Todas'}</span>
+            </div>
             <PeriodFilter value={period} onChange={handlePeriodChange} />
           </div>
 
@@ -245,6 +240,7 @@ export default function Dashboard() {
                   onPageChange={handlePageChange}
                   totalElements={totalElements}
                   currentPeriod={period}
+                  brands={availableBrands}
                 />
               </motion.div>
             </AnimatePresence>
@@ -256,6 +252,7 @@ export default function Dashboard() {
         {selectedModel && (
           <DetailModal
             region={region}
+            period={period}
             model={selectedModel}
             onClose={() => setSelectedModel(null)}
           />

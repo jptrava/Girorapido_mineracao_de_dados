@@ -57,12 +57,11 @@ class RankingServiceTest {
             metricCtor.setAccessible(true);
             var m = (ModelMarketMetric) metricCtor.newInstance();
             set(m, ModelMarketMetric.class, "id", id);
-            set(m, ModelMarketMetric.class, "averageDaysOnLot", avgDays);
+            set(m, ModelMarketMetric.class, "averageDaysOnLot30d", avgDays);
             set(m, ModelMarketMetric.class, "activeListingsCount", 5);
             set(m, ModelMarketMetric.class, "soldLast7Days", 1);
             set(m, ModelMarketMetric.class, "soldLast30Days", 3);
-            set(m, ModelMarketMetric.class, "rankingScore", new BigDecimal("1.8"));
-            set(m, ModelMarketMetric.class, "sampleSize", 3);
+            set(m, ModelMarketMetric.class, "rankingScore30d", new BigDecimal("0.2"));
             set(m, ModelMarketMetric.class, "avgPrice", new BigDecimal("45000.00"));
             set(m, ModelMarketMetric.class, "updatedAt", Instant.now());
             return m;
@@ -104,204 +103,147 @@ class RankingServiceTest {
     //  getRanking()                                                        //
     // ================================================================== //
 
+    /** Stub de findByFilters para qualquer combinação de argumentos. */
+    private void stubFilters(org.springframework.data.domain.Page<ModelMarketMetric> page) {
+        when(metricRepository.findByFilters(any(), anyBoolean(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any())).thenReturn(page);
+    }
+
+    /** Pageable efetivamente enviado ao repositório. */
+    private Pageable capturePageable() {
+        var captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(metricRepository).findByFilters(any(), anyBoolean(), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), captor.capture());
+        return captor.getValue();
+    }
+
+    private RankingResponse rank(PeriodType period, String sortBy, String sortDirection, int page, int size) {
+        return rankingService.getRanking("SP", period, null, null, null, null, null, null, null, null, null, null,
+                sortBy, sortDirection, page, size);
+    }
+
     @Test
-    @DisplayName("getRanking(): mapeia métricas para RankingItemResponse com posição correta")
-    void getRanking_mapsMetricsWithCorrectPosition() {
+    @DisplayName("getRanking(): 30 dias lê média e volume da janela de 30d, com posição correta")
+    void getRanking_last30Days_mapsWindowColumns() {
         var m1 = buildMetric("Honda Civic", "SP", new BigDecimal("8.50"));
         var m2 = buildMetric("VW Gol",      "SP", new BigDecimal("12.00"));
-        var page = new PageImpl<>(List.of(m1, m2), PageRequest.of(0, 20), 2);
+        stubFilters(new PageImpl<>(List.of(m1, m2), PageRequest.of(0, 20), 2));
 
-        when(metricRepository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
-                eq("SP"), any())).thenReturn(page);
+        RankingResponse result = rank(PeriodType.LAST_30_DAYS, null, null, 0, 20);
 
-        RankingResponse result = rankingService.getRanking("SP", PeriodType.CURRENT, 0, 20);
-
-        assertThat(result.content()).hasSize(2);
-        assertThat(result.content().get(0).position()).isEqualTo(1);
-        assertThat(result.content().get(0).brandModel()).isEqualTo("Honda Civic");
-        assertThat(result.content().get(0).avgDaysOnMarket()).isEqualByComparingTo("8.50");
-        assertThat(result.content().get(1).position()).isEqualTo(2);
-        assertThat(result.content().get(1).brandModel()).isEqualTo("VW Gol");
+        assertThat(result.content()).extracting(RankingItemResponse::position).containsExactly(1L, 2L);
+        RankingItemResponse first = result.content().get(0);
+        assertThat(first.brandModel()).isEqualTo("Honda Civic");
+        assertThat(first.avgDaysOnMarket()).isEqualByComparingTo("8.50");
+        assertThat(first.salesVolume()).isEqualTo(3);
+        assertThat(first.avgPrice()).isEqualByComparingTo("45000.00");
+        verify(metricRepository).findByFilters(eq("SP"), eq(false), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("getRanking(): sampleSize e avgPrice são lidos da métrica")
-    void getRanking_sampleSizeAndAvgPriceFromMetric() {
-        var m = buildMetric("Fiat Uno", "RJ", new BigDecimal("5.00"));
-        var page = new PageImpl<>(List.of(m), PageRequest.of(0, 20), 1);
+    @DisplayName("getRanking(): 7 dias lê média e volume da janela de 7d")
+    void getRanking_last7Days_mapsWindowColumns() throws Exception {
+        var m = buildMetric("Fiat Uno", "SP", new BigDecimal("9.00"));
+        set(m, ModelMarketMetric.class, "averageDaysOnLot7d", new BigDecimal("4.00"));
+        stubFilters(new PageImpl<>(List.of(m)));
 
-        when(metricRepository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
-                any(), any())).thenReturn(page);
+        RankingItemResponse item = rank(PeriodType.LAST_7_DAYS, null, null, 0, 20).content().get(0);
 
-        RankingItemResponse item = rankingService.getRanking("RJ", PeriodType.CURRENT, 0, 20).content().get(0);
-
-        assertThat(item.sampleSize()).isEqualTo(3);
-        assertThat(item.avgPrice()).isEqualByComparingTo("45000.00");
+        assertThat(item.avgDaysOnMarket()).isEqualByComparingTo("4.00");
+        assertThat(item.salesVolume()).isEqualTo(1);
+        verify(metricRepository).findByFilters(eq("SP"), eq(true), any(), any(), any(), any(), any(), any(), any(),
+                any(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("getRanking(): retorna paginação correta na RankingResponse")
-    void getRanking_returnsPaginationMetadata() {
-        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList(), PageRequest.of(0, 10), 42L);
-        when(metricRepository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
-                any(), any())).thenReturn(page);
+    @DisplayName("getRanking(): modelo sem venda na janela tem média nula e volume 0")
+    void getRanking_modelWithoutSales() throws Exception {
+        var m = buildMetric("Kia Soul", "SP", null);
+        set(m, ModelMarketMetric.class, "soldLast7Days", 0);
+        stubFilters(new PageImpl<>(List.of(m)));
 
-        RankingResponse result = rankingService.getRanking("SP", PeriodType.CURRENT, 0, 10);
+        RankingItemResponse item = rank(PeriodType.LAST_7_DAYS, null, null, 0, 20).content().get(0);
 
-        assertThat(result.page()).isEqualTo(0);
-        assertThat(result.size()).isEqualTo(10);
-        assertThat(result.totalElements()).isEqualTo(42L);
-        assertThat(result.totalPages()).isEqualTo(5); // 42 / 10 = 5 (ceil)
+        assertThat(item.avgDaysOnMarket()).isNull();
+        assertThat(item.salesVolume()).isZero();
     }
 
     @Test
-    @DisplayName("getRanking(): posição é absoluta, não reinicia em páginas subsequentes")
-    void getRanking_absolutePositionInPage2() {
-        // página 1 (0-indexed), size=5 → posições 6,7
+    @DisplayName("getRanking(): posição é absoluta e paginação é repassada")
+    void getRanking_absolutePositionAndPagination() {
         var m1 = buildMetric("Modelo A", "SP", new BigDecimal("1.00"));
         var m2 = buildMetric("Modelo B", "SP", new BigDecimal("2.00"));
-        var page = new PageImpl<>(List.of(m1, m2), PageRequest.of(1, 5), 7L);
+        stubFilters(new PageImpl<>(List.of(m1, m2), PageRequest.of(1, 5), 7));
 
-        when(metricRepository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
-                any(), any())).thenReturn(page);
+        RankingResponse result = rank(PeriodType.LAST_30_DAYS, null, null, 1, 5);
 
-        RankingResponse result = rankingService.getRanking("SP", PeriodType.CURRENT, 1, 5);
-
-        assertThat(result.content().get(0).position()).isEqualTo(6);
-        assertThat(result.content().get(1).position()).isEqualTo(7);
+        assertThat(result.content()).extracting(RankingItemResponse::position).containsExactly(6L, 7L);
+        assertThat(result.totalElements()).isEqualTo(7);
+        assertThat(result.totalPages()).isEqualTo(2);
     }
 
     @Test
-    @DisplayName("getRanking(): lista vazia quando não há métricas para a região")
-    void getRanking_emptyContentForUnknownRegion() {
-        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
-        when(metricRepository.findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(
-                any(), any())).thenReturn(page);
+    @DisplayName("getRanking(): ordenação padrão é o ranking score da janela (DESC), desempate por modelo")
+    void getRanking_defaultSortByWindowScore() {
+        stubFilters(new PageImpl<>(Collections.emptyList()));
 
-        RankingResponse result = rankingService.getRanking("Roraima", PeriodType.CURRENT, 0, 20);
+        rank(PeriodType.LAST_7_DAYS, null, null, 0, 20);
 
-        assertThat(result.content()).isEmpty();
+        List<Sort.Order> orders = capturePageable().getSort().toList();
+        assertThat(orders).extracting(Sort.Order::getProperty).containsExactly("rankingScore7d", "id.normalizedModel");
+        assertThat(orders.get(0).getDirection()).isEqualTo(Sort.Direction.DESC);
     }
 
     @Test
-    @DisplayName("getRanking(): usa query filtrada quando city é fornecida")
-    void getRanking_usesFilteredQueryWhenCityPresent() {
-        var m1 = buildMetric("Honda Civic", "SP", new BigDecimal("8.50"));
-        var page = new PageImpl<>(List.of(m1), PageRequest.of(0, 20), 1);
+    @DisplayName("getRanking(): ordenar por dias usa a coluna da janela, com sem-venda no final")
+    void getRanking_sortByDaysUsesWindowNullsLast() {
+        stubFilters(new PageImpl<>(Collections.emptyList()));
 
-        when(metricRepository.findByFilters(eq("SP"), eq("São Paulo"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any()))
-                .thenReturn(page);
+        rank(PeriodType.LAST_30_DAYS, "days", "ASC", 0, 20);
 
-        RankingResponse result = rankingService.getRanking(
-                "SP", PeriodType.CURRENT, "São Paulo", null, null, null, null, null, null, null, null, 0, 20);
-
-        assertThat(result.content()).hasSize(1);
-        assertThat(result.content().get(0).brandModel()).isEqualTo("Honda Civic");
-        verify(metricRepository).findByFilters(eq("SP"), eq("São Paulo"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), any());
-        verify(metricRepository, never())
-                .findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(any(), any());
+        Sort.Order order = capturePageable().getSort().getOrderFor("averageDaysOnLot30d");
+        assertThat(order).isNotNull();
+        assertThat(order.getDirection()).isEqualTo(Sort.Direction.ASC);
+        assertThat(order.getNullHandling()).isEqualTo(Sort.NullHandling.NULLS_LAST);
     }
 
     @Test
-    @DisplayName("getRanking(): usa query filtrada quando search é fornecido")
-    void getRanking_usesFilteredQueryWhenSearchPresent() {
-        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList(), PageRequest.of(0, 20), 0);
-        when(metricRepository.findByFilters(eq("SP"), isNull(), eq("CIVIC"), isNull(), isNull(), isNull(), isNull(), isNull(), any()))
-                .thenReturn(page);
+    @DisplayName("getRanking(): ordenar por vendas usa o volume da janela")
+    void getRanking_sortBySalesUsesWindow() {
+        stubFilters(new PageImpl<>(Collections.emptyList()));
 
-        rankingService.getRanking("SP", PeriodType.CURRENT, null, "CIVIC", null, null, null, null, null, null, null, 0, 20);
+        rank(PeriodType.LAST_7_DAYS, "sales", "DESC", 0, 20);
 
-        verify(metricRepository).findByFilters(eq("SP"), isNull(), eq("CIVIC"), isNull(), isNull(), isNull(), isNull(), isNull(), any());
-        verify(metricRepository, never())
-                .findByIdLocationAndAverageDaysOnLotIsNotNullOrderByAverageDaysOnLotAsc(any(), any());
-    }
-
-    @Test
-    @DisplayName("getRanking(): usa query filtrada quando minDays é fornecido")
-    void getRanking_usesFilteredQueryWhenMinDaysPresent() {
-        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
-        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), eq(new BigDecimal("5")), isNull(), isNull(), isNull(), isNull(), any()))
-                .thenReturn(page);
-
-        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, new BigDecimal("5"), null, null, null, null, null, null, 0, 20);
-
-        verify(metricRepository).findByFilters(eq("SP"), isNull(), isNull(), eq(new BigDecimal("5")), isNull(), isNull(), isNull(), isNull(), any());
-    }
-
-    @Test
-    @DisplayName("getRanking(): filtra por minOffers quando fornecido")
-    void getRanking_usesFilteredQueryWhenMinOffersPresent() {
-        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
-        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), eq(5), isNull(), isNull(), any()))
-                .thenReturn(page);
-
-        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, 5, null, null, 0, 20);
-
-        verify(metricRepository).findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), eq(5), isNull(), isNull(), any());
-    }
-
-    @Test
-    @DisplayName("getRanking(): aplica ordenação por preço DESC no Pageable")
-    void getRanking_sortsByPriceDesc() {
-        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
-        var captor = ArgumentCaptor.forClass(Pageable.class);
-        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), captor.capture()))
-                .thenReturn(page);
-
-        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, "price", "DESC", 0, 20);
-
-        Pageable pageable = captor.getValue();
-        Sort.Order order = pageable.getSort().getOrderFor("avgPrice");
+        Sort.Order order = capturePageable().getSort().getOrderFor("soldLast7Days");
         assertThat(order).isNotNull();
         assertThat(order.getDirection()).isEqualTo(Sort.Direction.DESC);
     }
 
     @Test
-    @DisplayName("getRanking(): aplica ordenação por ofertas (sampleSize) ASC no Pageable")
-    void getRanking_sortsByOffersAsc() {
-        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
-        var captor = ArgumentCaptor.forClass(Pageable.class);
-        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), captor.capture()))
-                .thenReturn(page);
+    @DisplayName("getRanking(): combina cidade, busca, dias, vendas, preço, marca e ano; normaliza texto")
+    void getRanking_combinesMultipleFilters() {
+        stubFilters(new PageImpl<>(Collections.emptyList()));
 
-        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, "offers", "ASC", 0, 20);
+        rankingService.getRanking("SP", PeriodType.LAST_7_DAYS, " Campinas ", " civic ", new BigDecimal("1"),
+                new BigDecimal("30"), new BigDecimal("50000"), new BigDecimal("80000"), 2, " honda ", 2018, 2024,
+                null, null, 0, 20);
 
-        Pageable pageable = captor.getValue();
-        Sort.Order order = pageable.getSort().getOrderFor("sampleSize");
-        assertThat(order).isNotNull();
-        assertThat(order.getDirection()).isEqualTo(Sort.Direction.ASC);
+        verify(metricRepository).findByFilters(eq("SP"), eq(true), eq("Campinas"), eq("civic"),
+                eq(new BigDecimal("1")), eq(new BigDecimal("30")), eq(2),
+                eq(new BigDecimal("50000")), eq(new BigDecimal("80000")), eq("HONDA"), eq(2018), eq(2024), any());
     }
 
     @Test
-    @DisplayName("getRanking(): aplica ordenação por modelo (id.normalizedModel) ASC no Pageable")
-    void getRanking_sortsByModelAsc() {
-        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
-        var captor = ArgumentCaptor.forClass(Pageable.class);
-        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), captor.capture()))
-                .thenReturn(page);
+    @DisplayName("getRanking(): textos em branco viram null")
+    void getRanking_blankTextFiltersBecomeNull() {
+        stubFilters(new PageImpl<>(Collections.emptyList()));
 
-        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, "model", "ASC", 0, 20);
+        rankingService.getRanking("SP", PeriodType.LAST_30_DAYS, "  ", "  ", null, null, null, null, null, "  ",
+                null, null, null, null, 0, 20);
 
-        Pageable pageable = captor.getValue();
-        Sort.Order order = pageable.getSort().getOrderFor("id.normalizedModel");
-        assertThat(order).isNotNull();
-        assertThat(order.getDirection()).isEqualTo(Sort.Direction.ASC);
-    }
-
-    @Test
-    @DisplayName("getRanking(): aplica ordenação por dias DESC no Pageable")
-    void getRanking_sortsByDaysDesc() {
-        var page = new PageImpl<ModelMarketMetric>(Collections.emptyList());
-        var captor = ArgumentCaptor.forClass(Pageable.class);
-        when(metricRepository.findByFilters(eq("SP"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), captor.capture()))
-                .thenReturn(page);
-
-        rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, "days", "DESC", 0, 20);
-
-        Pageable pageable = captor.getValue();
-        Sort.Order order = pageable.getSort().getOrderFor("averageDaysOnLot");
-        assertThat(order).isNotNull();
-        assertThat(order.getDirection()).isEqualTo(Sort.Direction.DESC);
+        verify(metricRepository).findByFilters(eq("SP"), eq(false), isNull(), isNull(), isNull(), isNull(), isNull(),
+                isNull(), isNull(), isNull(), isNull(), isNull(), any());
     }
 
     // ================================================================== //
@@ -346,7 +288,7 @@ class RankingServiceTest {
                 "Honda Civic", "SP", ListingStatus.ACTIVE)).thenReturn(listings);
         when(metricRepository.findById(any())).thenReturn(Optional.empty());
 
-        RankingDetailResponse result = rankingService.getDetail("SP", "Honda Civic");
+        RankingDetailResponse result = rankingService.getDetail("SP", "Honda Civic", PeriodType.LAST_30_DAYS);
 
         assertThat(result.avgPrice()).isEqualByComparingTo("90000.00");
         assertThat(result.minPrice()).isEqualByComparingTo("80000");
@@ -362,7 +304,7 @@ class RankingServiceTest {
                 any(), any(), any())).thenReturn(List.of(l));
         when(metricRepository.findById(any())).thenReturn(Optional.empty());
 
-        RankingDetailResponse result = rankingService.getDetail("RJ", "VW Gol");
+        RankingDetailResponse result = rankingService.getDetail("RJ", "VW Gol", PeriodType.LAST_30_DAYS);
 
         assertThat(result.listings()).hasSize(1);
         ListingSummaryResponse summary = result.listings().get(0);
@@ -385,9 +327,25 @@ class RankingServiceTest {
                 && "BH".equals(id.getLocation()))))
                 .thenReturn(Optional.of(metric));
 
-        RankingDetailResponse result = rankingService.getDetail("BH", "Fiat Uno");
+        RankingDetailResponse result = rankingService.getDetail("BH", "Fiat Uno", PeriodType.LAST_30_DAYS);
 
         assertThat(result.avgDaysOnMarket()).isEqualByComparingTo("7.50");
+    }
+
+    @Test
+    @DisplayName("getDetail(): avgDaysOnMarket usa a janela de 7 dias quando pedida")
+    void getDetail_avgDaysFromWeeklyWindow() throws Exception {
+        Listing l = buildListing("Fiat Uno", "BH", new BigDecimal("30000"), "Loja", 0, 2019);
+        ModelMarketMetric metric = buildMetric("Fiat Uno", "BH", new BigDecimal("7.50"));
+        set(metric, ModelMarketMetric.class, "averageDaysOnLot7d", new BigDecimal("3.25"));
+
+        when(listingRepository.findByNormalizedModelAndLocationAndStatusAndGhostFalseOrderByPriceAsc(
+                any(), any(), any())).thenReturn(List.of(l));
+        when(metricRepository.findById(any())).thenReturn(Optional.of(metric));
+
+        RankingDetailResponse result = rankingService.getDetail("BH", "Fiat Uno", PeriodType.LAST_7_DAYS);
+
+        assertThat(result.avgDaysOnMarket()).isEqualByComparingTo("3.25");
     }
 
     @Test
@@ -398,7 +356,7 @@ class RankingServiceTest {
                 any(), any(), any())).thenReturn(List.of(l));
         when(metricRepository.findById(any())).thenReturn(Optional.empty());
 
-        RankingDetailResponse result = rankingService.getDetail("SP", "Chevrolet Onix");
+        RankingDetailResponse result = rankingService.getDetail("SP", "Chevrolet Onix", PeriodType.LAST_30_DAYS);
 
         assertThat(result.avgDaysOnMarket()).isNull();
     }
@@ -409,7 +367,7 @@ class RankingServiceTest {
         when(listingRepository.findByNormalizedModelAndLocationAndStatusAndGhostFalseOrderByPriceAsc(
                 any(), any(), any())).thenReturn(Collections.emptyList());
 
-        assertThatThrownBy(() -> rankingService.getDetail("SP", "Modelo Inexistente"))
+        assertThatThrownBy(() -> rankingService.getDetail("SP", "Modelo Inexistente", PeriodType.LAST_30_DAYS))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("No active listings");
     }
@@ -422,8 +380,16 @@ class RankingServiceTest {
                 any(), any(), any())).thenReturn(List.of(l));
         when(metricRepository.findById(any())).thenReturn(Optional.empty());
 
-        RankingDetailResponse result = rankingService.getDetail("SP", "Toyota Corolla");
+        RankingDetailResponse result = rankingService.getDetail("SP", "Toyota Corolla", PeriodType.LAST_30_DAYS);
 
         assertThat(result.brandModel()).isEqualTo("Toyota Corolla");
+    }
+
+    @Test
+    @DisplayName("getBrands(): delega para o repositório")
+    void getBrands_delegates() {
+        when(metricRepository.findBrandsByLocation("SP")).thenReturn(List.of("FIAT", "HONDA"));
+
+        assertThat(rankingService.getBrands("SP")).containsExactly("FIAT", "HONDA");
     }
 }

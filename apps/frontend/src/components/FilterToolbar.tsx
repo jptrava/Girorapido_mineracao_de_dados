@@ -1,12 +1,14 @@
 import { useState, useRef, useEffect } from 'react';
-import type { RankingFilters, GiroFilter, PriceFilter, MinOffersFilter } from '../types';
+import type { RankingFilters, MinSalesFilter } from '../types';
 import {
-  GIRO_FILTER_LABELS,
-  PRICE_FILTER_LABELS,
-  MIN_OFFERS_LABELS,
+  MIN_SALES_LABELS,
   DEFAULT_RANKING_FILTERS,
+  PRICE_PRESETS,
+  GIRO_PRESETS,
+  YEAR_PRESETS,
 } from '../types';
 import { type QuadrantFilter, QUADRANTS } from '../utils/matrixUtils';
+import RangeFilter, { formatRange, type RangeValue } from './RangeFilter';
 
 interface FilterToolbarProps {
   filters: RankingFilters;
@@ -142,6 +144,17 @@ function FilterDropdown<T extends string>({
   );
 }
 
+const formatPrice = (v: number) =>
+  v >= 1000 ? `R$ ${(v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : `R$ ${v}`;
+const formatDays = (v: number) => `${v}d`;
+
+interface ActivePill {
+  key: string;
+  label: string;
+  onRemove: () => void;
+  className?: string;
+}
+
 export default function FilterToolbar({
   filters,
   onFiltersChange,
@@ -150,62 +163,8 @@ export default function FilterToolbar({
   onClearQuadrant,
   brands = [],
 }: FilterToolbarProps) {
-  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
-
-  function handleSearch(search: string) {
-    onFiltersChange({ ...filters, search });
-    onPageChange(0);
-  }
-
-  function handleGiroChange(giro: GiroFilter) {
-    // Ao escolher pill rápida, limpa custom days
-    onFiltersChange({ ...filters, giro, minDaysCustom: null, maxDaysCustom: null });
-    onPageChange(0);
-  }
-
-  function handlePriceChange(price: PriceFilter) {
-    // Ao escolher pill rápida, limpa custom price
-    onFiltersChange({ ...filters, price, minPriceCustom: null, maxPriceCustom: null });
-    onPageChange(0);
-  }
-
-  function handleMinOffersChange(minOffers: MinOffersFilter) {
-    onFiltersChange({ ...filters, minOffers });
-    onPageChange(0);
-  }
-
-  function handleBrandChange(brand: string) {
-    onFiltersChange({ ...filters, brand });
-    onPageChange(0);
-  }
-
-  function handleCustomRangeChange(
-    field: 'minPriceCustom' | 'maxPriceCustom' | 'minDaysCustom' | 'maxDaysCustom',
-    valStr: string
-  ) {
-    const val = valStr.trim() === '' ? null : Number(valStr);
-    const updated = { ...filters, [field]: isNaN(val as number) ? null : val };
-    // Se digitou preço manual, desmarca pill de preço
-    if (field === 'minPriceCustom' || field === 'maxPriceCustom') {
-      updated.price = 'all';
-    }
-    // Se digitou dias manual, desmarca pill de giro
-    if (field === 'minDaysCustom' || field === 'maxDaysCustom') {
-      updated.giro = 'all';
-    }
-    onFiltersChange(updated);
-    onPageChange(0);
-  }
-
-  function handleClearAdvanced() {
-    onFiltersChange({
-      ...filters,
-      brand: '',
-      minPriceCustom: null,
-      maxPriceCustom: null,
-      minDaysCustom: null,
-      maxDaysCustom: null,
-    });
+  function update(patch: Partial<RankingFilters>) {
+    onFiltersChange({ ...filters, ...patch });
     onPageChange(0);
   }
 
@@ -215,32 +174,40 @@ export default function FilterToolbar({
     onPageChange(0);
   }
 
-  const hasQuadrantActive = activeQuadrant !== 'all';
-  const hasGiroActive = filters.giro !== 'all';
-  const hasPriceActive = filters.price !== 'all';
-  const hasOffersActive = filters.minOffers !== 'all';
-  const hasBrandActive = Boolean(filters.brand && filters.brand.trim().length > 0);
-  const hasCustomPriceActive = filters.minPriceCustom != null || filters.maxPriceCustom != null;
-  const hasCustomGiroActive = filters.minDaysCustom != null || filters.maxDaysCustom != null;
-  const hasSearchActive = Boolean(filters.search && filters.search.trim().length > 0);
-  const hasSortActive = filters.sortBy !== null;
+  const price: RangeValue = { min: filters.minPrice, max: filters.maxPrice };
+  const days: RangeValue = { min: filters.minDays, max: filters.maxDays };
+  const year: RangeValue = { min: filters.minYear, max: filters.maxYear };
 
-  const hasAdvancedFilters = hasBrandActive || hasCustomPriceActive || hasCustomGiroActive;
-
-  const hasAnyFilter =
-    hasQuadrantActive ||
-    hasGiroActive ||
-    hasPriceActive ||
-    hasOffersActive ||
-    hasBrandActive ||
-    hasCustomPriceActive ||
-    hasCustomGiroActive ||
-    hasSearchActive ||
-    hasSortActive;
+  const pills: ActivePill[] = [];
+  if (activeQuadrant !== 'all' && onClearQuadrant) {
+    pills.push({
+      key: 'quadrant',
+      label: QUADRANTS[activeQuadrant].shortLabel,
+      onRemove: onClearQuadrant,
+      className: 'active-filter-pill--quadrant',
+    });
+  }
+  if (filters.city) pills.push({ key: 'city', label: `Cidade: ${filters.city}`, onRemove: () => update({ city: '' }) });
+  if (filters.brand) pills.push({ key: 'brand', label: `Marca: ${filters.brand}`, onRemove: () => update({ brand: '' }) });
+  if (formatRange(price)) {
+    pills.push({ key: 'price', label: `Preço: ${formatRange(price, formatPrice)}`, onRemove: () => update({ minPrice: null, maxPrice: null }) });
+  }
+  if (formatRange(days)) {
+    pills.push({ key: 'days', label: `Giro: ${formatRange(days, formatDays)}`, onRemove: () => update({ minDays: null, maxDays: null }) });
+  }
+  if (formatRange(year)) {
+    pills.push({ key: 'year', label: `Ano: ${formatRange(year)}`, onRemove: () => update({ minYear: null, maxYear: null }) });
+  }
+  if (filters.minSales !== 'all') {
+    pills.push({ key: 'sales', label: `Vendas: ${MIN_SALES_LABELS[filters.minSales]}`, onRemove: () => update({ minSales: 'all' }) });
+  }
+  if (filters.search.trim()) pills.push({ key: 'search', label: `Busca: "${filters.search}"`, onRemove: () => update({ search: '' }) });
+  if (filters.sortBy) {
+    pills.push({ key: 'sort', label: `Ordenado (${filters.sortDirection})`, onRemove: () => update({ sortBy: null, sortDirection: null }) });
+  }
 
   return (
     <div className="filter-toolbar">
-      {/* Linha 1: Campo de busca + Dropdowns de filtro rápidos + Botão Avançado */}
       <div className="filter-toolbar__row">
         <div className="filter-toolbar__search">
           <span className="filter-toolbar__search-icon" aria-hidden="true">
@@ -254,14 +221,14 @@ export default function FilterToolbar({
             className="filter-toolbar__search-input"
             placeholder="Buscar modelo..."
             value={filters.search}
-            onChange={(e) => handleSearch(e.target.value)}
+            onChange={(e) => update({ search: e.target.value })}
             aria-label="Buscar modelo"
           />
           {filters.search && (
             <button
               type="button"
               className="filter-toolbar__search-clear"
-              onClick={() => handleSearch('')}
+              onClick={() => update({ search: '' })}
               aria-label="Limpar busca"
             >
               ✕
@@ -270,277 +237,75 @@ export default function FilterToolbar({
         </div>
 
         <div className="filter-toolbar__dropdowns">
-          <FilterDropdown
-            label="Giro"
-            value={filters.giro}
-            options={['all', 'fast', 'normal', 'slow'] as GiroFilter[]}
-            labels={GIRO_FILTER_LABELS}
-            onChange={handleGiroChange}
-          />
+          <select
+            className={`filter-toolbar__select ${filters.brand ? 'filter-toolbar__select--active' : ''}`}
+            value={filters.brand}
+            onChange={(e) => update({ brand: e.target.value })}
+            aria-label="Marca"
+          >
+            <option value="">Todas as marcas</option>
+            {brands.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
 
-          <FilterDropdown
+          <RangeFilter
             label="Preço"
-            value={filters.price}
-            options={['all', 'economy', 'mid', 'premium'] as PriceFilter[]}
-            labels={PRICE_FILTER_LABELS}
-            onChange={handlePriceChange}
+            unit="R$"
+            value={price}
+            presets={PRICE_PRESETS}
+            onChange={({ min, max }) => update({ minPrice: min, maxPrice: max })}
+            format={formatPrice}
+            step={5000}
           />
 
-          <FilterDropdown
-            label="Ofertas"
-            value={filters.minOffers}
-            options={['all', 'min5', 'min10'] as MinOffersFilter[]}
-            labels={MIN_OFFERS_LABELS}
-            onChange={handleMinOffersChange}
+          <RangeFilter
+            label="Giro"
+            unit="dias"
+            value={days}
+            presets={GIRO_PRESETS}
+            onChange={({ min, max }) => update({ minDays: min, maxDays: max })}
+            format={formatDays}
+          />
+
+          <RangeFilter
+            label="Ano"
+            value={year}
+            presets={YEAR_PRESETS}
+            onChange={({ min, max }) => update({ minYear: min, maxYear: max })}
             align="right"
           />
 
-          <button
-            type="button"
-            className={`btn-advanced-toggle ${isAdvancedOpen ? 'btn-advanced-toggle--active' : ''} ${hasAdvancedFilters ? 'btn-advanced-toggle--has-filters' : ''}`}
-            onClick={() => setIsAdvancedOpen((prev) => !prev)}
-            aria-expanded={isAdvancedOpen}
-            title="Abrir filtros avançados e personalizados"
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-            </svg>
-            <span>Filtros Livres</span>
-            {hasAdvancedFilters && <span className="btn-advanced-toggle__dot" />}
-          </button>
+          <FilterDropdown
+            label="Vendas"
+            value={filters.minSales}
+            options={['all', 'min5', 'min10'] as MinSalesFilter[]}
+            labels={MIN_SALES_LABELS}
+            onChange={(minSales) => update({ minSales })}
+            align="right"
+          />
         </div>
       </div>
 
-      {/* Gaveta de Filtros Avançados / Personalizados */}
-      {isAdvancedOpen && (
-        <div className="filter-advanced-drawer">
-          <div className="filter-advanced-drawer__grid">
-            {/* Seletor de Marca / Montadora */}
-            <div className="filter-advanced-field">
-              <label htmlFor="filter-brand-select" className="filter-advanced-label">
-                Marca / Montadora
-              </label>
-              <select
-                id="filter-brand-select"
-                className="filter-advanced-select"
-                value={filters.brand}
-                onChange={(e) => handleBrandChange(e.target.value)}
-              >
-                <option value="">Todas as Marcas</option>
-                {brands.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Faixa de Preço Livre */}
-            <div className="filter-advanced-field">
-              <label className="filter-advanced-label">Preço Médio (R$)</label>
-              <div className="filter-advanced-range">
-                <input
-                  type="number"
-                  placeholder="Min"
-                  className="filter-advanced-input"
-                  value={filters.minPriceCustom ?? ''}
-                  onChange={(e) => handleCustomRangeChange('minPriceCustom', e.target.value)}
-                  step={5000}
-                  min={0}
-                  aria-label="Preço mínimo em reais"
-                />
-                <span className="filter-advanced-range-separator">até</span>
-                <input
-                  type="number"
-                  placeholder="Max"
-                  className="filter-advanced-input"
-                  value={filters.maxPriceCustom ?? ''}
-                  onChange={(e) => handleCustomRangeChange('maxPriceCustom', e.target.value)}
-                  step={5000}
-                  min={0}
-                  aria-label="Preço máximo em reais"
-                />
-              </div>
-            </div>
-
-            {/* Faixa de Tempo de Pátio / Giro Livre */}
-            <div className="filter-advanced-field">
-              <label className="filter-advanced-label">Tempo no Pátio (Dias)</label>
-              <div className="filter-advanced-range">
-                <input
-                  type="number"
-                  placeholder="Min"
-                  className="filter-advanced-input"
-                  value={filters.minDaysCustom ?? ''}
-                  onChange={(e) => handleCustomRangeChange('minDaysCustom', e.target.value)}
-                  step={1}
-                  min={0}
-                  aria-label="Mínimo de dias no pátio"
-                />
-                <span className="filter-advanced-range-separator">até</span>
-                <input
-                  type="number"
-                  placeholder="Max"
-                  className="filter-advanced-input"
-                  value={filters.maxDaysCustom ?? ''}
-                  onChange={(e) => handleCustomRangeChange('maxDaysCustom', e.target.value)}
-                  step={1}
-                  min={0}
-                  aria-label="Máximo de dias no pátio"
-                />
-              </div>
-            </div>
-          </div>
-
-          {hasAdvancedFilters && (
-            <div className="filter-advanced-drawer__footer">
-              <button
-                type="button"
-                className="btn-clear-advanced"
-                onClick={handleClearAdvanced}
-              >
-                Limpar filtros livres
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Linha 2: Pills de filtros ativos + botão limpar */}
-      {hasAnyFilter && (
+      {pills.length > 0 && (
         <div className="filter-toolbar__active">
           <span className="filter-toolbar__active-title">Filtros ativos:</span>
 
-          {hasQuadrantActive && onClearQuadrant && (
-            <div className="active-filter-pill active-filter-pill--quadrant">
-              <span>{QUADRANTS[activeQuadrant].shortLabel}</span>
+          {pills.map((pill) => (
+            <div key={pill.key} className={`active-filter-pill ${pill.className ?? ''}`}>
+              <span>{pill.label}</span>
               <button
                 type="button"
                 className="active-filter-pill__remove"
-                onClick={onClearQuadrant}
-                aria-label="Remover filtro de quadrante"
+                onClick={pill.onRemove}
+                aria-label={`Remover filtro ${pill.label}`}
               >
                 ✕
               </button>
             </div>
-          )}
-
-          {hasBrandActive && (
-            <div className="active-filter-pill">
-              <span>Marca: {filters.brand}</span>
-              <button
-                type="button"
-                className="active-filter-pill__remove"
-                onClick={() => handleBrandChange('')}
-                aria-label="Remover filtro de marca"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          {hasCustomPriceActive ? (
-            <div className="active-filter-pill">
-              <span>
-                Preço: R$ {filters.minPriceCustom ? Number(filters.minPriceCustom).toLocaleString('pt-BR') : '0'} –{' '}
-                {filters.maxPriceCustom ? Number(filters.maxPriceCustom).toLocaleString('pt-BR') : 'ilimitado'}
-              </span>
-              <button
-                type="button"
-                className="active-filter-pill__remove"
-                onClick={() => onFiltersChange({ ...filters, minPriceCustom: null, maxPriceCustom: null })}
-                aria-label="Remover filtro de preço customizado"
-              >
-                ✕
-              </button>
-            </div>
-          ) : (
-            hasPriceActive && (
-              <div className="active-filter-pill">
-                <span>Preço: {PRICE_FILTER_LABELS[filters.price]}</span>
-                <button
-                  type="button"
-                  className="active-filter-pill__remove"
-                  onClick={() => handlePriceChange('all')}
-                  aria-label="Remover filtro de preço"
-                >
-                  ✕
-                </button>
-              </div>
-            )
-          )}
-
-          {hasCustomGiroActive ? (
-            <div className="active-filter-pill">
-              <span>
-                Giro: {filters.minDaysCustom ?? 0}d – {filters.maxDaysCustom ? `${filters.maxDaysCustom}d` : 'ilimitado'}
-              </span>
-              <button
-                type="button"
-                className="active-filter-pill__remove"
-                onClick={() => onFiltersChange({ ...filters, minDaysCustom: null, maxDaysCustom: null })}
-                aria-label="Remover filtro de giro customizado"
-              >
-                ✕
-              </button>
-            </div>
-          ) : (
-            hasGiroActive && (
-              <div className="active-filter-pill">
-                <span>Giro: {GIRO_FILTER_LABELS[filters.giro]}</span>
-                <button
-                  type="button"
-                  className="active-filter-pill__remove"
-                  onClick={() => handleGiroChange('all')}
-                  aria-label="Remover filtro de giro"
-                >
-                  ✕
-                </button>
-              </div>
-            )
-          )}
-
-          {hasOffersActive && (
-            <div className="active-filter-pill">
-              <span>Ofertas: {MIN_OFFERS_LABELS[filters.minOffers]}</span>
-              <button
-                type="button"
-                className="active-filter-pill__remove"
-                onClick={() => handleMinOffersChange('all')}
-                aria-label="Remover filtro de ofertas"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          {hasSearchActive && (
-            <div className="active-filter-pill">
-              <span>Busca: "{filters.search}"</span>
-              <button
-                type="button"
-                className="active-filter-pill__remove"
-                onClick={() => handleSearch('')}
-                aria-label="Remover termo de busca"
-              >
-                ✕
-              </button>
-            </div>
-          )}
-
-          {hasSortActive && (
-            <div className="active-filter-pill">
-              <span>Ordenado ({filters.sortDirection})</span>
-              <button
-                type="button"
-                className="active-filter-pill__remove"
-                onClick={() => onFiltersChange({ ...filters, sortBy: null, sortDirection: null })}
-                aria-label="Remover ordenação"
-              >
-                ✕
-              </button>
-            </div>
-          )}
+          ))}
 
           <button
             type="button"
@@ -559,4 +324,3 @@ export default function FilterToolbar({
     </div>
   );
 }
-

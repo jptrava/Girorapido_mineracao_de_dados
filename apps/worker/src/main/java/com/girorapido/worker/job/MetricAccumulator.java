@@ -12,25 +12,29 @@ import java.math.RoundingMode;
  *
  * <p><b>Métricas acumuladas:</b>
  * <ul>
- *   <li>Listings ativos e vendidos (7d, 30d)</li>
- *   <li>Dias de pátio (para cálculo de média de tempo de venda)</li>
- *   <li>Preço (para cálculo de preço médio de mercado)</li>
+ *   <li>Listings ativos</li>
+ *   <li>Vendas e dias de pátio por janela móvel ({@link #last7Days()}, {@link #last30Days()}) —
+ *       vendas fora da janela não entram, então a média não carrega histórico antigo</li>
+ *   <li>Preço (ativos + vendidos na janela de 30d) para o preço médio de mercado</li>
  * </ul>
  *
  * <p>Classe package-private — visível apenas dentro do pacote {@code job}.
  */
 class MetricAccumulator {
 
-    // --- Contadores de listings ---
+    /**
+     * Constante de suavização no denominador do ranking score.
+     * Valor 5 foi escolhido empiricamente: baixo o suficiente para não achatar
+     * o ranking, alto o suficiente para evitar sensibilidade a outliers
+     * (um carro vendido em 1 dia não domina o ranking).
+     */
+    static final BigDecimal SMOOTHING_CONSTANT = new BigDecimal("5");
+
     private int activeListingsCount;
-    private int soldLast7Days;
-    private int soldLast30Days;
 
-    // --- Acumuladores de dias de pátio ---
-    private double totalDaysOnLot;
-    private int soldWithDaysOnLot;
+    private final SalesWindow last7Days = new SalesWindow();
+    private final SalesWindow last30Days = new SalesWindow();
 
-    // --- Acumuladores de preço ---
     private BigDecimal totalPrice = BigDecimal.ZERO;
     private int priceCount;
 
@@ -42,25 +46,8 @@ class MetricAccumulator {
         activeListingsCount++;
     }
 
-    void incrementSoldLast7Days() {
-        soldLast7Days++;
-    }
-
-    void incrementSoldLast30Days() {
-        soldLast30Days++;
-    }
-
     /**
-     * Acumula dias de pátio de um listing vendido.
-     * Incrementa também o contador de amostras ({@link #sampleSize()}).
-     */
-    void addDaysOnLot(double days) {
-        totalDaysOnLot += days;
-        soldWithDaysOnLot++;
-    }
-
-    /**
-     * Acumula o preço de um listing (ativo ou vendido, desde que não-ghost).
+     * Acumula o preço de um listing (ativo ou vendido na janela, desde que não-ghost).
      * Usado para calcular o preço médio de mercado do modelo.
      */
     void addPrice(BigDecimal price) {
@@ -77,37 +64,16 @@ class MetricAccumulator {
         return activeListingsCount;
     }
 
-    int soldLast7Days() {
-        return soldLast7Days;
+    SalesWindow last7Days() {
+        return last7Days;
     }
 
-    int soldLast30Days() {
-        return soldLast30Days;
-    }
-
-    /**
-     * Número de amostras válidas usadas no cálculo de dias de pátio.
-     * Indica a confiabilidade estatística da métrica {@link #averageDaysOnLot()}.
-     */
-    int sampleSize() {
-        return soldWithDaysOnLot;
+    SalesWindow last30Days() {
+        return last30Days;
     }
 
     /**
-     * Média de dias de pátio arredondada para 2 casas decimais.
-     *
-     * @return média ou {@code null} se nenhum listing vendido contribuiu
-     */
-    BigDecimal averageDaysOnLot() {
-        if (soldWithDaysOnLot == 0) {
-            return null;
-        }
-        return BigDecimal.valueOf(totalDaysOnLot / soldWithDaysOnLot)
-                .setScale(2, RoundingMode.HALF_UP);
-    }
-
-    /**
-     * Preço médio de mercado do modelo (baseado em todos os listings não-ghost).
+     * Preço médio de mercado do modelo.
      *
      * @return preço médio com 2 casas decimais ou {@code null} se sem dados de preço
      */
@@ -116,5 +82,48 @@ class MetricAccumulator {
             return null;
         }
         return totalPrice.divide(BigDecimal.valueOf(priceCount), 2, RoundingMode.HALF_UP);
+    }
+
+    /** Vendas e dias de pátio dentro de uma janela móvel. */
+    static class SalesWindow {
+
+        private int sold;
+        private double totalDaysOnLot;
+
+        void addSale(double daysOnLot) {
+            sold++;
+            totalDaysOnLot += daysOnLot;
+        }
+
+        int sold() {
+            return sold;
+        }
+
+        /**
+         * Média de dias de pátio arredondada para 2 casas decimais.
+         *
+         * @return média ou {@code null} se não houve venda na janela
+         */
+        BigDecimal averageDaysOnLot() {
+            if (sold == 0) {
+                return null;
+            }
+            return BigDecimal.valueOf(totalDaysOnLot / sold).setScale(2, RoundingMode.HALF_UP);
+        }
+
+        /**
+         * Premia maior volume e menor tempo de pátio na janela:
+         * <pre>
+         *   score = vendas / (média de dias de pátio + 5)
+         * </pre>
+         * Sem vendas na janela, o score é 0.
+         */
+        BigDecimal rankingScore() {
+            if (sold == 0) {
+                return BigDecimal.ZERO.setScale(4);
+            }
+            return BigDecimal.valueOf(sold)
+                    .divide(averageDaysOnLot().add(SMOOTHING_CONSTANT), 4, RoundingMode.HALF_UP);
+        }
     }
 }

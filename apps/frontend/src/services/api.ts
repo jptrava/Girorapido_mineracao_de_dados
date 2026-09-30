@@ -117,121 +117,44 @@ export function logout(): void {
 
 /* ── Ranking Endpoints ────────────────────────────────────── */
 
-/**
- * Traduz o filtro de giro (pills) para os parâmetros minDays/maxDays da API.
- */
-function resolveGiroParams(giro: RankingFilters['giro']): {
-  minDays?: number;
-  maxDays?: number;
-} {
-  switch (giro) {
-    case 'fast':   return { minDays: 0, maxDays: 15 };
-    case 'normal': return { minDays: 16, maxDays: 30 };
-    case 'slow':   return { minDays: 31 };
-    default:       return {};
-  }
-}
+const MIN_SALES: Record<RankingFilters['minSales'], number | undefined> = {
+  all: undefined,
+  min5: 5,
+  min10: 10,
+};
 
-/**
- * Traduz o filtro de preço (pills) para os parâmetros minPrice/maxPrice da API.
- */
-function resolvePriceParams(price: RankingFilters['price']): {
-  minPrice?: number;
-  maxPrice?: number;
-} {
-  switch (price) {
-    case 'economy': return { maxPrice: 80000 };
-    case 'mid':     return { minPrice: 80000, maxPrice: 140000 };
-    case 'premium': return { minPrice: 140000 };
-    default:        return {};
-  }
-}
-
-/**
- * Traduz o filtro de amostra mínima para o parâmetro minOffers da API.
- */
-function resolveMinOffers(minOffers: RankingFilters['minOffers']): number | undefined {
-  switch (minOffers) {
-    case 'min5':  return 5;
-    case 'min10': return 10;
-    default:      return undefined;
-  }
+/** Converte os filtros da UI nos query params de GET /ranking, omitindo os vazios. */
+export function toRankingParams(filters: RankingFilters): Record<string, string | number> {
+  const params: Record<string, string | number | null | undefined> = {
+    city: filters.city.trim(),
+    brand: filters.brand,
+    search: filters.search.trim(),
+    minDays: filters.minDays,
+    maxDays: filters.maxDays,
+    minPrice: filters.minPrice,
+    maxPrice: filters.maxPrice,
+    minYear: filters.minYear,
+    maxYear: filters.maxYear,
+    minSales: MIN_SALES[filters.minSales],
+    sortBy: filters.sortBy,
+    sortDirection: filters.sortDirection,
+  };
+  return Object.fromEntries(
+    Object.entries(params).filter(([, v]) => v != null && v !== '')
+  ) as Record<string, string | number>;
 }
 
 export async function getRanking(
   region: string,
-  period: PeriodType = 'CURRENT',
+  period: PeriodType = 'LAST_30_DAYS',
   page: number = 0,
   size: number = 20,
-  filters?: Partial<RankingFilters>,
-  city?: string
+  filters: RankingFilters
 ): Promise<RankingResponse> {
-  const giroParams  = resolveGiroParams(filters?.giro ?? 'all');
-  const priceParams = resolvePriceParams(filters?.price ?? 'all');
-  const minOffers   = resolveMinOffers(filters?.minOffers ?? 'all');
-
-  // Custom numeric ranges take precedence over preset pills
-  const finalMinDays = filters?.minDaysCustom != null ? filters.minDaysCustom : giroParams.minDays;
-  const finalMaxDays = filters?.maxDaysCustom != null ? filters.maxDaysCustom : giroParams.maxDays;
-  const finalMinPrice = filters?.minPriceCustom != null ? filters.minPriceCustom : priceParams.minPrice;
-  const finalMaxPrice = filters?.maxPriceCustom != null ? filters.maxPriceCustom : priceParams.maxPrice;
-
   const { data } = await api.get<RankingResponse>('/ranking', {
-    params: {
-      region,
-      period,
-      page,
-      size,
-      ...(city               && { city }),
-      ...(filters?.brand     && { brand: filters.brand }),
-      ...(filters?.search    && { search: filters.search }),
-      ...(finalMinDays !== undefined && { minDays: finalMinDays }),
-      ...(finalMaxDays !== undefined && { maxDays: finalMaxDays }),
-      ...(finalMinPrice !== undefined && { minPrice: finalMinPrice }),
-      ...(finalMaxPrice !== undefined && { maxPrice: finalMaxPrice }),
-      ...(minOffers !== undefined && { minOffers }),
-      ...(filters?.sortBy    && { sortBy: filters.sortBy }),
-      ...(filters?.sortDirection && { sortDirection: filters.sortDirection }),
-    },
+    params: { region, period, page, size, ...toRankingParams(filters) },
   });
   return data;
-}
-
-export async function getRankingOverview(
-  region: string,
-  period: PeriodType = 'CURRENT',
-  filters?: Partial<RankingFilters>,
-  city?: string
-): Promise<import('../types').RankingOverviewResponse | null> {
-  const giroParams  = resolveGiroParams(filters?.giro ?? 'all');
-  const priceParams = resolvePriceParams(filters?.price ?? 'all');
-  const minOffers   = resolveMinOffers(filters?.minOffers ?? 'all');
-
-  const finalMinDays = filters?.minDaysCustom != null ? filters.minDaysCustom : giroParams.minDays;
-  const finalMaxDays = filters?.maxDaysCustom != null ? filters.maxDaysCustom : giroParams.maxDays;
-  const finalMinPrice = filters?.minPriceCustom != null ? filters.minPriceCustom : priceParams.minPrice;
-  const finalMaxPrice = filters?.maxPriceCustom != null ? filters.maxPriceCustom : priceParams.maxPrice;
-
-  try {
-    const { data } = await api.get<import('../types').RankingOverviewResponse>('/ranking/overview', {
-      params: {
-        region,
-        period,
-        ...(city               && { city }),
-        ...(filters?.brand     && { brand: filters.brand }),
-        ...(filters?.search    && { search: filters.search }),
-        ...(finalMinDays !== undefined && { minDays: finalMinDays }),
-        ...(finalMaxDays !== undefined && { maxDays: finalMaxDays }),
-        ...(finalMinPrice !== undefined && { minPrice: finalMinPrice }),
-        ...(finalMaxPrice !== undefined && { maxPrice: finalMaxPrice }),
-        ...(minOffers !== undefined && { minOffers }),
-      },
-    });
-    return data;
-  } catch {
-    // Graceful fallback se o backend ainda estiver implementando o endpoint
-    return null;
-  }
 }
 
 export async function getBrands(region?: string): Promise<string[]> {
@@ -250,10 +173,11 @@ export async function getBrands(region?: string): Promise<string[]> {
 
 export async function getRankingDetail(
   region: string,
-  model: string
+  model: string,
+  period: PeriodType
 ): Promise<RankingDetail> {
   const { data } = await api.get<RankingDetail>('/ranking/details', {
-    params: { region, model },
+    params: { region, model, period },
   });
   return data;
 }

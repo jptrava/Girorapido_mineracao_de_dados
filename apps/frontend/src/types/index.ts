@@ -26,8 +26,10 @@ export interface RegisterResponse {
 export interface RankingItem {
   position: number;
   brandModel: string;
-  avgDaysOnMarket: number;
-  sampleSize: number | null;
+  /** Média de dias de pátio das vendas na janela; null quando não houve venda. */
+  avgDaysOnMarket: number | null;
+  /** Unidades vendidas na janela selecionada. */
+  salesVolume: number;
   avgPrice: number | null;
 }
 
@@ -61,54 +63,77 @@ export interface RankingDetail {
 
 /* ── Filter Types ─────────────────────────────────────────── */
 
-export type PeriodType = 'CURRENT' | 'THIS_WEEK' | 'THIS_MONTH';
+/** Janela móvel das métricas de giro (calculadas pelo Worker a partir das vendas). */
+export type PeriodType = 'LAST_30_DAYS' | 'LAST_7_DAYS';
 
 /* ── Ranking Filter Types ─────────────────────────────────── */
 
-/** Filtro de giro/tempo de pátio (pills). */
-export type GiroFilter = 'all' | 'fast' | 'normal' | 'slow';
-
-/** Filtro de faixa de preço (tíquete médio). */
-export type PriceFilter = 'all' | 'economy' | 'mid' | 'premium';
-
-/** Filtro de amostra mínima. */
-export type MinOffersFilter = 'all' | 'min5' | 'min10';
+/** Filtro de mínimo de vendas na janela. */
+export type MinSalesFilter = 'all' | 'min5' | 'min10';
 
 /** Colunas ordenáveis da tabela. */
-export type SortColumn = 'days' | 'price' | 'offers' | 'model';
+export type SortColumn = 'days' | 'price' | 'sales' | 'model';
 
 /** Direção de ordenação. */
 export type SortDirection = 'ASC' | 'DESC' | null;
 
-/** Objeto consolidado de todos os filtros de ranking. */
+/** Objeto consolidado de todos os filtros de ranking. Faixas usam null para "sem limite". */
 export interface RankingFilters {
-  giro: GiroFilter;
-  price: PriceFilter;
-  minOffers: MinOffersFilter;
   search: string;
   brand: string;
-  minDaysCustom?: number | null;
-  maxDaysCustom?: number | null;
-  minPriceCustom?: number | null;
-  maxPriceCustom?: number | null;
+  city: string;
+  minPrice: number | null;
+  maxPrice: number | null;
+  minDays: number | null;
+  maxDays: number | null;
+  minYear: number | null;
+  maxYear: number | null;
+  minSales: MinSalesFilter;
   sortBy: SortColumn | null;
   sortDirection: SortDirection;
 }
 
 /** Valor padrão dos filtros. */
 export const DEFAULT_RANKING_FILTERS: RankingFilters = {
-  giro: 'all',
-  price: 'all',
-  minOffers: 'all',
   search: '',
   brand: '',
-  minDaysCustom: null,
-  maxDaysCustom: null,
-  minPriceCustom: null,
-  maxPriceCustom: null,
+  city: '',
+  minPrice: null,
+  maxPrice: null,
+  minDays: null,
+  maxDays: null,
+  minYear: null,
+  maxYear: null,
+  minSales: 'all',
   sortBy: null,
   sortDirection: null,
 };
+
+/** Atalho de 1 clique que preenche os dois lados de uma faixa. */
+export interface RangePreset {
+  label: string;
+  min: number | null;
+  max: number | null;
+}
+
+export const PRICE_PRESETS: RangePreset[] = [
+  { label: 'Até R$ 50 mil', min: null, max: 50000 },
+  { label: 'R$ 50k – 80k', min: 50000, max: 80000 },
+  { label: 'R$ 80k – 120k', min: 80000, max: 120000 },
+  { label: 'Acima de R$ 120k', min: 120000, max: null },
+];
+
+export const GIRO_PRESETS: RangePreset[] = [
+  { label: 'Alta Saída (até 15d)', min: null, max: 15 },
+  { label: 'Giro Regular (16–30d)', min: 16, max: 30 },
+  { label: 'Giro Lento (> 30d)', min: 31, max: null },
+];
+
+export const YEAR_PRESETS: RangePreset[] = [
+  { label: '2022 ou mais novo', min: 2022, max: null },
+  { label: '2019 – 2021', min: 2019, max: 2021 },
+  { label: 'Até 2018', min: null, max: 2018 },
+];
 
 /* ── Overview & Analytics Types ───────────────────────────── */
 
@@ -155,7 +180,9 @@ export const COMMON_BRANDS: string[] = [
   'MERCEDES-BENZ',
 ];
 
-/** Rótulos das pills de giro. */
+/** Faixas de giro (usado nos rótulos de status da landing page). */
+export type GiroFilter = 'all' | 'fast' | 'normal' | 'slow';
+
 export const GIRO_FILTER_LABELS: Record<GiroFilter, string> = {
   all: 'Todos',
   fast: 'Alta Saída',
@@ -163,19 +190,11 @@ export const GIRO_FILTER_LABELS: Record<GiroFilter, string> = {
   slow: 'Giro Lento',
 };
 
-/** Rótulos das pills de preço. */
-export const PRICE_FILTER_LABELS: Record<PriceFilter, string> = {
-  all: 'Todos',
-  economy: 'Econômicos',
-  mid: 'Intermediários',
-  premium: 'Premium / SUVs',
-};
-
-/** Rótulos das pills de ofertas mínimas. */
-export const MIN_OFFERS_LABELS: Record<MinOffersFilter, string> = {
+/** Rótulos das opções de mínimo de vendas. */
+export const MIN_SALES_LABELS: Record<MinSalesFilter, string> = {
   all: 'Qualquer qtd.',
-  min5: '≥ 5 ofertas',
-  min10: '≥ 10 ofertas',
+  min5: '≥ 5 vendas',
+  min10: '≥ 10 vendas',
 };
 
 export interface BrazilianState {
@@ -214,8 +233,7 @@ export const BRAZILIAN_STATES: BrazilianState[] = [
 ];
 
 export const PERIOD_LABELS: Record<PeriodType, string> = {
-  CURRENT: 'Atual (30 dias)',
-  THIS_WEEK: 'Esta Semana',
-  THIS_MONTH: 'Este Mês',
+  LAST_30_DAYS: 'Últimos 30 Dias',
+  LAST_7_DAYS: 'Últimos 7 Dias',
 };
 

@@ -26,7 +26,9 @@ public class RankingController {
     @Operation(
             summary = "Listar ranking",
             description = """
-                    Retorna a listagem paginada do ranking de veículos por região e período.
+                    Retorna a listagem paginada do ranking de veículos por região e janela (últimos 30 ou 7 dias).
+                    Sem `sortBy`, ordena pelo ranking score da janela (menor tempo de pátio + maior volume);
+                    modelos sem venda na janela ficam no final.
                     Todos os filtros além de `region` são opcionais e acumuláveis.
                     A paginação é resolvida no banco (server-side), garantindo que `search` busque
                     em todos os registros, não apenas nos da página atual.
@@ -37,8 +39,8 @@ public class RankingController {
             @Parameter(description = "Sigla da região/UF dos anúncios (ex: SP, RJ, MG)", example = "SP", required = true)
             @RequestParam String region,
 
-            @Parameter(description = "Período das métricas", example = "CURRENT")
-            @RequestParam(defaultValue = "CURRENT") PeriodType period,
+            @Parameter(description = "Janela das métricas: LAST_30_DAYS ou LAST_7_DAYS", example = "LAST_30_DAYS")
+            @RequestParam(defaultValue = "LAST_30_DAYS") PeriodType period,
 
             @Parameter(description = "Cidade específica dentro da região (ex: São Paulo, Campinas)", example = "São Paulo")
             @RequestParam(required = false) String city,
@@ -58,10 +60,19 @@ public class RankingController {
             @Parameter(description = "Preço máximo dos anúncios (em R$)", example = "150000")
             @RequestParam(required = false) BigDecimal maxPrice,
 
-            @Parameter(description = "Quantidade mínima de anúncios monitorados (sample_size ≥ N)", example = "5")
-            @RequestParam(required = false) Integer minOffers,
+            @Parameter(description = "Mínimo de vendas na janela", example = "5")
+            @RequestParam(required = false) Integer minSales,
 
-            @Parameter(description = "Coluna de ordenação: days | price | offers | model", example = "days")
+            @Parameter(description = "Marca/montadora (ex: HONDA, FIAT)", example = "HONDA")
+            @RequestParam(required = false) String brand,
+
+            @Parameter(description = "Ano mínimo do veículo (há anúncio ativo a partir deste ano)", example = "2018")
+            @RequestParam(required = false) Integer minYear,
+
+            @Parameter(description = "Ano máximo do veículo (há anúncio ativo até este ano)", example = "2024")
+            @RequestParam(required = false) Integer maxYear,
+
+            @Parameter(description = "Coluna de ordenação: days | sales | price | model (padrão: ranking score da janela)", example = "days")
             @RequestParam(required = false) String sortBy,
 
             @Parameter(description = "Direção de ordenação: ASC ou DESC", example = "ASC")
@@ -82,7 +93,10 @@ public class RankingController {
                 maxDays,
                 minPrice,
                 maxPrice,
-                minOffers,
+                minSales,
+                brand,
+                minYear,
+                maxYear,
                 sortBy,
                 sortDirection,
                 page,
@@ -100,11 +114,15 @@ public class RankingController {
             @RequestParam String region,
 
             @Parameter(description = "Modelo normalizado do veículo (ex: HONDA CIVIC, ONIX)", example = "HONDA CIVIC", required = true)
-            @RequestParam String model
+            @RequestParam String model,
+
+            @Parameter(description = "Janela do tempo médio de pátio: LAST_30_DAYS ou LAST_7_DAYS", example = "LAST_30_DAYS")
+            @RequestParam(defaultValue = "LAST_30_DAYS") PeriodType period
     ) {
         return rankingService.getDetail(
                 region,
-                model
+                model,
+                period
         );
     }
 
@@ -123,5 +141,17 @@ public class RankingController {
             @RequestParam String region
     ) {
         return rankingService.getCities(region);
+    }
+
+    @Operation(
+            summary = "Marcas disponíveis por região",
+            description = "Retorna as marcas do catálogo que possuem métricas na UF informada. Ex: [\"FIAT\", \"HONDA\"]"
+    )
+    @GetMapping("/brands")
+    public List<String> getBrands(
+            @Parameter(description = "Sigla da região/UF (ex: SP, RJ, MG)", example = "SP", required = true)
+            @RequestParam String region
+    ) {
+        return rankingService.getBrands(region);
     }
 }

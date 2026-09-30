@@ -15,8 +15,11 @@ public class ModelMarketMetric {
     @EmbeddedId
     private ModelMarketMetricId id;
 
-    @Column(name = "average_days_on_lot", precision = 10, scale = 2)
-    private BigDecimal averageDaysOnLot;
+    @Column(name = "average_days_on_lot_7d", precision = 10, scale = 2)
+    private BigDecimal averageDaysOnLot7d;
+
+    @Column(name = "average_days_on_lot_30d", precision = 10, scale = 2)
+    private BigDecimal averageDaysOnLot30d;
 
     @Column(name = "active_listings_count", nullable = false)
     private Integer activeListingsCount;
@@ -27,11 +30,11 @@ public class ModelMarketMetric {
     @Column(name = "sold_last_30_days", nullable = false)
     private Integer soldLast30Days;
 
-    @Column(name = "ranking_score", precision = 12, scale = 4)
-    private BigDecimal rankingScore;
+    @Column(name = "ranking_score_7d", precision = 12, scale = 4)
+    private BigDecimal rankingScore7d;
 
-    @Column(name = "sample_size")
-    private Integer sampleSize;
+    @Column(name = "ranking_score_30d", precision = 12, scale = 4)
+    private BigDecimal rankingScore30d;
 
     @Column(name = "avg_price", precision = 12, scale = 2)
     private BigDecimal avgPrice;
@@ -40,12 +43,13 @@ public class ModelMarketMetric {
     private Instant updatedAt;
 
     public ModelMarketMetricId getId()        { return id; }
-    public BigDecimal getAverageDaysOnLot()   { return averageDaysOnLot; }
+    public BigDecimal getAverageDaysOnLot7d() { return averageDaysOnLot7d; }
+    public BigDecimal getAverageDaysOnLot30d(){ return averageDaysOnLot30d; }
     public Integer getActiveListingsCount()   { return activeListingsCount; }
     public Integer getSoldLast7Days()         { return soldLast7Days; }
     public Integer getSoldLast30Days()        { return soldLast30Days; }
-    public BigDecimal getRankingScore()       { return rankingScore; }
-    public Integer getSampleSize()            { return sampleSize; }
+    public BigDecimal getRankingScore7d()     { return rankingScore7d; }
+    public BigDecimal getRankingScore30d()    { return rankingScore30d; }
     public BigDecimal getAvgPrice()           { return avgPrice; }
     public Instant getUpdatedAt()             { return updatedAt; }
 }

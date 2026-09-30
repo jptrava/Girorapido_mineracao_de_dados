@@ -49,14 +49,14 @@ class RankingControllerTest {
     @DisplayName("getRanking(): chamada direta ao método delega para o RankingService com filtros nulos")
     void getRanking_directMethodCall() {
         var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
-        when(rankingService.getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, null, null, 0, 20))
+        when(rankingService.getRanking("SP", PeriodType.LAST_30_DAYS, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20))
                 .thenReturn(response);
 
         RankingResponse result = rankingController.getRanking(
-                "SP", PeriodType.CURRENT, null, null, null, null, null, null, null, null, null, 0, 20);
+                "SP", PeriodType.LAST_30_DAYS, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20);
 
         assertThat(result).isSameAs(response);
-        verify(rankingService).getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, null, null, 0, 20);
+        verify(rankingService).getRanking("SP", PeriodType.LAST_30_DAYS, null, null, null, null, null, null, null, null, null, null, null, null, 0, 20);
     }
 
     @Test
@@ -67,7 +67,7 @@ class RankingControllerTest {
         );
         var response = new RankingResponse(items, 0, 20, 1, 1);
 
-        when(rankingService.getRanking(eq("São Paulo"), any(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
+        when(rankingService.getRanking(eq("São Paulo"), any(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(response);
 
         mockMvc.perform(get("/ranking")
@@ -87,12 +87,12 @@ class RankingControllerTest {
     void getRanking_viaMockMvc_customParameters() throws Exception {
         var response = new RankingResponse(Collections.emptyList(), 2, 10, 50, 5);
 
-        when(rankingService.getRanking(eq("RJ"), eq(PeriodType.THIS_MONTH), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(2), eq(10)))
+        when(rankingService.getRanking(eq("RJ"), eq(PeriodType.LAST_7_DAYS), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(2), eq(10)))
                 .thenReturn(response);
 
         mockMvc.perform(get("/ranking")
                         .param("region", "RJ")
-                        .param("period", "THIS_MONTH")
+                        .param("period", "LAST_7_DAYS")
                         .param("page", "2")
                         .param("size", "10"))
                 .andExpect(status().isOk())
@@ -105,7 +105,7 @@ class RankingControllerTest {
     void getRanking_viaMockMvc_withCityFilter() throws Exception {
         var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
 
-        when(rankingService.getRanking(eq("SP"), any(), eq("São Paulo"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
+        when(rankingService.getRanking(eq("SP"), any(), eq("São Paulo"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(response);
 
         mockMvc.perform(get("/ranking")
@@ -113,7 +113,7 @@ class RankingControllerTest {
                         .param("city", "São Paulo"))
                 .andExpect(status().isOk());
 
-        verify(rankingService).getRanking("SP", PeriodType.CURRENT, "São Paulo", null, null, null, null, null, null, null, null, 0, 20);
+        verify(rankingService).getRanking("SP", PeriodType.LAST_30_DAYS, "São Paulo", null, null, null, null, null, null, null, null, null, null, null, 0, 20);
     }
 
     @Test
@@ -121,7 +121,7 @@ class RankingControllerTest {
     void getRanking_viaMockMvc_withSearchFilter() throws Exception {
         var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
 
-        when(rankingService.getRanking(eq("SP"), any(), isNull(), eq("CIVIC"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
+        when(rankingService.getRanking(eq("SP"), any(), isNull(), eq("CIVIC"), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(response);
 
         mockMvc.perform(get("/ranking")
@@ -129,7 +129,7 @@ class RankingControllerTest {
                         .param("search", "CIVIC"))
                 .andExpect(status().isOk());
 
-        verify(rankingService).getRanking("SP", PeriodType.CURRENT, null, "CIVIC", null, null, null, null, null, null, null, 0, 20);
+        verify(rankingService).getRanking("SP", PeriodType.LAST_30_DAYS, null, "CIVIC", null, null, null, null, null, null, null, null, null, null, 0, 20);
     }
 
     @Test
@@ -138,7 +138,7 @@ class RankingControllerTest {
         var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
 
         when(rankingService.getRanking(eq("SP"), any(), isNull(), isNull(), isNull(), isNull(),
-                eq(new BigDecimal("30000")), eq(new BigDecimal("150000")), isNull(), isNull(), isNull(), eq(0), eq(20)))
+                eq(new BigDecimal("30000")), eq(new BigDecimal("150000")), isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(response);
 
         mockMvc.perform(get("/ranking")
@@ -149,20 +149,20 @@ class RankingControllerTest {
     }
 
     @Test
-    @DisplayName("GET /ranking: filtra por amostra mínima de ofertas (minOffers)")
+    @DisplayName("GET /ranking: filtra por mínimo de vendas na janela (minSales)")
     void getRanking_viaMockMvc_withMinOffers() throws Exception {
         var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
 
         when(rankingService.getRanking(eq("SP"), any(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), eq(5), isNull(), isNull(), eq(0), eq(20)))
+                isNull(), isNull(), eq(5), isNull(), isNull(), isNull(), isNull(), isNull(), eq(0), eq(20)))
                 .thenReturn(response);
 
         mockMvc.perform(get("/ranking")
                         .param("region", "SP")
-                        .param("minOffers", "5"))
+                        .param("minSales", "5"))
                 .andExpect(status().isOk());
 
-        verify(rankingService).getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, 5, null, null, 0, 20);
+        verify(rankingService).getRanking("SP", PeriodType.LAST_30_DAYS, null, null, null, null, null, null, 5, null, null, null, null, null, 0, 20);
     }
 
     @Test
@@ -171,7 +171,7 @@ class RankingControllerTest {
         var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
 
         when(rankingService.getRanking(eq("SP"), any(), isNull(), isNull(), isNull(), isNull(),
-                isNull(), isNull(), isNull(), eq("price"), eq("DESC"), eq(0), eq(20)))
+                isNull(), isNull(), isNull(), isNull(), isNull(), isNull(), eq("price"), eq("DESC"), eq(0), eq(20)))
                 .thenReturn(response);
 
         mockMvc.perform(get("/ranking")
@@ -180,7 +180,7 @@ class RankingControllerTest {
                         .param("sortDirection", "DESC"))
                 .andExpect(status().isOk());
 
-        verify(rankingService).getRanking("SP", PeriodType.CURRENT, null, null, null, null, null, null, null, "price", "DESC", 0, 20);
+        verify(rankingService).getRanking("SP", PeriodType.LAST_30_DAYS, null, null, null, null, null, null, null, null, null, null, "price", "DESC", 0, 20);
     }
 
     @Test
@@ -190,14 +190,14 @@ class RankingControllerTest {
 
         when(rankingService.getRanking(
                 eq("SP"),
-                eq(PeriodType.CURRENT),
+                eq(PeriodType.LAST_30_DAYS),
                 eq("Campinas"),
                 eq("civic"),
                 eq(new BigDecimal("0")),
                 eq(new BigDecimal("15")),
                 isNull(),
                 eq(new BigDecimal("80000")),
-                eq(5),
+                eq(5), isNull(), isNull(), isNull(),
                 eq("days"),
                 eq("ASC"),
                 eq(0),
@@ -211,7 +211,7 @@ class RankingControllerTest {
                         .param("minDays", "0")
                         .param("maxDays", "15")
                         .param("maxPrice", "80000")
-                        .param("minOffers", "5")
+                        .param("minSales", "5")
                         .param("sortBy", "days")
                         .param("sortDirection", "ASC")
                         .param("page", "0")
@@ -220,14 +220,14 @@ class RankingControllerTest {
 
         verify(rankingService).getRanking(
                 "SP",
-                PeriodType.CURRENT,
+                PeriodType.LAST_30_DAYS,
                 "Campinas",
                 "civic",
                 new BigDecimal("0"),
                 new BigDecimal("15"),
                 null,
                 new BigDecimal("80000"),
-                5,
+                5, null, null, null,
                 "days",
                 "ASC",
                 0,
@@ -289,12 +289,12 @@ class RankingControllerTest {
                 "Honda Civic", new BigDecimal("8.50"), new BigDecimal("90000.00"),
                 new BigDecimal("80000.00"), new BigDecimal("100000.00"), 5, Collections.emptyList()
         );
-        when(rankingService.getDetail("SP", "Honda Civic")).thenReturn(detailResponse);
+        when(rankingService.getDetail("SP", "Honda Civic", PeriodType.LAST_30_DAYS)).thenReturn(detailResponse);
 
-        RankingDetailResponse result = rankingController.getRankingDetail("SP", "Honda Civic");
+        RankingDetailResponse result = rankingController.getRankingDetail("SP", "Honda Civic", PeriodType.LAST_30_DAYS);
 
         assertThat(result).isSameAs(detailResponse);
-        verify(rankingService).getDetail("SP", "Honda Civic");
+        verify(rankingService).getDetail("SP", "Honda Civic", PeriodType.LAST_30_DAYS);
     }
 
     @Test
@@ -308,7 +308,7 @@ class RankingControllerTest {
                 new BigDecimal("85000.00"), new BigDecimal("95000.00"), 1, listings
         );
 
-        when(rankingService.getDetail("SP", "Toyota Corolla")).thenReturn(detailResponse);
+        when(rankingService.getDetail("SP", "Toyota Corolla", PeriodType.LAST_30_DAYS)).thenReturn(detailResponse);
 
         mockMvc.perform(get("/ranking/details")
                         .param("region", "SP")
@@ -324,7 +324,7 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.listings[0].mileage").value(25000))
                 .andExpect(jsonPath("$.listings[0].vehicleYear").value(2021));
 
-        verify(rankingService).getDetail("SP", "Toyota Corolla");
+        verify(rankingService).getDetail("SP", "Toyota Corolla", PeriodType.LAST_30_DAYS);
     }
 
     @Test
@@ -336,6 +336,51 @@ class RankingControllerTest {
 
         mockMvc.perform(get("/ranking/details")
                         .param("model", "Honda Civic"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("GET /ranking: repassa brand, minYear e maxYear junto com os demais filtros")
+    void getRanking_viaMockMvc_withBrandAndYearFilters() throws Exception {
+        var response = new RankingResponse(Collections.emptyList(), 0, 20, 0, 0);
+        when(rankingService.getRanking(eq("SP"), any(), eq("Campinas"), isNull(), isNull(), isNull(),
+                eq(new BigDecimal("50000")), isNull(), isNull(), eq("HONDA"), eq(2018), eq(2024),
+                isNull(), isNull(), eq(0), eq(20)))
+                .thenReturn(response);
+
+        mockMvc.perform(get("/ranking")
+                        .param("region", "SP")
+                        .param("city", "Campinas")
+                        .param("minPrice", "50000")
+                        .param("brand", "HONDA")
+                        .param("minYear", "2018")
+                        .param("maxYear", "2024"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("GET /ranking/brands: retorna marcas da região")
+    void getBrands_viaMockMvc() throws Exception {
+        when(rankingService.getBrands("SP")).thenReturn(List.of("FIAT", "HONDA"));
+
+        mockMvc.perform(get("/ranking/brands").param("region", "SP"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]").value("FIAT"))
+                .andExpect(jsonPath("$[1]").value("HONDA"));
+    }
+
+    @Test
+    @DisplayName("GET /ranking: período antigo (CURRENT) ou parâmetro inválido retornam 400, não 500")
+    void getRanking_invalidParams_returnBadRequest() throws Exception {
+        MockMvc withAdvice = MockMvcBuilders.standaloneSetup(rankingController)
+                .setControllerAdvice(new com.girorapido.api.config.GlobalExceptionHandler())
+                .build();
+
+        withAdvice.perform(get("/ranking").param("region", "SP").param("period", "CURRENT"))
+                .andExpect(status().isBadRequest());
+        withAdvice.perform(get("/ranking").param("region", "SP").param("minPrice", "abc"))
+                .andExpect(status().isBadRequest());
+        withAdvice.perform(get("/ranking"))
                 .andExpect(status().isBadRequest());
     }
 }

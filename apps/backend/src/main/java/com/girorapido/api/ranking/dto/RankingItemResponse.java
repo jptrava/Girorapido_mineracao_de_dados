@@ -6,6 +6,6 @@ public record RankingItemResponse(
         long position,
         String brandModel,
         BigDecimal avgDaysOnMarket,
-        Integer sampleSize,
+        Integer salesVolume,
         BigDecimal avgPrice
 ) {}
