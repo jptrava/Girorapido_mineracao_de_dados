@@ -53,7 +53,9 @@ export async function sendToRedis(
         "mileage", vehicle.odometer ? String(vehicle.odometer) : "",
         "vehicleYear", vehicle.yearModel ? String(vehicle.yearModel) : "",
         "originalUrl", vehicle.url || "",
-        "publishedAt", vehicle.publishedAt || ""
+        "publishedAt", vehicle.publishedAt || "",
+        "version", vehicle.version || "",
+        "transmission", vehicle.transmission || ""
       );
     }
 

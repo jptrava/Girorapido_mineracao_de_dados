@@ -55,13 +55,14 @@ public class VehicleNormalizer {
      * Aliases de marcas comuns no mercado BR.
      * Aplicados durante a limpeza, antes do matching.
      */
-    private static final Map<String, String> BRAND_ALIASES = Map.of(
-            "vw",     "volkswagen",
-            "gm",     "chevrolet",
-            "mb",     "mercedes benz",
-            "mercedesbenz", "mercedes benz",
-            "t-cross", "tcross",
-            "t cross", "tcross"
+    private static final Map<String, String> BRAND_ALIASES = Map.ofEntries(
+            Map.entry("vw",     "volkswagen"),
+            Map.entry("gm",     "chevrolet"),
+            Map.entry("mb",     "mercedes benz"),
+            Map.entry("mercedesbenz", "mercedes benz"),
+            Map.entry("mercedes",     "mercedes benz"),
+            Map.entry("t-cross", "tcross"),
+            Map.entry("t cross", "tcross")
     );
 
     /**
@@ -74,32 +75,46 @@ public class VehicleNormalizer {
             // Combustível
             "flex", "gnv", "gasolina", "etanol", "diesel", "hibrido", "eletrico",
             // Transmissão
-            "manual", "automatico", "automatica", "cvt", "dsg",
+            "manual", "automatico", "automatica", "cvt", "dsg", "xtronic",
             // Carroceria
             "sedan", "hatch", "suv", "pickup", "furgao", "coupe", "cabine",
             // Portas
             "2p", "3p", "4p", "5p",
             // Turbo/aspiração
-            "turbo", "aspirado", "biturbo",
-            // Trims Chevrolet
+            "turbo", "aspirado", "biturbo", "tsi", "16v", "8v",
+            // Trims genéricos (que não são parte do nome do modelo)
             "lt", "ltz", "ls", "premier", "advantage", "elite",
-            // Trims Volkswagen
             "trend", "comfortline", "highline", "trendline", "sportline",
-            // Trims Fiat
             "drive", "volcano", "opening", "precision", "impetus",
-            // Trims Ford
             "titanium", "se", "sel", "st",
-            // Trims Hyundai/Kia
-            "hb", "smart", "comfort",
-            // Trims Honda
+            "smart", "comfort", "confort",
             "exl", "touring", "sport",
+            "gts", "gti", "griffe", "active", "pack",
             // Gerações VW Gol (ex: G6, G7)
             "g3", "g4", "g5", "g6", "g7",
             // Status do anúncio
             "novo", "usado", "seminovo", "revisado", "blindado", "oportuno",
             // Palavras genéricas
-            "carro", "veiculo", "veículo", "completo", "extra"
+            "carro", "veiculo", "completo", "extra", "portas", "aut", "mec",
+            // Parte de versão/motor que vem junto
+            "cd", "srv", "srx", "xrx", "xre", "xrs", "dlx", "gls", "gl",
+            "plus"
     );
+
+    /**
+     * Padrão para detectar tokens que são anos (4 dígitos, 1950-2099) ou cilindradas (1-2 dígitos).
+     * Tokens numéricos que casam com nomes de modelo conhecidos (ex: 2008) são protegidos via {@link #MODEL_NUMBERS}.
+     */
+    private static final java.util.regex.Pattern YEAR_PATTERN =
+            java.util.regex.Pattern.compile("^(19|20)\\d{2}$");
+    private static final java.util.regex.Pattern DISPLACEMENT_PATTERN =
+            java.util.regex.Pattern.compile("^\\d{1,2}$");
+
+    /**
+     * Tokens numéricos protegidos que correspondem a nomes de modelos de mercado
+     * (não devem ser removidos como ano ou cilindrada).
+     */
+    private static final Set<String> MODEL_NUMBERS = Set.of("208", "2008", "3008", "5008", "03");
 
     private final VehicleModelRepository vehicleModelRepository;
 
@@ -125,7 +140,11 @@ public class VehicleNormalizer {
         }
 
         this.catalog = models.stream()
-                .map(m -> new CatalogEntry(m.getNormalized(), clean(m.getNormalized())))
+                .map(m -> new CatalogEntry(
+                        m.getNormalized(),
+                        clean(m.getNormalized()),
+                        clean(m.getModel())
+                ))
                 .toList();
 
         logger.info("VehicleNormalizer: catálogo carregado com {} modelos.", catalog.size());
@@ -164,20 +183,34 @@ public class VehicleNormalizer {
             return UNCLASSIFIED;
         }
 
-        // Fase 1 — match exato (fast path, sem custo de fuzzy)
+        // Fase 1 — match exato contra marca + modelo canônico
         for (CatalogEntry entry : catalog) {
-            if (entry.cleaned().equals(cleaned)) {
-                logger.debug("VehicleNormalizer: match exato '{}' → '{}'", rawModel, entry.normalized());
+            if (entry.cleanedFull().equals(cleaned)) {
+                logger.debug("VehicleNormalizer: match exato completo '{}' → '{}'", rawModel, entry.normalized());
                 return entry.normalized();
             }
         }
 
-        // Fase 2 — match fuzzy com score combinado
+        // Fase 1b — match exato contra o nome do modelo isolado (quando o portal/anúncio omite a marca)
+        // Ordena por comprimento decrescente para que compostos ("Corolla Cross", "Onix Plus") tenham precedência
+        List<CatalogEntry> sortedByModelLen = catalog.stream()
+                .sorted((e1, e2) -> Integer.compare(e2.cleanedModel().length(), e1.cleanedModel().length()))
+                .toList();
+        for (CatalogEntry entry : sortedByModelLen) {
+            if (entry.cleanedModel().equals(cleaned)) {
+                logger.debug("VehicleNormalizer: match exato modelo '{}' → '{}'", rawModel, entry.normalized());
+                return entry.normalized();
+            }
+        }
+
+        // Fase 2 — match fuzzy com score combinado (máximo entre marca+modelo e apenas modelo)
         CatalogEntry best = null;
         double bestScore  = 0.0;
 
-        for (CatalogEntry entry : catalog) {
-            double score = combinedScore(cleaned, entry.cleaned());
+        for (CatalogEntry entry : sortedByModelLen) {
+            double scoreFull = combinedScore(cleaned, entry.cleanedFull());
+            double scoreModel = combinedScore(cleaned, entry.cleanedModel());
+            double score = Math.max(scoreFull, scoreModel);
             if (score > bestScore) {
                 bestScore = score;
                 best      = entry;
@@ -215,6 +248,9 @@ public class VehicleNormalizer {
         // 3. Substituir caracteres não-alfanuméricos por espaço (preserva separação de tokens)
         step = step.replaceAll("[^a-z0-9 ]", " ");
 
+        // 3.1 Protege modelos compostos onde uma das palavras é ruído comum (ex: "onix plus")
+        step = step.replaceAll("\\bonix\\s+plus\\b", "onix_plus");
+
         // 4. Tokenizar
         List<String> tokens = new ArrayList<>(
                 Arrays.stream(step.trim().split("\\s+"))
@@ -235,10 +271,13 @@ public class VehicleNormalizer {
             }
         }
 
-        // 6. Remover tokens de ruído e tokens puramente numéricos (anos, cilindradas)
+        // 6. Remover tokens de ruído e tokens que são anos ou cilindradas.
+        //    Protege tokens em MODEL_NUMBERS (ex: "208", "2008", "3008", "03").
         return tokens.stream()
                 .filter(t -> !NOISE_TOKENS.contains(t))
-                .filter(t -> !t.matches("\\d+"))  // ex: "2018", "10" (de "1.0"), "0" (de "1.0")
+                .filter(t -> MODEL_NUMBERS.contains(t) || !YEAR_PATTERN.matcher(t).matches())
+                .filter(t -> MODEL_NUMBERS.contains(t) || !DISPLACEMENT_PATTERN.matcher(t).matches())
+                .map(t -> t.equals("onix_plus") ? "onix plus" : t)
                 .collect(Collectors.joining(" "));
     }
 
@@ -286,8 +325,9 @@ public class VehicleNormalizer {
     /**
      * Entrada do catálogo em memória.
      *
-     * @param normalized forma canônica para exibição (ex: {@code "Volkswagen Gol"})
-     * @param cleaned    forma limpa para comparação  (ex: {@code "volkswagen gol"})
+     * @param normalized   forma canônica para exibição (ex: {@code "Volkswagen Gol"})
+     * @param cleanedFull  marca + modelo limpos para comparação (ex: {@code "volkswagen gol"})
+     * @param cleanedModel apenas o modelo limpo para comparação (ex: {@code "gol"})
      */
-    private record CatalogEntry(String normalized, String cleaned) {}
+    private record CatalogEntry(String normalized, String cleanedFull, String cleanedModel) {}
 }

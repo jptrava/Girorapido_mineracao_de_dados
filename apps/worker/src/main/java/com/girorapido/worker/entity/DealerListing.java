@@ -32,6 +32,15 @@ public class DealerListing {
     @Column(length = 100)
     private String city;
 
+    @Column(name = "raw_model", length = 255)
+    private String rawModel;
+
+    @Column(length = 255)
+    private String version;
+
+    @Column(length = 30)
+    private String transmission;
+
     @Column(length = 255)
     private String store;
 
@@ -63,15 +72,19 @@ public class DealerListing {
     protected DealerListing() {
     }
 
-    public static DealerListing create(RawListingPayload payload, String normalizedModel, Instant seenAt) {
+    public static DealerListing create(RawListingPayload payload, String normalizedModel,
+                                       String rawModel, Instant seenAt) {
         DealerListing listing = new DealerListing();
 
         listing.externalId = payload.externalId();
         listing.portal = payload.portal();
         listing.normalizedModel = normalizedModel;
+        listing.rawModel = rawModel;
         listing.price = payload.price();
         listing.location = payload.location();
         listing.city = payload.city();
+        listing.version = payload.version();
+        listing.transmission = payload.transmission();
         listing.store = payload.store();
         listing.mileage = payload.mileage();
         listing.vehicleYear = payload.vehicleYear();
@@ -94,12 +107,13 @@ public class DealerListing {
                                        BigDecimal price, String location, Instant seenAt) {
         RawListingPayload payload = new RawListingPayload(
                 externalId, portal, normalizedModel, price, location, seenAt,
-                null, null, null, null, null, null, null
+                null, null, null, null, null, null, null, null, null
         );
-        return create(payload, normalizedModel, seenAt);
+        return create(payload, normalizedModel, null, seenAt);
     }
 
-    public void updateFrom(RawListingPayload payload, String normalizedModel, Instant seenAt) {
+    public void updateFrom(RawListingPayload payload, String normalizedModel,
+                           String rawModel, Instant seenAt) {
         this.normalizedModel = normalizedModel;
         this.price = payload.price();
         this.location = payload.location();
@@ -107,9 +121,12 @@ public class DealerListing {
 
         // Campos opcionais: atualiza apenas se o payload trouxer valor novo.
         // Preserva dado existente quando o scraper não envia o campo.
-        if (payload.city() != null)       this.city = payload.city();
-        if (payload.store() != null)      this.store = payload.store();
-        if (payload.mileage() != null)    this.mileage = payload.mileage();
+        if (rawModel != null)              this.rawModel = rawModel;
+        if (payload.city() != null)        this.city = payload.city();
+        if (payload.version() != null)     this.version = payload.version();
+        if (payload.transmission() != null) this.transmission = payload.transmission();
+        if (payload.store() != null)       this.store = payload.store();
+        if (payload.mileage() != null)     this.mileage = payload.mileage();
         if (payload.vehicleYear() != null) this.vehicleYear = payload.vehicleYear();
         if (payload.originalUrl() != null) this.originalUrl = payload.originalUrl();
         // TODO: No futuro, registrar a evolução de preço do anúncio em uma tabela própria (ex.: listing_price_history).
@@ -129,9 +146,12 @@ public class DealerListing {
     public String getExternalId()     { return externalId; }
     public String getPortal()         { return portal; }
     public String getNormalizedModel(){ return normalizedModel; }
+    public String getRawModel()       { return rawModel; }
     public BigDecimal getPrice()      { return price; }
     public String getLocation()       { return location; }
     public String getCity()           { return city; }
+    public String getVersion()        { return version; }
+    public String getTransmission()   { return transmission; }
     public String getStore()          { return store; }
     public Integer getMileage()       { return mileage; }
     public Integer getVehicleYear()   { return vehicleYear; }

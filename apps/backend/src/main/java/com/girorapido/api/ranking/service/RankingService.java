@@ -211,7 +211,9 @@ public class RankingService {
                                         listing.getPrice(),
                                         listing.getMileage(),
                                         listing.getVehicleYear(),
-                                        listing.getOriginalUrl()
+                                        listing.getOriginalUrl(),
+                                        listing.getVersion(),
+                                        listing.getTransmission()
                                 )
                         )
                         .toList();

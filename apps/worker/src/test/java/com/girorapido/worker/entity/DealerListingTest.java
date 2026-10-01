@@ -39,15 +39,16 @@ class DealerListingTest {
         RawListingPayload payload = new RawListingPayload(
                 "ext-full", "webmotors", "Honda Civic LXR",
                 new BigDecimal("95000.00"), "Rio de Janeiro - RJ", FIRST_SEEN,
-                "Premium Motors", 45000, 2023, "https://webmotors.com.br/civic-123", null, "Honda", "Rio de Janeiro"
+                "Premium Motors", 45000, 2023, "https://webmotors.com.br/civic-123", null, "Honda", "Rio de Janeiro",
+                "LXR 2.0 FLEXONE AUT.", "Automática"
         );
-        return DealerListing.create(payload, "HONDA CIVIC", FIRST_SEEN);
+        return DealerListing.create(payload, "HONDA CIVIC", "Honda Honda Civic LXR", FIRST_SEEN);
     }
 
     private RawListingPayload payload(String model, BigDecimal price, String location, Instant seenAt) {
         return new RawListingPayload(
                 "ext-001", "olx", model, price, location, seenAt,
-                null, null, null, null, null, null, null
+                null, null, null, null, null, null, null, null, null
         );
     }
 
@@ -127,10 +128,10 @@ class DealerListingTest {
         RawListingPayload payload = new RawListingPayload(
                 "ext-pub", "webmotors", "Honda Civic LXR",
                 new BigDecimal("95000.00"), "Rio de Janeiro - RJ", FIRST_SEEN,
-                null, null, null, null, publishedAt, null, null
+                null, null, null, null, publishedAt, null, null, null, null
         );
 
-        DealerListing listing = DealerListing.create(payload, "HONDA CIVIC", FIRST_SEEN);
+        DealerListing listing = DealerListing.create(payload, "HONDA CIVIC", "Honda Civic LXR", FIRST_SEEN);
 
         assertThat(listing.getFirstSeenAt()).isEqualTo(publishedAt);
         assertThat(listing.getLastSeenAt()).isEqualTo(FIRST_SEEN);
@@ -142,10 +143,10 @@ class DealerListingTest {
         RawListingPayload payload = new RawListingPayload(
                 "ext-nopub", "webmotors", "Honda Civic LXR",
                 new BigDecimal("95000.00"), "Rio de Janeiro - RJ", FIRST_SEEN,
-                null, null, null, null, null, null, null
+                null, null, null, null, null, null, null, null, null
         );
 
-        DealerListing listing = DealerListing.create(payload, "HONDA CIVIC", FIRST_SEEN);
+        DealerListing listing = DealerListing.create(payload, "HONDA CIVIC", "Honda Civic LXR", FIRST_SEEN);
 
         assertThat(listing.getFirstSeenAt()).isEqualTo(FIRST_SEEN);
     }
@@ -160,13 +161,8 @@ class DealerListingTest {
         DealerListing listing = newListing();
         Instant updatedAt = FIRST_SEEN.plusSeconds(86400); // +1 dia
 
-        RawListingPayload payload = new RawListingPayload(
-                "ext-001", "olx", "VW Gol 1.6",
-                new BigDecimal("37500.00"), "Campinas - SP", updatedAt,
-                null, null, null, null, null, null, null
-        );
-
-        listing.updateFrom(payload, "VW Gol 1.6", updatedAt);
+        listing.updateFrom(payload("VW Gol 1.6", new BigDecimal("37500.00"), "Campinas - SP", updatedAt),
+                "VW Gol 1.6", "VW Gol 1.6", updatedAt);
 
         assertThat(listing.getNormalizedModel()).isEqualTo("VW Gol 1.6");
         assertThat(listing.getPrice()).isEqualByComparingTo("37500.00");
@@ -181,7 +177,7 @@ class DealerListingTest {
         Instant updatedAt = FIRST_SEEN.plusSeconds(3600);
 
         listing.updateFrom(payload("VW Gol 1.6", new BigDecimal("36000.00"), "RJ", updatedAt),
-                "VW Gol 1.6", updatedAt);
+                "VW Gol 1.6", "VW Gol 1.6", updatedAt);
 
         assertThat(listing.getFirstSeenAt()).isEqualTo(FIRST_SEEN);
     }
@@ -193,7 +189,7 @@ class DealerListingTest {
         Instant updatedAt = FIRST_SEEN.plusSeconds(3600);
 
         listing.updateFrom(payload("Novo Modelo", new BigDecimal("40000.00"), "RJ", updatedAt),
-                "Novo Modelo", updatedAt);
+                "Novo Modelo", "Novo Modelo", updatedAt);
 
         assertThat(listing.getStatus()).isEqualTo(ListingStatus.ACTIVE);
     }
@@ -205,7 +201,7 @@ class DealerListingTest {
         Instant updatedAt = FIRST_SEEN.plusSeconds(3600);
 
         listing.updateFrom(payload("Novo Modelo", new BigDecimal("40000.00"), "RJ", updatedAt),
-                "Novo Modelo", updatedAt);
+                "Novo Modelo", "Novo Modelo", updatedAt);
 
         assertThat(listing.isGhost()).isFalse();
     }
@@ -220,10 +216,10 @@ class DealerListingTest {
         RawListingPayload update = new RawListingPayload(
                 "ext-full", "webmotors", "Honda Civic",
                 new BigDecimal("93000.00"), "Rio de Janeiro - RJ", updatedAt,
-                null, null, null, null, null, null, null
+                null, null, null, null, null, null, null, null, null
         );
 
-        listing.updateFrom(update, "HONDA CIVIC", updatedAt);
+        listing.updateFrom(update, "HONDA CIVIC", "Honda Civic", updatedAt);
 
         // Campos opcionais devem manter os valores anteriores
         assertThat(listing.getStore()).isEqualTo("Premium Motors");
@@ -243,10 +239,11 @@ class DealerListingTest {
         RawListingPayload update = new RawListingPayload(
                 "ext-full", "webmotors", "Honda Civic",
                 new BigDecimal("93000.00"), "Rio de Janeiro - RJ", updatedAt,
-                "Nova Loja", 48000, 2024, "https://webmotors.com.br/civic-456", null, null, "Rio de Janeiro"
+                "Nova Loja", 48000, 2024, "https://webmotors.com.br/civic-456", null, null, "Rio de Janeiro",
+                "TOURING 1.5 TURBO CVT", "Automática"
         );
 
-        listing.updateFrom(update, "HONDA CIVIC", updatedAt);
+        listing.updateFrom(update, "HONDA CIVIC", "Honda Civic", updatedAt);
 
         assertThat(listing.getStore()).isEqualTo("Nova Loja");
         assertThat(listing.getMileage()).isEqualTo(48000);

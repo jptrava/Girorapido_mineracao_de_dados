@@ -31,6 +31,15 @@ public class Listing {
     @Column(length = 100)
     private String city;
 
+    @Column(name = "raw_model", length = 255)
+    private String rawModel;
+
+    @Column(length = 255)
+    private String version;
+
+    @Column(length = 30)
+    private String transmission;
+
     @Column(length = 255)
     private String store;
 
@@ -87,6 +96,18 @@ public class Listing {
 
     public String getCity() {
         return city;
+    }
+
+    public String getRawModel() {
+        return rawModel;
+    }
+
+    public String getVersion() {
+        return version;
+    }
+
+    public String getTransmission() {
+        return transmission;
     }
 
     public String getStore() {

@@ -39,12 +39,19 @@ class VehicleNormalizerTest {
             model("Volkswagen", "Polo"),
             model("Volkswagen", "T-Cross"),
             model("Chevrolet", "Onix"),
+            model("Chevrolet", "Onix Plus"),
             model("Chevrolet", "S10"),
             model("Fiat", "Argo"),
             model("Fiat", "Strada"),
             model("Hyundai", "HB20"),
+            model("Hyundai", "HB20S"),
             model("Toyota", "Hilux"),
-            model("Honda", "Civic")
+            model("Toyota", "Corolla"),
+            model("Toyota", "Corolla Cross"),
+            model("Honda", "Civic"),
+            model("Peugeot", "208"),
+            model("Peugeot", "2008"),
+            model("Peugeot", "3008")
     );
 
     @BeforeEach
@@ -113,6 +120,18 @@ class VehicleNormalizerTest {
         }
 
         @Test
+        @DisplayName("'Hyundai HB20S comfort' deve normalizar para 'Hyundai HB20S' (não HB20)")
+        void hb20s_normalizesCorrectly() {
+            assertThat(normalizer.normalize("Hyundai HB20S comfort")).isEqualTo("Hyundai HB20S");
+        }
+
+        @Test
+        @DisplayName("'Toyota Corolla Cross XRX' deve normalizar para 'Toyota Corolla Cross' (não Corolla)")
+        void corollaCross_normalizesCorrectly() {
+            assertThat(normalizer.normalize("Toyota Corolla Cross XRX")).isEqualTo("Toyota Corolla Cross");
+        }
+
+        @Test
         @DisplayName("'hilux cd srv diesel' deve normalizar para 'Toyota Hilux'")
         void hilux_normalizes() {
             assertThat(normalizer.normalize("hilux cd srv diesel")).isEqualTo("Toyota Hilux");
@@ -122,6 +141,40 @@ class VehicleNormalizerTest {
         @DisplayName("'civic touring 1.5 turbo cvt' deve normalizar para 'Honda Civic'")
         void civic_normalizes() {
             assertThat(normalizer.normalize("civic touring 1.5 turbo cvt")).isEqualTo("Honda Civic");
+        }
+
+        @Test
+        @DisplayName("'Peugeot 208' deve normalizar para 'Peugeot 208' (não colapsar com 2008/3008)")
+        void peugeot208_normalizesCorrectly() {
+            assertThat(normalizer.normalize("Peugeot 208 Active")).isEqualTo("Peugeot 208");
+        }
+
+        @Test
+        @DisplayName("'Peugeot 2008' deve normalizar para 'Peugeot 2008'")
+        void peugeot2008_normalizesCorrectly() {
+            assertThat(normalizer.normalize("Peugeot 2008 Griffe")).isEqualTo("Peugeot 2008");
+        }
+
+        @Test
+        @DisplayName("'Peugeot 3008' deve normalizar para 'Peugeot 3008'")
+        void peugeot3008_normalizesCorrectly() {
+            assertThat(normalizer.normalize("Peugeot 3008 Griffe Pack")).isEqualTo("Peugeot 3008");
+        }
+
+        @Test
+        @DisplayName("'Chevrolet Onix Plus LTZ' deve normalizar para 'Chevrolet Onix Plus' (não Onix)")
+        void onixPlus_normalizesCorrectly() {
+            assertThat(normalizer.normalize("Chevrolet Onix Plus LTZ Turbo")).isEqualTo("Chevrolet Onix Plus");
+        }
+
+        @Test
+        @DisplayName("todos os modelos do catálogo normalizam para si mesmos")
+        void allCatalogModels_normalizeToThemselves() {
+            for (VehicleModel m : CATALOG) {
+                assertThat(normalizer.normalize(m.getNormalized()))
+                        .as("Modelo '%s' deveria normalizar para si mesmo", m.getNormalized())
+                        .isEqualTo(m.getNormalized());
+            }
         }
     }
 
@@ -206,12 +259,27 @@ class VehicleNormalizerTest {
         }
 
         @Test
-        @DisplayName("remove tokens puramente numéricos (anos e cilindradas)")
-        void clean_removesNumericTokens() {
-            // "1.0" → "1" e "0" após remoção de ponto → ambos numéricos → removidos
-            // "2019" → numérico → removido
-            String result = normalizer.clean("gol 1.0 2019");
+        @DisplayName("remove tokens puramente numéricos que são anos (4 dígitos)")
+        void clean_removesYearTokens() {
+            String result = normalizer.clean("gol 2019");
             assertThat(result).isEqualTo("gol");
+        }
+
+        @Test
+        @DisplayName("remove cilindradas (1-2 dígitos, restos de '1.0')")
+        void clean_removesDisplacementTokens() {
+            // "1.0" → "1" e "0" após remoção de ponto → 1-2 dígitos → removidos
+            String result = normalizer.clean("gol 1.0");
+            assertThat(result).isEqualTo("gol");
+        }
+
+        @Test
+        @DisplayName("preserva tokens numéricos que são nomes de modelo (208, 2008, 3008)")
+        void clean_preservesModelNameNumbers() {
+            assertThat(normalizer.clean("Peugeot 208")).isEqualTo("peugeot 208");
+            assertThat(normalizer.clean("Peugeot 2008")).isEqualTo("peugeot 2008");
+            assertThat(normalizer.clean("Peugeot 3008")).isEqualTo("peugeot 3008");
+            assertThat(normalizer.clean("GWM ORA 03")).isEqualTo("gwm ora 03");
         }
 
         @Test

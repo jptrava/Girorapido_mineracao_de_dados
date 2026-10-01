@@ -44,7 +44,8 @@ public class ListingsIngestionJob {
 
         RawListingPayload payload = deserialize(record);
 
-        String normalizedModel = vehicleNormalizer.normalize(buildRawModelText(payload));
+        String rawModelText = buildRawModelText(payload);
+        String normalizedModel = vehicleNormalizer.normalize(rawModelText);
 
         Instant seenAt = payload.seenAt();
 
@@ -53,10 +54,10 @@ public class ListingsIngestionJob {
 
         if (existingListing.isPresent()) {
             DealerListing listing = existingListing.get();
-            listing.updateFrom(payload, normalizedModel, seenAt);
+            listing.updateFrom(payload, normalizedModel, rawModelText, seenAt);
             dealerListingRepository.save(listing);
         } else {
-            DealerListing listing = DealerListing.create(payload, normalizedModel, seenAt);
+            DealerListing listing = DealerListing.create(payload, normalizedModel, rawModelText, seenAt);
             dealerListingRepository.save(listing);
         }
 
@@ -89,7 +90,9 @@ public class ListingsIngestionJob {
                 values.get("originalUrl"),
                 parseInstant(values.get("publishedAt")),
                 values.get("brand"),
-                values.get("city")
+                values.get("city"),
+                parseOptionalString(values.get("version")),
+                parseOptionalString(values.get("transmission"))
         );
     }
 
@@ -175,5 +178,13 @@ public class ListingsIngestionJob {
             logger.warn("Data inválida ignorada: '{}'", value);
             return null;
         }
+    }
+
+    /**
+     * Converte strings vazias em null para campos opcionais de texto.
+     * O scraper envia {@code ""} em vez de omitir; sem isso, o campo fica como string vazia no banco.
+     */
+    private String parseOptionalString(String value) {
+        return (value == null || value.isBlank()) ? null : value;
     }
 }

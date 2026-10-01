@@ -16,6 +16,10 @@ CREATE TABLE listings (
 
     city VARCHAR(100),
 
+    raw_model VARCHAR(255),
+    version VARCHAR(255),
+    transmission VARCHAR(30),
+
     store VARCHAR(255),
     mileage INTEGER,
     vehicle_year INTEGER,
@@ -157,6 +161,15 @@ CREATE TABLE users (
 CREATE INDEX idx_users_email
     ON users (email);
 
+
+COMMENT ON COLUMN listings.raw_model IS
+    'Texto original do modelo (brand + model) vindo do scraper, antes da normalização.';
+
+COMMENT ON COLUMN listings.version IS
+    'Versão/trim do veículo vinda do portal (ex: "1.6 COMFORT PLUS FLEX 16V AUT.").';
+
+COMMENT ON COLUMN listings.transmission IS
+    'Tipo de transmissão extraído do portal (ex: "Automática", "Manual").';
 
 COMMENT ON COLUMN listings.city IS
     'Cidade do anunciante (ex: "São Paulo", "Campinas"). Extraída do campo city do payload do Scraper.';

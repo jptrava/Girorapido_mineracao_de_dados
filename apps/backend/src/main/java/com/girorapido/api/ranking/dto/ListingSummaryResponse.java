@@ -7,6 +7,8 @@ public record ListingSummaryResponse(
         BigDecimal price,
         Integer mileage,
         Integer vehicleYear,
-        String originalUrl
+        String originalUrl,
+        String version,
+        String transmission
 ) {
 }

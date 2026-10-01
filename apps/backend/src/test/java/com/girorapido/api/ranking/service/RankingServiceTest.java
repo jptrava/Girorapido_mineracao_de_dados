@@ -83,6 +83,8 @@ class RankingServiceTest {
             set(l, Listing.class, "mileage", mileage);
             set(l, Listing.class, "vehicleYear", year);
             set(l, Listing.class, "originalUrl", "https://example.com/" + model);
+            set(l, Listing.class, "version", null);
+            set(l, Listing.class, "transmission", null);
             set(l, Listing.class, "status", ListingStatus.ACTIVE);
             set(l, Listing.class, "ghost", false);
             set(l, Listing.class, "firstSeenAt", Instant.now());
