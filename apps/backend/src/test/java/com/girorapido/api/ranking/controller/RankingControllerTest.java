@@ -301,7 +301,7 @@ class RankingControllerTest {
     @DisplayName("GET /ranking/details: retorna 200 OK com detalhes do modelo e listagens")
     void getRankingDetail_viaMockMvc() throws Exception {
         var listings = List.of(
-                new ListingSummaryResponse("Loja Carros", new BigDecimal("90000.00"), 25000, 2021, "https://url.com/1")
+                new ListingSummaryResponse("Loja Carros", new BigDecimal("90000.00"), 25000, 2021, "https://url.com/1", "2.0 XEi", "AUTOMATIC")
         );
         var detailResponse = new RankingDetailResponse(
                 "Toyota Corolla", new BigDecimal("9.20"), new BigDecimal("90000.00"),
@@ -322,7 +322,9 @@ class RankingControllerTest {
                 .andExpect(jsonPath("$.activeListingsCount").value(1))
                 .andExpect(jsonPath("$.listings[0].store").value("Loja Carros"))
                 .andExpect(jsonPath("$.listings[0].mileage").value(25000))
-                .andExpect(jsonPath("$.listings[0].vehicleYear").value(2021));
+                .andExpect(jsonPath("$.listings[0].vehicleYear").value(2021))
+                .andExpect(jsonPath("$.listings[0].version").value("2.0 XEi"))
+                .andExpect(jsonPath("$.listings[0].transmission").value("AUTOMATIC"));
 
         verify(rankingService).getDetail("SP", "Toyota Corolla", PeriodType.LAST_30_DAYS);
     }
