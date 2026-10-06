@@ -6,6 +6,7 @@ import type {
   RegisterResponse,
   RankingResponse,
   RankingDetail,
+  RankingItem,
   PeriodType,
   RankingFilters,
 } from '../types';
@@ -155,6 +156,27 @@ export async function getRanking(
     params: { region, period, page, size, ...toRankingParams(filters) },
   });
   return data;
+}
+
+// ponytail: limitado pelo catálogo vehicle_models (86 modelos); paginar se o catálogo passar disso.
+const OVERVIEW_SIZE = 200;
+
+/** Todos os modelos da região com os filtros atuais (sem paginação), para matriz e KPIs. */
+export async function getRankingOverview(
+  region: string,
+  period: PeriodType,
+  filters: RankingFilters
+): Promise<RankingItem[]> {
+  const { data } = await api.get<RankingResponse>('/ranking', {
+    params: {
+      region,
+      period,
+      page: 0,
+      size: OVERVIEW_SIZE,
+      ...toRankingParams({ ...filters, sortBy: null, sortDirection: null }),
+    },
+  });
+  return data.content;
 }
 
 export async function getBrands(region?: string): Promise<string[]> {

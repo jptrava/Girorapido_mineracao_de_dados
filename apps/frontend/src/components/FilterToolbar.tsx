@@ -8,6 +8,7 @@ import {
   YEAR_PRESETS,
 } from '../types';
 import { type QuadrantFilter, QUADRANTS } from '../utils/matrixUtils';
+import CustomSelect from './CustomSelect';
 import RangeFilter, { formatRange, rangeLabel, type RangeValue } from './RangeFilter';
 
 interface FilterToolbarProps {
@@ -237,19 +238,14 @@ export default function FilterToolbar({
         </div>
 
         <div className="filter-toolbar__dropdowns">
-          <select
-            className={`filter-toolbar__select ${filters.brand ? 'filter-toolbar__select--active' : ''}`}
+          <CustomSelect
+            variant="toolbar"
             value={filters.brand}
-            onChange={(e) => update({ brand: e.target.value })}
-            aria-label="Marca"
-          >
-            <option value="">Todas as marcas</option>
-            {brands.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
+            options={brands.map((b) => ({ value: b, label: b }))}
+            onChange={(brand) => update({ brand })}
+            allLabel="Todas as marcas"
+            ariaLabel="Marca"
+          />
 
           <RangeFilter
             label="Preço"

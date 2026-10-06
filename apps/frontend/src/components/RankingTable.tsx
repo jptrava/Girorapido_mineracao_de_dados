@@ -89,7 +89,8 @@ export default function RankingTable({
     if (!hoveredModel) return;
     const targetRow = rowRefs.current[hoveredModel];
     const container = scrollContainerRef.current;
-    if (!targetRow || !container) return;
+    // Hover vindo da própria lista: rolar move outra linha para baixo do cursor e gera loop.
+    if (!targetRow || !container || container.matches(':hover')) return;
 
     const rowRect = targetRow.getBoundingClientRect();
     const containerRect = container.getBoundingClientRect();

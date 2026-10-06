@@ -3,10 +3,11 @@ import { motion, AnimatePresence } from 'motion/react';
 import type { PeriodType, RankingItem, RankingResponse, RankingFilters } from '../types';
 import { PERIOD_LABELS, DEFAULT_RANKING_FILTERS } from '../types';
 import type { QuadrantFilter } from '../utils/matrixUtils';
-import { getRanking, getCities, getBrands } from '../services/api';
+import { getRanking, getRankingOverview, getCities, getBrands } from '../services/api';
 import Header from '../components/Header';
 import RegionFilter from '../components/RegionFilter';
 import PeriodFilter from '../components/PeriodFilter';
+import CustomSelect from '../components/CustomSelect';
 import RankingTable from '../components/RankingTable';
 import LoadingSkeleton from '../components/LoadingSkeleton';
 import DetailModal from '../components/DetailCard';
@@ -23,6 +24,8 @@ export default function Dashboard() {
   const [period, setPeriod] = useState<PeriodType>('LAST_30_DAYS');
   const [page, setPage] = useState(0);
   const [items, setItems] = useState<RankingItem[]>([]);
+  // Região inteira (todas as páginas): matriz e KPIs não podem refletir só a página da lista.
+  const [overviewItems, setOverviewItems] = useState<RankingItem[]>([]);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -56,7 +59,7 @@ export default function Dashboard() {
     getCities(region)
       .then((cities) => {
         if (isCurrent) {
-          setAvailableCities(cities || []);
+          setAvailableCities((cities || []).sort((a, b) => a.localeCompare(b, 'pt-BR')));
         }
       })
       .catch(() => {
@@ -111,6 +114,16 @@ export default function Dashboard() {
   useEffect(() => {
     void fetchRanking();
   }, [fetchRanking]);
+
+  useEffect(() => {
+    let isCurrent = true;
+    getRankingOverview(region, period, debouncedFilters)
+      .then((all) => { if (isCurrent) setOverviewItems(all); })
+      .catch(() => { if (isCurrent) setOverviewItems([]); });
+    return () => {
+      isCurrent = false;
+    };
+  }, [region, period, debouncedFilters]);
 
   const handleRegionChange = (newRegion: string) => {
     setRegion(newRegion);
@@ -177,33 +190,26 @@ export default function Dashboard() {
 
         {/* Resumo de KPIs Regionais */}
         {!initialLoading && (
-          <DashboardKpiBar items={items} totalElements={totalElements} region={region} />
+          <DashboardKpiBar items={overviewItems} totalElements={totalElements} region={region} />
         )}
 
         <div className="dashboard__filters">
           <div className="filter-bar">
             <RegionFilter value={region} onChange={handleRegionChange} />
-            <div className="region-filter-wrapper">
-              <select
-                id="city-filter"
-                className="form-select region-select"
-                value={filters.city}
-                onChange={(e) => handleCityChange(e.target.value)}
-                disabled={availableCities.length === 0}
-                aria-label="Selecionar Cidade"
-                title={availableCities.length === 0 ? `Sem anúncios com cidade informada em ${region}` : undefined}
-              >
-                <option value="">
-                  {availableCities.length === 0 ? 'Sem cidades com dados' : 'Todas as Cidades'}
-                </option>
-                {availableCities.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-              <span className="region-badge-pill">{filters.city || 'Todas'}</span>
-            </div>
+            <CustomSelect
+              value={filters.city}
+              options={availableCities.map((c) => ({ value: c, label: c }))}
+              onChange={handleCityChange}
+              allLabel={availableCities.length === 0 ? 'Sem cidades com dados' : 'Todas as cidades'}
+              disabled={availableCities.length === 0}
+              ariaLabel="Selecionar Cidade"
+              title={availableCities.length === 0 ? `Sem anúncios com cidade informada em ${region}` : undefined}
+              icon={
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6" />
+                </svg>
+              }
+            />
             <PeriodFilter value={period} onChange={handlePeriodChange} />
           </div>
 
@@ -236,7 +242,7 @@ export default function Dashboard() {
                 transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
               >
                 <OpportunityMatrix
-                  items={items}
+                  items={overviewItems}
                   region={region}
                   onSelectModel={(model) => setSelectedModel(model)}
                   activeFilter={activeQuadrant}

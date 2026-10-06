@@ -5,6 +5,7 @@ import type { RankingResponse } from '../types';
 
 const api = vi.hoisted(() => ({
   getRanking: vi.fn(),
+  getRankingOverview: vi.fn(async () => []),
   getCities: vi.fn(async () => []),
   getBrands: vi.fn(async () => []),
   getRankingDetail: vi.fn(),
