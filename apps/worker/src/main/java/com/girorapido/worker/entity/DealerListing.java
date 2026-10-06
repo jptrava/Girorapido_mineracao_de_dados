@@ -1,6 +1,7 @@
 package com.girorapido.worker.entity;
 
-import com.girorapido.worker.dto.RawListingPayload;
+import com.girorapido.worker.catalog.VehicleCatalogService.ResolvedModel;
+import com.girorapido.worker.ingestion.CanonicalListing;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -11,6 +12,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Anúncio de um portal. As transições de status seguem docs/dados.md, seção 2.8:
+ * o evento mais recente vence; evento velho não desfaz estado novo.
+ */
 @Entity
 @Table(name="listings", uniqueConstraints= { @UniqueConstraint(columnNames = {"portal", "external_id"})})
 public class DealerListing {
@@ -99,73 +104,86 @@ public class DealerListing {
     protected DealerListing() {
     }
 
-    // ponytail: create/updateFrom ainda leem o payload antigo; a ingestão é reescrita na Parte 2 de docs/dados.md.
-    public static DealerListing create(RawListingPayload payload, String normalizedModel,
-                                       String rawModel, Instant seenAt) {
+    /** Anúncio novo, visto pela primeira vez em {@code observedAt}. */
+    public static DealerListing create(String portal, String externalId, CanonicalListing canonical,
+                                       ResolvedModel resolved, Instant observedAt) {
         DealerListing listing = new DealerListing();
-
-        listing.externalId = payload.externalId();
-        listing.portal = payload.portal();
-        listing.normalizedModel = normalizedModel;
-        listing.rawModel = rawModel;
-        listing.price = payload.price();
-        listing.state = payload.location();
-        listing.city = payload.city();
-        listing.version = payload.version();
-        listing.transmission = payload.transmission();
-        listing.store = payload.store();
-        listing.mileage = payload.mileage();
-        listing.vehicleYear = payload.vehicleYear();
-        listing.originalUrl = payload.originalUrl();
-        listing.publishedAt = payload.publishedAt();
-        listing.firstSeenAt = seenAt;
-        listing.lastSeenAt = seenAt;
+        listing.portal = portal;
+        listing.externalId = externalId;
+        listing.firstSeenAt = observedAt;
+        listing.lastSeenAt = observedAt;
         listing.status = ListingStatus.ACTIVE;
-        listing.isGhost = false;
-
+        listing.publishedAt = canonical.publishedAt();
+        listing.apply(canonical, resolved);
         return listing;
     }
 
-    /**
-     * Overload de retrocompatibilidade — campos opcionais ficam null.
-     * Usado por testes de integração e código legado que não envia store/mileage/vehicleYear/originalUrl/city.
-     */
-    public static DealerListing create(String externalId, String portal, String normalizedModel,
-                                       BigDecimal price, String state, Instant seenAt) {
-        RawListingPayload payload = new RawListingPayload(
-                externalId, portal, normalizedModel, price, state, seenAt,
-                null, null, null, null, null, null, null, null, null
-        );
-        return create(payload, normalizedModel, null, seenAt);
+    /** Evento mais antigo que a última observação: não pode alterar o estado (só o backfill da publicação). */
+    public boolean isOlderThanLastSeen(Instant observedAt) {
+        return observedAt.isBefore(lastSeenAt);
     }
 
-    public void updateFrom(RawListingPayload payload, String normalizedModel,
-                           String rawModel, Instant seenAt) {
-        this.normalizedModel = normalizedModel;
-        this.price = payload.price();
-        this.state = payload.location();
-        this.lastSeenAt = seenAt;
-
-        // Campos opcionais: atualiza apenas se o payload trouxer valor novo.
-        // Preserva dado existente quando o scraper não envia o campo.
-        if (rawModel != null)              this.rawModel = rawModel;
-        if (payload.city() != null)        this.city = payload.city();
-        if (payload.version() != null)     this.version = payload.version();
-        if (payload.transmission() != null) this.transmission = payload.transmission();
-        if (payload.store() != null)       this.store = payload.store();
-        if (payload.mileage() != null)     this.mileage = payload.mileage();
-        if (payload.vehicleYear() != null) this.vehicleYear = payload.vehicleYear();
-        if (payload.originalUrl() != null) this.originalUrl = payload.originalUrl();
-        if (this.publishedAt == null && payload.publishedAt() != null) this.publishedAt = payload.publishedAt();
+    /** {@code listing.observed} mais recente que a última observação. */
+    public void observe(CanonicalListing canonical, ResolvedModel resolved, Instant observedAt) {
+        reactivateIfSoldBefore(observedAt);
+        isGhost = false;
+        apply(canonical, resolved);
+        backfillPublishedAt(canonical.publishedAt());
+        lastSeenAt = observedAt;
     }
 
-    public void markSold(Instant soldAt) {
-        this.status = ListingStatus.SOLD;
-        this.soldAt = soldAt;
+    /** {@code listing.alive}: o checker confirmou que o anúncio continua no ar. */
+    public void confirmAlive(Instant observedAt) {
+        reactivateIfSoldBefore(observedAt);
+        isGhost = false;
+        lastSeenAt = observedAt;
     }
 
-    public void markGhost() {
-        this.isGhost = true;
+    /** {@code listing.removed}: o anúncio saiu do ar. Idempotente. */
+    public void markRemoved(Instant observedAt) {
+        if (status == ListingStatus.SOLD) {
+            return;
+        }
+        status = ListingStatus.SOLD;
+        soldAt = observedAt;
+    }
+
+    /** Corrige o início do pátio quando a data de publicação chega depois. Nunca sobrescreve uma data existente. */
+    public void backfillPublishedAt(Instant candidate) {
+        if (publishedAt == null && candidate != null) {
+            publishedAt = candidate;
+        }
+    }
+
+    /** Voltou a ser visto depois de marcado como vendido: falso positivo do checker ou relistagem. */
+    private void reactivateIfSoldBefore(Instant observedAt) {
+        if (status == ListingStatus.SOLD && soldAt != null && observedAt.isAfter(soldAt)) {
+            status = ListingStatus.ACTIVE;
+            soldAt = null;
+        }
+    }
+
+    /** Copia os campos do anúncio; opcionais ausentes não apagam dado existente. */
+    private void apply(CanonicalListing c, ResolvedModel resolved) {
+        brand = resolved.brand();
+        model = resolved.model();
+        normalizedModel = resolved.normalized();
+        rawModel = c.rawModel();
+        state = c.state();
+        price = c.price();
+        if (c.vehicleYear() != null)  vehicleYear = c.vehicleYear();
+        if (c.version() != null)      version = c.version();
+        if (c.engine() != null)       engine = c.engine();
+        if (c.transmission() != null) transmission = c.transmission();
+        if (c.city() != null)         city = c.city();
+        if (c.mileage() != null)      mileage = c.mileage();
+        if (c.store() != null)        store = c.store();
+        if (c.originalUrl() != null)  originalUrl = c.originalUrl();
+        if (c.attributes() != null) {
+            Map<String, Object> merged = new HashMap<>(attributes);
+            merged.putAll(c.attributes());
+            attributes = merged;
+        }
     }
 
     public UUID getId()                       { return id; }

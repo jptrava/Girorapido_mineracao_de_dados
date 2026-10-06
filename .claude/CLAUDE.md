@@ -12,8 +12,8 @@ apps/scraper (Node 20 + TS)  --XADD-->  Redis Stream  -->  apps/worker (Java 21,
 apps/frontend (React 19 + Vite)  <--REST JSON--  apps/backend (Java 21, Spring Boot)  <-- leitura -------+
 ```
 
-- **scraper**: publica direto no Redis Stream (não passa pela API). O `checker` (`src/checker`) também atualiza `listings` direto no Postgres (marca SOLD / `last_seen_at`).
-- **worker**: consome o stream, normaliza (`processing/normalization`) e grava `listings`; `GiroEngineJob` recalcula `model_market_metrics` 2 min após subir e a cada 30 min; `ListingRemovalDetectionJob` marca vendidos.
+- **scraper**: publica direto no Redis Stream (não passa pela API), no envelope v1 (`docs/dados.md`, 2.4). O `checker` (`src/checker`) só lê o Postgres e publica `listing.alive` / `listing.removed` no stream.
+- **worker**: único escritor de `listings`. Pacotes por feature: `ingestion/` (consumer com ack + XDEL, DLQ `<stream>:dlq`, `ListingIngestionService` = pipeline fixo, `provider/` = um `ProviderAdapter` por portal), `catalog/` (catálogo aberto + fuzzy), `metrics/` (`GiroEngineJob`: um SQL que reconstrói `model_market_metrics` 2 min após subir e a cada 30 min), `maintenance/` (`GhostDetectionJob`). Novo portal = novo adapter.
 - **backend**: lê `listings`/`model_market_metrics` e escreve só `users` (cadastro/login JWT). Pacotes por feature: `api/{auth,ranking,billing}/{controller,service,repository,entity,dto}`. Arquitetura achatada: controller → service → repository. Sem Mediator/CQRS/camadas extras. `billing` está incompleto (sem endpoints).
 - **frontend**: `src/pages/Dashboard.tsx` é a tela principal; chamadas HTTP só em `src/services/api.ts`; estilos globais em `src/index.css` (tokens CSS no `:root`).
 - Não existe .NET, MongoDB, `shared/` nem `data-processing/`. Não os reintroduza.

@@ -66,6 +66,7 @@ O Postgres é a fonte de verdade. O worker é o único que escreve dados de merc
 | 11 | `published_at` separado de `first_seen_at` | Campo único | Início do pátio = `COALESCE(published_at, first_seen_at)`, mas sabemos a origem e dá para corrigir depois |
 | 12 | Manter o nome `model_market_metrics` | Renomear | Menos churn de código; o conteúdo muda mesmo assim |
 | 13 | **`active_count` = estoque atual + nova coluna `new_count`** (entradas no período) | Contar "oferta no período" (ativos + vendidos) | `active_count` continua honesto (concorrência hoje); `new_count` × `sold_count` mostra oferta vs demanda, que nenhuma coluna mostrava. A alternativa só reembalaria números existentes. Ver 1.8 |
+| 32 | **Nível modelo no read model**: linhas com `vehicle_year = 0` = todos os anos do modelo (mesma ideia de `city = ''`) | Só modelo + ano | Pedido da reunião do time (hierarquia modelo → ano → motor): o dashboard pode mostrar o modelo consolidado e expandir para os anos. Medianas não somam entre anos, então o nível modelo é calculado à parte, no mesmo SQL. Sem mudança de schema |
 
 ---
 
@@ -162,7 +163,7 @@ CREATE TABLE listing_price_history (
 -- Read model do dashboard: escrito só pelo worker
 CREATE TABLE model_market_metrics (
     normalized_model        VARCHAR(255) NOT NULL,
-    vehicle_year            INTEGER      NOT NULL,
+    vehicle_year            INTEGER      NOT NULL,                  -- 0 = todos os anos (decisão 32)
     state                   VARCHAR(2)   NOT NULL,
     city                    VARCHAR(100) NOT NULL DEFAULT '',   -- '' = UF inteira
     period_days             SMALLINT     NOT NULL,
@@ -222,6 +223,7 @@ Calculadas pelo worker para cada chave `(normalized_model, vehicle_year, state, 
 **Regras de linha:**
 
 - Linha existe se `active_count > 0` **ou** `sold_count > 0` (decisão 8). `new_count` sozinho não cria linha: toda entrada no período ou está ativa ou foi vendida no período — exceto ghosts, que ficam fora do universo.
+- Para cada modelo também é gerada a linha `vehicle_year = 0` (todos os anos), por cidade e para a UF (decisão 32).
 - Para cada cidade é gerada uma linha com `city = <cidade>`; para a UF, uma linha com `city = ''` que inclui **todos** os anúncios da UF, inclusive os sem cidade.
 - "Amostra baixa" (`sold_count < 3`) **não** vira coluna: o frontend deriva de `sold_count`.
 - Rodada substitui o read model inteiro; linhas não recalculadas são removidas (comportamento atual mantido).
@@ -273,7 +275,7 @@ Calculadas pelo worker para cada chave `(normalized_model, vehicle_year, state, 
    - Após o 1º ciclo do `GiroEngineJob`: `model_market_metrics` tem linhas `city = ''` e por cidade, para 7 e 30; nenhuma linha `NAO_CLASSIFICADO`.
    - `new_count` de 30 dias ≥ `new_count` de 7 dias na mesma chave; `active_count` igual nas duas.
    - Dashboard em http://localhost:5173: filtros de estado, cidade e período mudam os números.
-7. **Documentação**: atualizar `.claude/CLAUDE.md` (seção Banco de dados) e marcar `docs/ANALISE_RANKING_VARIANTES.md` como substituído por este documento no que diz respeito ao grão (modelo + ano).
+7. **Documentação**: atualizar `.claude/CLAUDE.md` (seção Banco de dados). O antigo `docs/ANALISE_RANKING_VARIANTES.md` (proposta da reunião do time) foi removido: este documento o substitui.
 
 ---
 
@@ -303,7 +305,7 @@ _Sem pontos em aberto na Parte 1 no momento._
 
 - `V1__initial_schema.sql` reescrito com o schema de 1.4; `clean-db.sql` e `seed.sql` atualizados.
 - Entidades: worker (`DealerListing`, `ModelMarketMetric`, `ModelMarketMetricId`, `VehicleModel`, nova `ListingPriceHistory`) e backend (`Listing`, `ModelMarketMetric`, `ModelMarketMetricId`).
-- Documentação: `.claude/CLAUDE.md` e aviso em `docs/ANALISE_RANKING_VARIANTES.md`.
+- Documentação: `.claude/CLAUDE.md` (o antigo `docs/ANALISE_RANKING_VARIANTES.md` foi removido depois, substituído por este documento).
 
 **Desvios do texto original:**
 
@@ -319,8 +321,8 @@ _Sem pontos em aberto na Parte 1 no momento._
 | Serviço | Onde | Resolvido em |
 |---|---|---|
 | Backend | `RankingService` não compila; queries JPQL de `ModelMarketMetricRepository`/`ListingRepository` usam colunas antigas | Parte 4 |
-| Worker | `GiroEngineJob` não compila (`getLocation`); upsert nativo de `ModelMarketMetricRepository` usa colunas antigas; ingestão ainda lê o payload antigo | Parte 2 |
-| Dashboard | Sem métricas até o novo `GiroEngineJob` rodar | Parte 2 |
+| Worker | ~~`GiroEngineJob` não compila; ingestão lê o payload antigo~~ | **Resolvido na Parte 2** (2.15) |
+| Dashboard | Sem dados até o backend ler o novo read model | Parte 4 |
 
 **Pendente:** passos 5 e 6 do plano 1.7 (reset do ambiente e verificação com os serviços no ar) — dependem das Partes 2 e 4.
 
@@ -583,11 +585,11 @@ row.status = SOLD; row.sold_at = observedAt
 
 ## 2.10 Métricas em SQL
 
-Implementa exatamente as definições da seção 1.5. Validado em Postgres 16 com o golden dataset abaixo.
+Implementa exatamente as definições da seção 1.5. Validado em Postgres 16 com o golden dataset abaixo. **Fonte da verdade após a implementação: `GiroEngineJob.INSERT_SQL`** (`apps/worker/.../metrics/GiroEngineJob.java`); o SQL abaixo é a mesma consulta.
 
 **Rodada = `DELETE` + `INSERT … SELECT` na mesma transação.** Como a rodada reconstrói o read model inteiro, não há upsert nem "apagar não atualizados". Leitores do backend continuam vendo a versão anterior até o `COMMIT` (MVCC) — sem janela vazia. Proteção de base vazia: **se o `INSERT` inserir 0 linhas → `ROLLBACK`**.
 
-- `GROUPING SETS ((modelo, ano, UF, cidade), (modelo, ano, UF))` gera as linhas por cidade e a linha `city = ''` da UF numa só passada.
+- `GROUPING SETS` com 4 conjuntos gera, numa só passada: modelo + ano por cidade, modelo + ano na UF (`city = ''`), modelo (todos os anos, `vehicle_year = 0`) por cidade e modelo na UF.
 - `percentile_cont(0.5)` dá as medianas; `avg` as médias; `count(*) FILTER (WHERE …)` os contadores.
 - Os dois períodos saem de um `CROSS JOIN (VALUES (7), (30))`.
 
@@ -625,7 +627,8 @@ facts AS (                                  -- 1 linha por anúncio por período
      CROSS JOIN (VALUES (7::smallint), (30::smallint)) AS p(period_days)
 ),
 agg AS (
-    SELECT normalized_model, vehicle_year, state, period_days,
+    SELECT normalized_model, state, period_days,
+           CASE WHEN GROUPING(vehicle_year) = 1 THEN 0 ELSE vehicle_year END AS vehicle_year,
            CASE WHEN GROUPING(city) = 1 THEN '' ELSE city END               AS city,
            GROUPING(city)                                                   AS is_state_row,
            MAX(brand)                                                       AS brand,
@@ -641,8 +644,10 @@ agg AS (
            percentile_cont(0.5) WITHIN GROUP (ORDER BY price) FILTER (WHERE is_sold)         AS median_price_sold
       FROM facts
      GROUP BY GROUPING SETS (
-           (normalized_model, vehicle_year, state, period_days, city),   -- linha por cidade
-           (normalized_model, vehicle_year, state, period_days)          -- linha da UF (city = '')
+           (normalized_model, vehicle_year, state, period_days, city),   -- modelo + ano + cidade
+           (normalized_model, vehicle_year, state, period_days),         -- modelo + ano, UF inteira
+           (normalized_model, state, period_days, city),                 -- modelo (todos os anos) + cidade
+           (normalized_model, state, period_days)                        -- modelo (todos os anos), UF inteira
      )
 )
 SELECT normalized_model, vehicle_year, state, city, period_days, brand,
@@ -669,7 +674,7 @@ Notas para implementação:
 - `brand` é funcionalmente dependente de `normalized_model`; `MAX` só satisfaz o `GROUP BY`.
 - Os limites de outlier (1.5) entram como condições extras no CTE `base`.
 - Volume esperado (dezenas de milhares de linhas em `base`, ×2 períodos) roda em milissegundos com os índices da 1.4. Validar com `EXPLAIN ANALYZE` na rodada real.
-- No Java: `@Transactional` + `@Modifying @Query(nativeQuery = true)` para o `DELETE` e o `INSERT`; se o `int` retornado pelo `INSERT` for 0, lançar exceção para provocar rollback.
+- No Java (implementado): `@Transactional` + `JdbcTemplate` para o `DELETE` e o `INSERT` (sem o parser de parâmetros do Hibernate, que conflita com `::`); se o `INSERT` retornar 0, `setRollbackOnly()` e log de aviso.
 
 ### Golden dataset (teste de integração do SQL)
 
@@ -707,7 +712,11 @@ Resultado esperado — **Campinas, 30 dias:**
 
 **SP (linha `city = ''`), 30 dias:** `active_count` = 3 (#1, #2, #6), `new_count` = 4 (+ #6), `median_price_active` = 50.000 (mediana de 40k, 50k, 60k), vendas iguais às de Campinas.
 
+**Nível modelo:** com um único ano no dataset, as linhas `vehicle_year = 0` são iguais às de 2017. Total: 2 períodos × 2 grãos de ano × (Campinas + UF) = 8 linhas.
+
 **Não deve existir:** linha com `city IS NULL`; nenhuma linha influenciada por #8 ou #9.
+
+Implementado em `apps/worker/src/test/.../metrics/GiroEngineJobIntegrationTest.java`.
 
 > Evite `lot_start`/`sold_at` exatamente em `now − 7d` ou `now − 30d` nas fixtures: o `now()` do teste e o da query diferem em milissegundos e o caso de borda fica instável.
 
@@ -792,6 +801,38 @@ com.girorapido.worker
    - SQL de métricas: golden dataset de 2.10.
 9. **Verificação ponta a ponta**: `npm run scrape:dry` não publica; coleta real → `XLEN` volta a ~0 após processamento; `XLEN girorapido:events:dlq` = 0; checker → anúncios SOLD aparecem nas métricas no próximo ciclo; checagens de sanidade de 2.10 retornam 0 linhas.
 
+## 2.15 Status da implementação
+
+**Implementado** (passos 1–8 do plano 2.14):
+
+- Worker reorganizado por feature (2.11): `ingestion/` (`StreamEnvelope`, `RedisStreamConsumer`, `ListingIngestionService`, `CanonicalListing`, `provider/ProviderAdapter`, `provider/WebmotorsAdapter`), `catalog/VehicleCatalogService`, `metrics/GiroEngineJob`, `maintenance/GhostDetectionJob`. Código morto removido (2.11).
+- `WebmotorsAdapter` no **escopo mínimo**: mapeamento direto, validações obrigatórias (preço, UF, marca/modelo → DLQ) e extração de motor. As demais regras da Parte 3 ficam com o dev de dados.
+- `GiroEngineJob` com o SQL de 2.10, incluindo o nível modelo (decisão 32).
+- Scraper (2.12): envelope v1, checker publicando eventos com 2ª requisição de confirmação, `detail-api.ts` sem cache de erro, `backend-output.ts` removido (e o campo `backendUrl` da configuração).
+- `jackson-databind` declarado explicitamente no `pom.xml` do worker; variáveis `GIRO_REMOVAL_INTERVAL_HOURS` / `GIRO_AUTO_MARK_SOLD_ENABLED` removidas.
+- Seed: anúncios de exemplo com `portal = 'webmotors'` (chave do adapter, igual ao que o worker grava).
+
+**Desvios do texto original:**
+
+| Item | Planejado | Implementado | Motivo |
+|---|---|---|---|
+| Reprocessamento do PEL | `XAUTOCLAIM` | `XPENDING` + `XCLAIM` (a cada 1 min, pendentes há > 5 min) | API disponível no Spring Data Redis 3.3 com contador de entregas por mensagem; mesmo efeito |
+| Cache do catálogo | Atualizado na inserção | Atualizado só **após o commit** | Rollback da ingestão deixaria no cache um modelo que não existe no banco (detectado pelos testes) |
+| Nível modelo | Fora do escopo | Linhas `vehicle_year = 0` | Decisão 32 (reunião do time) |
+
+**Testes** (`./scripts/test.sh`, 94 testes, todos passando):
+
+- `WebmotorsAdapterTest` — mapeamento, `attributes`, UF, rejeições, extração de motor.
+- `VehicleCatalogServiceTest` — fuzzy (antigo `VehicleNormalizerTest`) + catálogo aberto e canonização.
+- `ListingIngestionServiceIntegrationTest` — regras de status de 2.8 contra Postgres real.
+- `GiroEngineJobIntegrationTest` — golden dataset de 2.10, nível modelo e base vazia.
+- `RedisStreamConsumerIntegrationTest` — Redis + Postgres reais: ingestão com ack + `XDEL`, DLQ por provedor desconhecido e por envelope malformado.
+- Duas expectativas do antigo `VehicleNormalizerTest` estavam erradas **antes** desta parte (falhavam no commit `c76ccb2`): "elétrico" é token de ruído, e "ONIX PLUS LTZ" é "Onix Plus" (o próprio arquivo tinha um teste afirmando isso). Corrigidas.
+
+**Verificado à parte:** o envelope publicado pelo scraper (TypeScript) foi conferido em um Redis real — campos e formato de `observedAt` iguais aos lidos pelo worker.
+
+**Pendente:** verificação ponta a ponta com a stack no ar (passo 9) — o backend aplica as migrations e só volta a compilar na Parte 4.
+
 ---
 
 # Parte 3 — Limpeza do payload Webmotors
@@ -855,7 +896,7 @@ resolveState(payload):
 
 ## 3.4 Extração de motor (`engine`)
 
-A versão da Webmotors começa com a cilindrada (evidência em `docs/ANALISE_RANKING_VARIANTES.md`, seção 2).
+A versão da Webmotors começa com a cilindrada (evidência levantada pelo time em amostras reais do scraper: `1.3 T270 …`, `2.4 16V MULTIAIR …`, `1.0 170 TSI …`).
 
 ```
 extractEngine(version):
@@ -973,6 +1014,9 @@ E no Redis: `XRANGE girorapido:events:dlq - +` — agrupar os motivos de rejeiç
 | 29 | **Detalhe por chave completa** `(modelo, ano, UF, cidade, período)`; métricas vêm da linha do read model, anúncios limitados | Chave `(modelo, UF)` + cálculo em Java | Coerente com a linha clicada; backend só lê |
 | 30 | **Cidades e marcas lidas do read model** | `DISTINCT` em `listings` / `JOIN` no catálogo | Só oferece opção que tem dado no dashboard; consulta numa tabela pequena |
 | 31 | **Contrato do período mantido** (`LAST_7_DAYS` / `LAST_30_DAYS` → `period_days`) | Trocar para `7` / `30` na API | Menos mudança no front; o mapeamento fica num `switch` no service |
+| 33 | **Alternador "Por ano / Por modelo"**: parâmetro `level=year` (padrão, `vehicle_year <> 0`) ou `level=model` (`vehicle_year = 0`) em `/ranking` e `/ranking/overview`; tabela, matriz e KPIs seguem o mesmo nível | Linha expansível (reunião); nível modelo só no detalhe | Mantém a tabela plana modelo + ano pedida pelo produto e expõe o nível modelo da reunião com um parâmetro só; filtros e ordenação continuam iguais nos dois níveis |
+| 34 | **Detalhe com comparativo de anos**: lista os outros anos do mesmo modelo na mesma UF/cidade/período (preço mediano, giro mediano, vendas) | Só métricas + anúncios | Ideia A4 da Parte 5 sem custo: leitura direta do read model |
+| 35 | **Defaults**: matriz com top 50 por score; "amostra baixa" com `sold_count < 3`; `size ≤ 100`; detalhe com até 50 anúncios | — | Pontos de partida; ajustáveis sem mudança de contrato |
 
 **Esclarecimento da regra "backend nunca recalcula métricas":** o backend não calcula nada a partir de `listings` (vendas, dias de pátio, preços de mercado). **Agregar o read model** para o overview (somar contagens, ponderar médias) é leitura e está permitido. Medianas não são agregáveis, por isso os KPIs do overview usam médias ponderadas e dizem isso no rótulo.
 
@@ -985,6 +1029,7 @@ Todos os endpoints de `/ranking` exigem `Authorization: Bearer <jwt>`.
 | Parâmetro | Obrigatório | Aplica em |
 |---|---|---|
 | `region` | sim | `state = :region` (validado contra as 27 UFs → 400) |
+| `level` | não (padrão `year`) | `year` → `vehicle_year <> 0` (modelo + ano); `model` → `vehicle_year = 0` (todos os anos). Decisão 33. Com `level=model`, `minYear`/`maxYear` são ignorados |
 | `city` | não | `city = :city`; ausente → `city = ''` (linha da UF) |
 | `period` | não (padrão `LAST_30_DAYS`) | `period_days = 7 \| 30` |
 | `search` | não | `normalized_model ILIKE '%…%'` (escape de `% _ \` mantido) |
@@ -1069,6 +1114,8 @@ Parâmetros: `region`, `model`, `year`, `city` (opcional), `period`.
 - `metrics`: lida da linha do read model. Linha inexistente → 404.
 - `priceRange` e `listingsTotal`: um `SELECT min(price), max(price), count(*)` sobre os anúncios ativos da chave. É dado de anúncio, não métrica de mercado.
 - `listings`: os **50** mais baratos (`ORDER BY price LIMIT 50`). `daysOnLot` = idade do anúncio (`now − COALESCE(published_at, first_seen_at)`).
+- `year = 0` (nível modelo) é aceito: métricas da linha "todos os anos" e anúncios de todos os anos.
+- `otherYears` (decisão 34): linhas do mesmo modelo, UF, cidade e período com `vehicle_year <> 0`, ordenadas por ano — `vehicleYear`, `medianPriceActive`, `medianDaysOnLot`, `soldCount`, `activeCount`.
 
 ### `GET /ranking/cities` e `GET /ranking/brands`
 
@@ -1109,7 +1156,8 @@ Sem nova rota fora de `/ranking` e `/auth`: o proxy do Vite e a `location` do Ng
 | `components/RankingTable.tsx` | Linha = modelo + ano; chave `${normalizedModel}-${vehicleYear}`; colunas da decisão 27; tag "Amostra baixa" quando `soldCount < 3`; novas opções de ordenação |
 | `components/DashboardKpiBar.tsx` | Lê do overview (contagens somadas, médias ponderadas); remove o cálculo local |
 | `components/OpportunityMatrix.tsx` | Pontos vêm de `overview.matrix`; identidade modelo + ano |
-| `components/DetailCard.tsx`, `MetricCards.tsx` | Métricas da linha (médias e medianas, estoque, entradas × vendas); anúncios com versão, motor, câmbio, cidade e idade; "mostrando 50 de N" |
+| `components/DetailCard.tsx`, `MetricCards.tsx` | Métricas da linha (médias e medianas, estoque, entradas × vendas); comparativo de anos (decisão 34); anúncios com versão, motor, câmbio, cidade e idade; "mostrando 50 de N" |
+| Filtros do dashboard | Alternador "Por ano / Por modelo" (decisão 33), reaproveitando o padrão visual do `PeriodFilter` |
 | `components/FilterToolbar.tsx` | Filtro de ano passa a filtrar a linha (antes: "existe anúncio do ano"); rótulos de giro/preço indicam mediana |
 | `pages/Dashboard.tsx` | `selectedModel` vira `{ model, year }`; continuam 2 requisições por filtro (página + overview), mas o overview é pequeno |
 

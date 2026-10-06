@@ -107,9 +107,10 @@ docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
 # Simulação (não publica):
 docker compose -f infrastructure/docker-compose.prod.yml run --rm -e DRY_RUN=true scraper
 
-# Verificador de status (atualiza SOLD no banco):
+# Verificador de status (lê os ativos no banco e publica listing.alive / listing.removed no Redis Stream;
+# quem marca SOLD é o worker):
 docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
-# Simulação (não altera o banco):
+# Simulação (não publica eventos):
 docker compose -f infrastructure/docker-compose.prod.yml run --rm -e DRY_RUN=true scraper dist/checker/index.js
 ```
 

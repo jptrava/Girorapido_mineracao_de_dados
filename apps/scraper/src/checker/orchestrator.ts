@@ -1,16 +1,13 @@
 // ============================================================
 // Orquestrador de Verificação de Status dos Anúncios
+// Lê os anúncios ativos no Postgres e publica o resultado como evento no
+// Redis Stream (listing.alive / listing.removed). Quem grava é o worker.
 // ============================================================
 
-import {
-  getActiveListings,
-  updateListingSold,
-  updateListingLastSeen,
-  closeDbPool,
-  type ActiveListing,
-} from "./db.js";
-import { verifyListingUrl, type CheckResult } from "./url-verifier.js";
+import { getActiveListings, closeDbPool, type ActiveListing } from "./db.js";
+import { verifyWithConfirmation, type CheckResult } from "./url-verifier.js";
 import { getNextProxy } from "../api/webmotors-client.js";
+import { publishEvents, type StreamEvent } from "../output/redis-output.js";
 import { log } from "../utils/logger.js";
 
 export interface CheckerConfig {
@@ -19,6 +16,8 @@ export interface CheckerConfig {
   limit?: number;
   dryRun: boolean;
   proxyUrls: string[];
+  redisUrl: string | null;
+  redisStreamKey: string;
 }
 
 export interface CheckerSummary {
@@ -47,6 +46,8 @@ export function loadCheckerConfig(): CheckerConfig {
     limit: limit && !isNaN(limit) && limit > 0 ? limit : undefined,
     dryRun,
     proxyUrls,
+    redisUrl: process.env.REDIS_URL || null,
+    redisStreamKey: process.env.REDIS_STREAM_KEY || "girorapido:events",
   };
 }
 
@@ -60,6 +61,10 @@ export async function runStatusChecker(
     ...loadCheckerConfig(),
     ...(customConfig || {}),
   };
+
+  if (!config.dryRun && !config.redisUrl) {
+    throw new Error("REDIS_URL não definida: o checker publica o resultado no Redis Stream");
+  }
 
   const startTime = Date.now();
 
@@ -82,21 +87,10 @@ export async function runStatusChecker(
     await closeDbPool();
     throw err;
   }
+  await closeDbPool();
 
   const total = listings.length;
   log.info(`Encontrados ${total} anúncios ativos com URL para verificar.`);
-
-  if (total === 0) {
-    await closeDbPool();
-    return {
-      total: 0,
-      active: 0,
-      sold: 0,
-      errors: 0,
-      durationSeconds: 0,
-      dryRun: config.dryRun,
-    };
-  }
 
   let activeCount = 0;
   let soldCount = 0;
@@ -105,65 +99,52 @@ export async function runStatusChecker(
 
   for (let i = 0; i < total; i += config.concurrency) {
     const batch = listings.slice(i, i + config.concurrency);
+    const events: StreamEvent[] = [];
 
     await Promise.all(
       batch.map(async (listing) => {
         const proxyUrl = getNextProxy(config.proxyUrls);
-        const result: CheckResult = await verifyListingUrl(listing.originalUrl, {
+        const result: CheckResult = await verifyWithConfirmation(listing.originalUrl, {
           proxyUrl,
         });
 
         processed++;
+        const event = {
+          provider: listing.portal,
+          externalId: listing.externalId,
+          observedAt: new Date().toISOString(),
+        };
 
         if (result.status === "SOLD") {
           soldCount++;
+          events.push({ ...event, type: "listing.removed" });
           log.info(`[${processed}/${total}] 🛒 VENDIDO / REMOVIDO: ${listing.externalId}`, {
             url: listing.originalUrl,
             motivo: result.reason,
-            dryRun: config.dryRun,
           });
-
-          if (!config.dryRun) {
-            try {
-              await updateListingSold(listing.id, new Date());
-            } catch (err) {
-              const e = err as Error;
-              log.error(`Erro ao atualizar anúncio ${listing.id} como SOLD no banco`, {
-                error: e.message,
-              });
-            }
-          }
         } else if (result.status === "ACTIVE") {
           activeCount++;
+          events.push({ ...event, type: "listing.alive" });
           log.debug(`[${processed}/${total}] ✅ ATIVO: ${listing.externalId}`);
-
-          if (!config.dryRun) {
-            try {
-              await updateListingLastSeen(listing.id, new Date());
-            } catch (err) {
-              const e = err as Error;
-              log.error(`Erro ao atualizar heartbeat do anúncio ${listing.id}`, {
-                error: e.message,
-              });
-            }
-          }
         } else {
           errorCount++;
+          // Bloqueio ou erro de rede: não publica nada, para evitar falso positivo.
           log.warn(`[${processed}/${total}] ⚠️ ERRO/IGNORADO: ${listing.externalId}`, {
             motivo: result.reason,
             statusCode: result.statusCode,
           });
-          // Não altera o banco para evitar falsos positivos
         }
       })
     );
+
+    if (!config.dryRun) {
+      await publishEvents(events, config.redisUrl!, config.redisStreamKey);
+    }
 
     if (config.delayMs > 0 && i + config.concurrency < total) {
       await sleep(config.delayMs);
     }
   }
-
-  await closeDbPool();
 
   const durationSeconds = Number(((Date.now() - startTime) / 1000).toFixed(1));
 
