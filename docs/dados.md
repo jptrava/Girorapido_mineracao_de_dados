@@ -119,7 +119,7 @@ CREATE TABLE listings (
     engine            VARCHAR(20),                -- ex.: '1.0', '1.6'; drill-down futuro
     transmission      VARCHAR(30),
 
-    state             CHAR(2)      NOT NULL,      -- UF (antes: location)
+    state             VARCHAR(2)   NOT NULL,      -- UF (antes: location); CHECK (length(state) = 2)
     city              VARCHAR(100),
 
     price             NUMERIC(12,2) NOT NULL,     -- preço atual
@@ -163,7 +163,7 @@ CREATE TABLE listing_price_history (
 CREATE TABLE model_market_metrics (
     normalized_model        VARCHAR(255) NOT NULL,
     vehicle_year            INTEGER      NOT NULL,
-    state                   CHAR(2)      NOT NULL,
+    state                   VARCHAR(2)   NOT NULL,
     city                    VARCHAR(100) NOT NULL DEFAULT '',   -- '' = UF inteira
     period_days             SMALLINT     NOT NULL,
 
@@ -255,7 +255,7 @@ Calculadas pelo worker para cada chave `(normalized_model, vehicle_year, state, 
    - Substituir `apps/backend/src/main/resources/db/migration/V1__initial_schema.sql` pelo schema da seção 1.4.
    - Atualizar `apps/backend/scripts/clean-db.sql` para as tabelas novas.
 2. **Entidades JPA (duplicadas, `ddl-auto=validate`)**
-   - Worker: `DealerListing` (novas colunas, `location` → `state`), `ModelMarketMetric` + `ModelMarketMetricId` (nova chave e colunas), `VehicleModel` (`created_at`, deixa de ser `@Immutable`), nova `ListingPriceHistory`.
+   - Worker: `DealerListing` (novas colunas, `location` → `state`), `ModelMarketMetric` + `ModelMarketMetricId` (nova chave e colunas), `VehicleModel` (`created_at`; continua `@Immutable`, porque a escrita é `INSERT … ON CONFLICT` nativo — 2.7), nova `ListingPriceHistory`.
    - Backend: `Listing`, `ModelMarketMetric`, `ModelMarketMetricId` — detalhado na Parte 4.
 3. **Backend**: adaptação de repositórios, DTOs e endpoints ao novo schema — **Parte 4**.
 4. **Seed de dev** (`apps/backend/scripts/seed.sql`)
@@ -296,6 +296,33 @@ Calculadas pelo worker para cada chave `(normalized_model, vehicle_year, state, 
 **Decisão:** opção **C** (decisão 13). `active_count` mantém a semântica atual e entra a coluna `new_count` em `model_market_metrics`.
 
 _Sem pontos em aberto na Parte 1 no momento._
+
+## 1.9 Status da implementação
+
+**Implementado** (passos 1, 2, 4 e 7 do plano 1.7):
+
+- `V1__initial_schema.sql` reescrito com o schema de 1.4; `clean-db.sql` e `seed.sql` atualizados.
+- Entidades: worker (`DealerListing`, `ModelMarketMetric`, `ModelMarketMetricId`, `VehicleModel`, nova `ListingPriceHistory`) e backend (`Listing`, `ModelMarketMetric`, `ModelMarketMetricId`).
+- Documentação: `.claude/CLAUDE.md` e aviso em `docs/ANALISE_RANKING_VARIANTES.md`.
+
+**Desvios do texto original:**
+
+| Item | Planejado | Implementado | Motivo |
+|---|---|---|---|
+| Tipo de `state` | `CHAR(2)` | `VARCHAR(2)` + `CHECK (length(state) = 2)` | O Postgres reporta `CHAR` como `bpchar`, que o `ddl-auto=validate` do Hibernate não aceita como `String`; mesmo efeito prático |
+| `VehicleModel` | Deixa de ser `@Immutable` | Continua `@Immutable` | A escrita do catálogo aberto é `INSERT … ON CONFLICT` nativo (2.7) |
+
+**Validado:** migration + seed + SQL de métricas (2.10) executados juntos em Postgres 16 descartável — ~3.150 ativos, ~7.600 vendidos, 40 modelos no catálogo, ~14 mil linhas de histórico de preço, ~2.900 linhas de métricas por período, nenhuma linha `NAO_CLASSIFICADO`.
+
+**Quebrado até as próximas partes** (decisão: implementar a Parte 1 isolada):
+
+| Serviço | Onde | Resolvido em |
+|---|---|---|
+| Backend | `RankingService` não compila; queries JPQL de `ModelMarketMetricRepository`/`ListingRepository` usam colunas antigas | Parte 4 |
+| Worker | `GiroEngineJob` não compila (`getLocation`); upsert nativo de `ModelMarketMetricRepository` usa colunas antigas; ingestão ainda lê o payload antigo | Parte 2 |
+| Dashboard | Sem métricas até o novo `GiroEngineJob` rodar | Parte 2 |
+
+**Pendente:** passos 5 e 6 do plano 1.7 (reset do ambiente e verificação com os serviços no ar) — dependem das Partes 2 e 4.
 
 ---
 

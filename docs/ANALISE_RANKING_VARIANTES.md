@@ -1,5 +1,7 @@
 # Análise Técnica e de Negócio: Ranking por Variantes (Modelo → Ano → Motor)
 
+> **Substituído por [`docs/dados.md`](dados.md)** no que diz respeito ao grão das métricas: o ranking passa a ser por **modelo + ano** (motor fica como drill-down futuro), sem a tabela `model_variant_metrics` proposta aqui.
+>
 > **Status:** Proposta técnica aprovada  
 > **Data:** 03/10/2026  
 > **Módulos impactados:** `apps/scraper`, `apps/worker`, `apps/backend`, `apps/frontend`, banco de dados (`V2`)

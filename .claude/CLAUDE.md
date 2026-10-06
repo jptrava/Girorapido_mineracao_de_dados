@@ -23,13 +23,14 @@ apps/frontend (React 19 + Vite)  <--REST JSON--  apps/backend (Java 21, Spring B
 - Migrations Flyway **só no backend**: `apps/backend/src/main/resources/db/migration/V{n}__*.sql`. O worker tem Flyway desligado.
 - Os dois serviços usam `ddl-auto=validate`: mudou o schema → nova migration (nunca edite uma já aplicada) **e** ajuste as entidades JPA no backend e no worker (são duplicadas, não compartilhadas).
 - `model_market_metrics` é o read model do ranking; quem escreve é o worker. O backend nunca recalcula métricas.
+- Schema e definições das métricas: `docs/dados.md` (Parte 1). Tabelas: `vehicle_models` (catálogo aberto, cresce com a ingestão), `listings` (UF em `state`, extras do provedor em `attributes` JSONB), `listing_price_history`, `model_market_metrics` (chave modelo + ano + UF + cidade + `period_days`; `city = ''` é a linha da UF inteira).
 
 ## Rodando
 
 ```bash
 docker compose -f infrastructure/docker-compose.yml up -d          # postgres, redis, backend :8080, worker, frontend :5173
 docker compose -f infrastructure/docker-compose.yml up -d --build backend   # backend/worker NÃO têm hot-reload: rebuild após mudar Java
-./apps/backend/scripts/seed.sh                                     # dados de teste (listings + métricas); login admin@girorapido.com / admin1234
+./apps/backend/scripts/seed.sh                                     # dados de teste (catálogo, listings, histórico de preço; métricas vêm do worker); login admin@girorapido.com / admin1234
 ```
 
 - Frontend roda com código montado (hot-reload). Mudou `package.json`? `up -d --build -V frontend`.

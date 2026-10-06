@@ -9,6 +9,7 @@ import org.hibernate.annotations.Immutable;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+/** Read model do dashboard, escrito pelo worker (definições em docs/dados.md, seção 1.5). */
 @Entity
 @Immutable
 @Table(name = "model_market_metrics")
@@ -17,29 +18,41 @@ public class ModelMarketMetric {
     @EmbeddedId
     private ModelMarketMetricId id;
 
-    @Column(name = "average_days_on_lot_7d")
-    private BigDecimal averageDaysOnLot7d;
+    @Column(name = "brand", nullable = false)
+    private String brand;
 
-    @Column(name = "average_days_on_lot_30d")
-    private BigDecimal averageDaysOnLot30d;
+    @Column(name = "active_count", nullable = false)
+    private Integer activeCount;
 
-    @Column(name = "active_listings_count", nullable = false)
-    private Integer activeListingsCount;
+    @Column(name = "new_count", nullable = false)
+    private Integer newCount;
 
-    @Column(name = "sold_last_7_days", nullable = false)
-    private Integer soldLast7Days;
+    @Column(name = "sold_count", nullable = false)
+    private Integer soldCount;
 
-    @Column(name = "sold_last_30_days", nullable = false)
-    private Integer soldLast30Days;
+    @Column(name = "avg_days_on_lot", precision = 10, scale = 2)
+    private BigDecimal avgDaysOnLot;
 
-    @Column(name = "ranking_score_7d")
-    private BigDecimal rankingScore7d;
+    @Column(name = "median_days_on_lot", precision = 10, scale = 2)
+    private BigDecimal medianDaysOnLot;
 
-    @Column(name = "ranking_score_30d")
-    private BigDecimal rankingScore30d;
+    @Column(name = "median_stock_age_days", precision = 10, scale = 2)
+    private BigDecimal medianStockAgeDays;
 
-    @Column(name = "avg_price", precision = 12, scale = 2)
-    private BigDecimal avgPrice;
+    @Column(name = "avg_price_active", precision = 12, scale = 2)
+    private BigDecimal avgPriceActive;
+
+    @Column(name = "median_price_active", precision = 12, scale = 2)
+    private BigDecimal medianPriceActive;
+
+    @Column(name = "avg_price_sold", precision = 12, scale = 2)
+    private BigDecimal avgPriceSold;
+
+    @Column(name = "median_price_sold", precision = 12, scale = 2)
+    private BigDecimal medianPriceSold;
+
+    @Column(name = "ranking_score", nullable = false, precision = 12, scale = 4)
+    private BigDecimal rankingScore;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
@@ -51,36 +64,52 @@ public class ModelMarketMetric {
         return id;
     }
 
-    public BigDecimal getAverageDaysOnLot7d() {
-        return averageDaysOnLot7d;
+    public String getBrand() {
+        return brand;
     }
 
-    public BigDecimal getAverageDaysOnLot30d() {
-        return averageDaysOnLot30d;
+    public Integer getActiveCount() {
+        return activeCount;
     }
 
-    public Integer getActiveListingsCount() {
-        return activeListingsCount;
+    public Integer getNewCount() {
+        return newCount;
     }
 
-    public Integer getSoldLast7Days() {
-        return soldLast7Days;
+    public Integer getSoldCount() {
+        return soldCount;
     }
 
-    public Integer getSoldLast30Days() {
-        return soldLast30Days;
+    public BigDecimal getAvgDaysOnLot() {
+        return avgDaysOnLot;
     }
 
-    public BigDecimal getRankingScore7d() {
-        return rankingScore7d;
+    public BigDecimal getMedianDaysOnLot() {
+        return medianDaysOnLot;
     }
 
-    public BigDecimal getRankingScore30d() {
-        return rankingScore30d;
+    public BigDecimal getMedianStockAgeDays() {
+        return medianStockAgeDays;
     }
 
-    public BigDecimal getAvgPrice() {
-        return avgPrice;
+    public BigDecimal getAvgPriceActive() {
+        return avgPriceActive;
+    }
+
+    public BigDecimal getMedianPriceActive() {
+        return medianPriceActive;
+    }
+
+    public BigDecimal getAvgPriceSold() {
+        return avgPriceSold;
+    }
+
+    public BigDecimal getMedianPriceSold() {
+        return medianPriceSold;
+    }
+
+    public BigDecimal getRankingScore() {
+        return rankingScore;
     }
 
     public Instant getUpdatedAt() {
