@@ -1,12 +1,21 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import type { PeriodType, RankingItem, RankingResponse, RankingFilters } from '../types';
-import { PERIOD_LABELS, DEFAULT_RANKING_FILTERS } from '../types';
+import type {
+  PeriodType,
+  RankingItem,
+  RankingLevel,
+  RankingOverview,
+  RankingResponse,
+  RankingFilters,
+  RankingRowKey,
+} from '../types';
+import { PERIOD_LABELS, LEVEL_LABELS, DEFAULT_RANKING_FILTERS } from '../types';
 import type { QuadrantFilter } from '../utils/matrixUtils';
 import { getRanking, getRankingOverview, getCities, getBrands } from '../services/api';
 import Header from '../components/Header';
 import RegionFilter from '../components/RegionFilter';
 import PeriodFilter from '../components/PeriodFilter';
+import SegmentedControl from '../components/SegmentedControl';
 import CustomSelect from '../components/CustomSelect';
 import RankingTable from '../components/RankingTable';
 import LoadingSkeleton from '../components/LoadingSkeleton';
@@ -22,22 +31,24 @@ export default function Dashboard() {
   const [availableCities, setAvailableCities] = useState<string[]>([]);
   const [availableBrands, setAvailableBrands] = useState<string[]>([]);
   const [period, setPeriod] = useState<PeriodType>('LAST_30_DAYS');
+  // "Por ano" (modelo + ano) ou "Por modelo" (todos os anos): tabela, matriz e KPIs seguem o mesmo nível.
+  const [level, setLevel] = useState<RankingLevel>('year');
   const [page, setPage] = useState(0);
   const [items, setItems] = useState<RankingItem[]>([]);
-  // Região inteira (todas as páginas): matriz e KPIs não podem refletir só a página da lista.
-  const [overviewItems, setOverviewItems] = useState<RankingItem[]>([]);
+  // KPIs e matriz da região inteira (todas as páginas), calculados no backend.
+  const [overview, setOverview] = useState<RankingOverview | null>(null);
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [initialLoading, setInitialLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [selectedModel, setSelectedModel] = useState<string | null>(null);
+  const [selectedRow, setSelectedRow] = useState<RankingRowKey | null>(null);
   const isFirstFetch = useRef(true);
   // Id da requisição mais recente: respostas de requisições anteriores são descartadas.
   const latestRequest = useRef(0);
 
-  // Estados sincronizados entre gráfico e lista
-  const [hoveredModel, setHoveredModel] = useState<string | null>(null);
+  // Estados sincronizados entre gráfico e lista (rowKey da linha)
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<QuadrantFilter>('all');
 
   // Filtros de ranking consolidados (cidade, marca, preço, giro, ano, ofertas, busca, ordenação)
@@ -53,9 +64,13 @@ export default function Dashboard() {
   // Carrega cidades e marcas da região selecionada
   useEffect(() => {
     let isCurrent = true;
-    getBrands(region).then((brands) => {
-      if (isCurrent) setAvailableBrands(brands);
-    });
+    getBrands(region)
+      .then((brands) => {
+        if (isCurrent) setAvailableBrands(brands);
+      })
+      .catch(() => {
+        if (isCurrent) setAvailableBrands([]);
+      });
     getCities(region)
       .then((cities) => {
         if (isCurrent) {
@@ -89,7 +104,8 @@ export default function Dashboard() {
         period,
         page,
         20,
-        debouncedFilters
+        debouncedFilters,
+        level
       );
       if (isStale()) return;
       setItems(data.content);
@@ -109,7 +125,7 @@ export default function Dashboard() {
         isFirstFetch.current = false;
       }
     }
-  }, [region, period, page, debouncedFilters]);
+  }, [region, period, page, debouncedFilters, level]);
 
   useEffect(() => {
     void fetchRanking();
@@ -117,13 +133,13 @@ export default function Dashboard() {
 
   useEffect(() => {
     let isCurrent = true;
-    getRankingOverview(region, period, debouncedFilters)
-      .then((all) => { if (isCurrent) setOverviewItems(all); })
-      .catch(() => { if (isCurrent) setOverviewItems([]); });
+    getRankingOverview(region, period, debouncedFilters, level)
+      .then((data) => { if (isCurrent) setOverview(data); })
+      .catch(() => { if (isCurrent) setOverview(null); });
     return () => {
       isCurrent = false;
     };
-  }, [region, period, debouncedFilters]);
+  }, [region, period, debouncedFilters, level]);
 
   const handleRegionChange = (newRegion: string) => {
     setRegion(newRegion);
@@ -139,6 +155,11 @@ export default function Dashboard() {
 
   const handlePeriodChange = (newPeriod: PeriodType) => {
     setPeriod(newPeriod);
+    setPage(0);
+  };
+
+  const handleLevelChange = (newLevel: RankingLevel) => {
+    setLevel(newLevel);
     setPage(0);
   };
 
@@ -168,7 +189,7 @@ export default function Dashboard() {
             <p className="dashboard__subtitle">
               Modelos mais rápidos de venda na região de <strong>{region}</strong>
               {filters.city && ` · ${filters.city}`}
-              {!initialLoading && totalElements > 0 && ` · ${PERIOD_LABELS[period]} · ${totalElements} veículos monitorados`}
+              {!initialLoading && totalElements > 0 && ` · ${PERIOD_LABELS[period]} · ${totalElements} ${level === 'model' ? 'modelos' : 'modelos/ano'}`}
             </p>
           </div>
 
@@ -190,7 +211,7 @@ export default function Dashboard() {
 
         {/* Resumo de KPIs Regionais */}
         {!initialLoading && (
-          <DashboardKpiBar items={overviewItems} totalElements={totalElements} region={region} />
+          <DashboardKpiBar overview={overview} region={filters.city || region} level={level} />
         )}
 
         <div className="dashboard__filters">
@@ -211,6 +232,13 @@ export default function Dashboard() {
               }
             />
             <PeriodFilter value={period} onChange={handlePeriodChange} />
+            <SegmentedControl
+              value={level}
+              labels={LEVEL_LABELS}
+              onChange={handleLevelChange}
+              ariaLabel="Nível do ranking"
+              pillId="activeLevelPill"
+            />
           </div>
 
           {isRefreshing && (
@@ -234,7 +262,7 @@ export default function Dashboard() {
           ) : (
             <AnimatePresence mode="wait">
               <motion.div
-                key={`${period}-${region}`}
+                key={`${period}-${region}-${level}`}
                 className="dashboard__analytics-grid"
                 initial={{ opacity: 0.45, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -242,20 +270,20 @@ export default function Dashboard() {
                 transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
               >
                 <OpportunityMatrix
-                  items={overviewItems}
+                  points={overview?.matrix ?? []}
                   region={region}
-                  onSelectModel={(model) => setSelectedModel(model)}
+                  onSelectRow={setSelectedRow}
                   activeFilter={activeQuadrant}
                   onFilterChange={setActiveQuadrant}
-                  hoveredModel={hoveredModel}
-                  onHoverModel={setHoveredModel}
+                  hoveredKey={hoveredKey}
+                  onHoverKey={setHoveredKey}
                   searchQuery={filters.search}
                 />
                 <RankingTable
                   items={items}
-                  onSelectModel={(model) => setSelectedModel(model)}
-                  hoveredModel={hoveredModel}
-                  onHoverModel={setHoveredModel}
+                  onSelectRow={setSelectedRow}
+                  hoveredKey={hoveredKey}
+                  onHoverKey={setHoveredKey}
                   activeFilter={activeQuadrant}
                   onClearFilter={() => setActiveQuadrant('all')}
                   filters={filters}
@@ -266,6 +294,7 @@ export default function Dashboard() {
                   totalElements={totalElements}
                   currentPeriod={period}
                   brands={availableBrands}
+                  yearFilterDisabled={level === 'model'}
                 />
               </motion.div>
             </AnimatePresence>
@@ -274,12 +303,13 @@ export default function Dashboard() {
       </motion.main>
 
       <AnimatePresence>
-        {selectedModel && (
+        {selectedRow && (
           <DetailModal
             region={region}
+            city={filters.city}
             period={period}
-            model={selectedModel}
-            onClose={() => setSelectedModel(null)}
+            row={selectedRow}
+            onClose={() => setSelectedRow(null)}
           />
         )}
       </AnimatePresence>

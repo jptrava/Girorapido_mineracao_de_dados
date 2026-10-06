@@ -20,13 +20,13 @@ flowchart TD
 
     subgraph L2["Buffer Assíncrono (Redis Stream)"]
         REDIS[("girorapido:events\n(XADD em lote)")]
-        SCRAPER -->|"publica direto via ioredis"| REDIS
+        SCRAPER -->|"envelope v1 via ioredis\n(coleta + checker)"| REDIS
     end
 
     subgraph L3["Worker (Java / Spring Boot)"]
-        CONSUMER["RedisStreamConsumer\n(consumer group)"]
-        NORMALIZER["VehicleNormalizer\n(fuzzy match: marca + modelo)"]
-        JOBS["ListingRemovalDetectionJob /\nGiroEngineJob (@Scheduled)"]
+        CONSUMER["RedisStreamConsumer\n(consumer group, DLQ)"]
+        NORMALIZER["ListingIngestionService\n(adapter por portal + catálogo aberto)"]
+        JOBS["GiroEngineJob (SQL) /\nGhostDetectionJob (@Scheduled)"]
         REDIS --> CONSUMER --> NORMALIZER
     end
 
@@ -49,11 +49,11 @@ flowchart TD
 
 ### Detalhamento dos Componentes
 
-1.  **Scraper (`apps/scraper`, Node.js + TypeScript):** raspa a API de listagem e de detalhe da Webmotors (via `got-scraping`, sem browser headless) e publica os veículos coletados diretamente no Redis Stream `girorapido:events` via `ioredis`. Suporta rodar como script self-hosted (`npm start`) ou como Apify Actor. Também inclui o **Verificador Ativo de Status** (`npm run check:status`), que checa URLs ativas no banco para detectar vendas e consolidar o time-to-sell (veja [apps/scraper/README.md](apps/scraper/README.md)).
+1.  **Scraper (`apps/scraper`, Node.js + TypeScript):** raspa a API de listagem e de detalhe da Webmotors (via `got-scraping`, sem browser headless) e publica os veículos coletados no Redis Stream `girorapido:events` via `ioredis`, no envelope v1 (`listing.observed`). Suporta rodar como script self-hosted (`npm start`) ou como Apify Actor. Também inclui o **Verificador Ativo de Status** (`npm run check:status`), que lê os anúncios ativos no banco, checa as URLs e publica `listing.alive` / `listing.removed` no mesmo stream (veja [apps/scraper/README.md](apps/scraper/README.md)).
 2.  **Redis Stream (Buffer Assíncrono):** protege o banco de rajadas de escrita — o scraper só precisa do `XADD` confirmar (milissegundos), sem esperar o processamento terminar.
-3.  **Worker (`apps/worker`, Java 21 + Spring Boot):** consome o stream via consumer group, normaliza "marca + modelo" para a forma canônica do catálogo (`VehicleNormalizer`, fuzzy match com Levenshtein + coeficiente de Dice) e persiste em `listings`. Também roda os jobs agendados (`ListingRemovalDetectionJob` marca anúncios como vendidos/fantasma; `GiroEngineJob` recalcula as métricas de mercado por modelo/região).
+3.  **Worker (`apps/worker`, Java 21 + Spring Boot):** único escritor de `listings`. Consome o stream via consumer group (mensagem processada sai do stream; inválida vai para `girorapido:events:dlq`), traduz o payload com o adapter do portal (`WebmotorsAdapter`) e aplica um pipeline comum: catálogo aberto de modelos, regras de status (vendido, reativação, heartbeat) e histórico de preço. Jobs agendados: `GiroEngineJob` reconstrói `model_market_metrics` com um único SQL; `GhostDetectionJob` marca anúncios abandonados.
 4.  **PostgreSQL:** fonte única de dados — as migrations (Flyway) vivem em `apps/backend`; o Worker só valida o schema (`ddl-auto=validate`), não o gerencia.
-5.  **Backend (`apps/backend`, Java 21 + Spring Boot):** expõe a API REST de leitura (autenticação JWT e ranking/métricas) que alimenta o Dashboard. Não recebe anúncios via HTTP — a ingestão é 100% via Redis Stream.
+5.  **Backend (`apps/backend`, Java 21 + Spring Boot):** expõe a API REST de leitura (autenticação JWT; ranking, overview, detalhe, cidades e marcas, todos autenticados) que alimenta o Dashboard. Não recebe anúncios via HTTP — a ingestão é 100% via Redis Stream.
 6.  **Frontend (`apps/frontend`, React 19 + Vite):** landing page pública (`/`), cadastro (`/criar-conta`), login (`/login`) e dashboard do lojista (`/dashboard`, protegido por JWT), consumindo a API do Backend. Veja [Frontend: rotas e landing page](#frontend-rotas-e-landing-page).
 
 ---
@@ -91,7 +91,7 @@ flowchart TD
 *   **Hero com sequência de frames:** os frames ficam em `apps/frontend/assets/car-frames/` (`frame-0001.webp` …). A quantidade é descoberta no build (`import.meta.glob`); basta trocar os arquivos. O carregador (`src/landing/frameSequence.ts`) baixa os arquivos comprimidos progressivamente e mantém só uma janela pequena de frames decodificados (16 no desktop, 10 no celular, 6 em aparelhos com pouca memória ou economia de dados, que também pulam um frame a cada dois). Com `prefers-reduced-motion`, a sequência nem é baixada: aparece o primeiro frame parado. Verificação rápida da lógica: `node --experimental-transform-types src/landing/frameSequence.check.ts`.
 *   **Planos, preços e depoimentos são mock**, centralizados em `src/landing/content.ts`. Landing e cadastro leem desse arquivo.
 *   **Cadastro:** usa `POST /auth/register` e, em seguida, `POST /auth/login` (o cadastro não devolve token).
-*   **Pagamento:** ainda **não existe** no backend. `src/services/checkout.ts` sempre responde "indisponível" e documenta o ponto de integração futuro com Stripe (sessão criada no backend, redirect no frontend, confirmação via webhook). Nenhuma chave do Stripe fica no frontend. Passo a passo para ativar: [docs/INTEGRACAO_STRIPE.md](docs/INTEGRACAO_STRIPE.md).
+*   **Pagamento:** ainda **não existe** no backend. `src/services/checkout.ts` sempre responde "indisponível" e documenta o ponto de integração futuro com Stripe (sessão criada no backend, redirect no frontend, confirmação via webhook). Nenhuma chave do Stripe fica no frontend. Billing está fora do escopo atual (decisão 28 em [docs/dados.md](docs/dados.md)).
 
 ### Infraestrutura
 *   **Contêineres:** `Docker` e `Docker Compose` (`infrastructure/docker-compose.yml` para dev, `infrastructure/docker-compose.prod.yml` para produção; cada app tem seu `Dockerfile` e seu `.env`)
@@ -115,7 +115,7 @@ GiroRapido/
 ├── infrastructure/              # Só orquestração (cada app tem Dockerfile e .env próprios)
 │   ├── docker-compose.yml       # Dev: Postgres, Redis, backend, worker e frontend (Vite)
 │   └── docker-compose.prod.yml  # Produção: mesma stack, frontend servido por Nginx
-├── docs/                        # Guias e documentação de arquitetura
+├── docs/                        # dados.md (modelagem, worker, API, ideias) e SERVER_SETUP.md
 └── README.md                    # Documentação principal (este arquivo)
 ```
 
@@ -123,30 +123,32 @@ GiroRapido/
 
 ## ⚙️ Lógica de Ingestão e Regras de Negócio
 
-### 1. Normalização por Fuzzy Matching
-O mesmo veículo aparece com textos diferentes de portal para portal (ex: `"KICKS 1.6 FLEX XTRONIC"`). O `VehicleNormalizer` do Worker combina marca + modelo do payload do scraper, limpa ruído (combustível, câmbio, trims) e faz fuzzy match (Levenshtein + coeficiente de Dice sobre tokens) contra o catálogo de referência (`vehicle_models`), mapeando para a forma canônica (ex: `"Nissan Kicks"`). Abaixo do threshold de confiança, o anúncio é marcado como `NAO_CLASSIFICADO` em vez de arriscar um match errado.
+Especificação completa (schema, contrato do stream, regras de status, SQL das métricas e contrato da API): **[docs/dados.md](docs/dados.md)**.
+
+### 1. Classificação de modelos (catálogo aberto)
+Portais estruturados (Webmotors) já trazem marca e modelo separados: o worker canoniza (maiúsculas, sem acento) e o par entra sozinho no catálogo `vehicle_models` — nenhum modelo é barrado. Para portais de texto livre (futuros), o fuzzy match (Levenshtein + coeficiente de Dice sobre tokens) compara o título com o catálogo; abaixo do threshold de confiança o anúncio fica `NAO_CLASSIFICADO` e fora das métricas.
 
 ### 2. Detecção de Time-to-Sell (Dias em Pátio)
-*   **Início do pátio (`first_seen_at`):** usa a data real de publicação do anúncio quando o portal a expõe (`publishedAt`, extraído pelo scraper); na ausência dela, cai no fallback do momento da primeira coleta.
-*   **Heartbeat (`last_seen_at`):** atualizado a cada coleta em que o anúncio ainda aparece — não há polling ativo de URL.
-*   **Vendido (`sold_at`):** o `ListingRemovalDetectionJob` roda periodicamente e marca como `SOLD` qualquer anúncio `ACTIVE` cujo `last_seen_at` ficou mais antigo que 3× o intervalo esperado entre coletas (ausência sustentada = presumidamente vendido).
-*   **Cálculo:** tempo de pátio = `sold_at - first_seen_at`.
+*   **Início do pátio:** `COALESCE(published_at, first_seen_at)` — data de publicação do portal quando existe (preenchida depois, se chegar atrasada), senão a primeira coleta.
+*   **Heartbeat (`last_seen_at`):** atualizado a cada coleta (`listing.observed`) e a cada confirmação do checker (`listing.alive`).
+*   **Vendido (`sold_at`):** o checker confirma com uma 2ª requisição que o anúncio saiu do ar e publica `listing.removed`; anúncio vendido que volta a aparecer é reativado. Evento atrasado nunca desfaz estado mais novo.
+*   **Cálculo:** tempo de pátio = `sold_at − início do pátio` (durações negativas descartadas).
 
 ### 3. Filtro de Anúncios Fantasmas
-Anúncios sem nenhuma atualização por mais de **60 dias** são marcados como `is_ghost = true` pelo mesmo job e excluídos dos cálculos de tempo médio de pátio (`GiroEngineJob`), pois podem representar veículos já vendidos que o anunciante esqueceu de retirar.
+Anúncios ativos não vistos há mais de **60 dias** são marcados como `is_ghost = true` pelo `GhostDetectionJob` e excluídos das métricas; voltam ao normal se forem vistos de novo.
 
-### 4. Fórmula do Score de Giro
-Calculada pelo `GiroEngineJob`, por modelo normalizado + localização:
+### 4. Métricas do Ranking
+O `GiroEngineJob` grava, por **modelo + ano + UF + cidade + período (7 ou 30 dias)** — mais as linhas "UF inteira" (`city = ''`) e "todos os anos" (`vehicle_year = 0`) —: estoque ativo, entradas e vendas no período, média e mediana de dias de pátio, idade do estoque e preços (médio e mediano, anunciado e de saída). O score de ordenação é:
 
-$$\text{score} = \frac{\text{vendas\_7d} \times 0.6 + \text{vendas\_30d} \times 0.4}{\text{tempo\_médio\_de\_pátio} + 5}$$
+$$\text{score} = \frac{\text{vendas no período}}{\text{média de dias de pátio} + 5}$$
 
-Quanto menor o tempo médio de pátio e maior o volume de vendas recentes, maior o score — a constante de suavização (5) evita que um único carro vendido em 1 dia domine o ranking. Detalhes completos das regras (incluindo os buckets HOT_BUY/GOOD_GIRO/SLOW_GIRO) estão documentados no skill `giro-score-rules`.
+A constante de suavização (5) evita que um único carro vendido em 1 dia domine o ranking; sem vendas no período, o score é 0.
 
 ---
 
 ## 🌐 Como Executar no Servidor (Deploy em Produção)
 
-Para subir a stack completa em um servidor de produção (onde cada componente roda em container Docker isolado e pode ser inicializado individualmente), siga o guia detalhado em **[SERVER_SETUP.md](SERVER_SETUP.md)**.
+Para subir a stack completa em um servidor de produção (onde cada componente roda em container Docker isolado e pode ser inicializado individualmente), siga o guia detalhado em **[docs/SERVER_SETUP.md](docs/SERVER_SETUP.md)**.
 
 ### Resumo rápido no servidor:
 
@@ -167,7 +169,7 @@ Para subir a stack completa em um servidor de produção (onde cada componente r
    docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
    ```
 
-> 📖 Para instruções completas sobre agendamento via **Cron**, configuração de **HTTPS com Nginx/Certbot**, verificação de logs e solução de problemas, consulte o documento completo: **[SERVER_SETUP.md](SERVER_SETUP.md)**.
+> 📖 Para instruções completas sobre agendamento via **Cron**, configuração de **HTTPS com Nginx/Certbot**, verificação de logs e solução de problemas, consulte o documento completo: **[docs/SERVER_SETUP.md](docs/SERVER_SETUP.md)**.
 
 ---
 

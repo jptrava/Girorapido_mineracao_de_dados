@@ -157,11 +157,18 @@ INSERT INTO seed_versions VALUES
 --    Ano = 2017 + (i % 7); preço deprecia ~5% por ano mais antigo; km cresce com a idade.
 --    1 em cada 5 anúncios não tem published_at (detalhe do portal falhou):
 --    nesses, o início do pátio é first_seen_at.
+--    Dispersão realista (cada modelo + ano + UF tem perfil próprio):
+--    - fator_giro: carro mais novo gira mais rápido (~6% por ano) × desvio fixo de ±20% por grupo;
+--    - fator_preco: desvio fixo de ±10% no preço por grupo;
+--    - ruído por anúncio no tempo de pátio: −3 a +7 dias (poucos carros encalham bem mais).
 CREATE TEMP TABLE seed_rows AS
 SELECT m.*, i, g.kind,
        split_part(m.model, ' ', 1)                       AS brand_name,
        substr(m.model, strpos(m.model, ' ') + 1)         AS model_name,
        2017 + (i % 7)                                    AS ano,
+       (1 + (6 - i % 7) * 0.06)
+         * (1 + ((abs(hashtext(m.model || m.estado || (i % 7))) % 41) - 20) / 100.0) AS fator_giro,
+       1 + ((abs(hashtext(m.estado || (i % 7) || m.model)) % 21) - 10) / 100.0       AS fator_preco,
        (SELECT ver FROM seed_versions v WHERE v.model = m.model
          ORDER BY ver LIMIT 1 OFFSET (i % 2))            AS ver,
        CASE m.estado
@@ -191,7 +198,7 @@ SELECT gen_random_uuid(),
        CASE WHEN r.i % 3 = 0 THEN 'MANUAL' ELSE 'AUTOMATICO' END,
        r.estado,
        CASE WHEN r.kind = 'OLD' THEN NULL ELSE r.cidade END,
-       ROUND(r.preco * (0.85 + (r.ano - 2020) * 0.05) * (0.94 + (r.i % 5) * 0.03), 2),
+       ROUND(r.preco * (0.85 + (r.ano - 2020) * 0.05) * r.fator_preco * (0.94 + (r.i % 5) * 0.03), 2),
        (EXTRACT(YEAR FROM NOW())::INT - r.ano) * 12000 + (r.i % 5) * 3000,
        'Loja ' || r.estado || '-' || (r.i % 12),
        NULL,                                                        -- sem URL: o checker não visita anúncios fictícios
@@ -207,8 +214,9 @@ SELECT gen_random_uuid(),
  CROSS JOIN LATERAL (
        SELECT s.sold_at,
               CASE WHEN r.kind = 'A'
-                   THEN NOW() - make_interval(days => 1 + (r.i % 60))  -- idade do estoque: 1 a 60 dias
-                   ELSE s.sold_at - make_interval(secs => GREATEST(r.dias + ((r.i * 7 + r.i % 3) % 5) - 2, 0.5) * 86400)
+                   -- idade do estoque acompanha o giro do grupo: de 1 dia até ~2,5× o giro
+                   THEN NOW() - make_interval(days => 1 + (r.i * 13) % GREATEST(ROUND(r.dias * r.fator_giro * 2.5)::INT, 5))
+                   ELSE s.sold_at - make_interval(secs => GREATEST(r.dias * r.fator_giro + (r.i * 37) % 11 - 3, 0.5) * 86400)
               END AS lot_start
          FROM (SELECT CASE r.kind
                           WHEN 'A'   THEN NULL::TIMESTAMPTZ

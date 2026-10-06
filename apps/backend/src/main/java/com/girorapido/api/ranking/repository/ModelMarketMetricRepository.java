@@ -2,85 +2,77 @@ package com.girorapido.api.ranking.repository;
 
 import com.girorapido.api.ranking.entity.ModelMarketMetric;
 import com.girorapido.api.ranking.entity.ModelMarketMetricId;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface ModelMarketMetricRepository
-        extends JpaRepository<ModelMarketMetric, ModelMarketMetricId> {
+import java.util.List;
+
+/** Leitura do read model {@code model_market_metrics} (escrito pelo worker). */
+public interface ModelMarketMetricRepository extends JpaRepository<ModelMarketMetric, ModelMarketMetricId> {
 
     /**
-     * Consulta filtrada para o endpoint {@code GET /ranking} server-side.
-     *
-     * <p>Filtra métricas pelo {@code location} (UF) e, opcionalmente, pelos demais parâmetros.
-     * {@code weekly} escolhe a janela (7d ou 30d) usada pelos filtros de dias e de vendas.
-     * Modelos sem venda na janela também são retornados (média nula).
-     * <ul>
-     *   <li>{@code city}   — pelo menos um listing ativo da métrica deve estar na cidade</li>
-     *   <li>{@code search} — busca parcial case-insensitive no normalized_model</li>
-     *   <li>{@code minDays}/{@code maxDays} — faixa da média de dias de pátio da janela</li>
-     *   <li>{@code minSales} — mínimo de vendas na janela</li>
-     *   <li>{@code brand}  — prefixo do normalized_model (catálogo vehicle_models usa {@code brand || ' ' || model})</li>
-     *   <li>{@code minYear}/{@code maxYear} — pelo menos um listing ativo no intervalo de ano</li>
-     * </ul>
-     *
-     * <p>{@code search} e {@code brand} chegam com {@code % _ \\} já escapados (ver RankingService#escapeLike).
-     *
-     * <p>Cidade e ano são avaliados no mesmo EXISTS: o anúncio que casa a cidade precisa casar o ano.
-     * As métricas retornadas continuam sendo as agregadas da UF.
-     *
-     * <p>Quando um parâmetro é {@code null}, o predicado correspondente é ignorado.
+     * Filtros comuns da tabela, do overview e da matriz (docs/dados.md, seção 4.3).
+     * Filtro nulo = ignorado. {@code search} chega com {@code % _ \} já escapados.
      */
-    @Query("""
-            SELECT m
-              FROM ModelMarketMetric m
-             WHERE m.id.location = :location
-               AND (CAST(:search AS string) IS NULL OR UPPER(m.id.normalizedModel) LIKE CONCAT('%', UPPER(CAST(:search AS string)), '%') ESCAPE '\\')
-               AND (:minDays IS NULL OR (CASE WHEN :weekly = true THEN m.averageDaysOnLot7d ELSE m.averageDaysOnLot30d END) >= :minDays)
-               AND (:maxDays IS NULL OR (CASE WHEN :weekly = true THEN m.averageDaysOnLot7d ELSE m.averageDaysOnLot30d END) <= :maxDays)
-               AND (:minSales IS NULL OR (CASE WHEN :weekly = true THEN m.soldLast7Days ELSE m.soldLast30Days END) >= :minSales)
-               AND (:minPrice IS NULL OR m.avgPrice >= :minPrice)
-               AND (:maxPrice IS NULL OR m.avgPrice <= :maxPrice)
-               AND (CAST(:brand AS string) IS NULL OR m.id.normalizedModel LIKE CONCAT(CAST(:brand AS string), ' %') ESCAPE '\\')
-               AND ((CAST(:city AS string) IS NULL AND :minYear IS NULL AND :maxYear IS NULL) OR EXISTS (
-                       SELECT 1 FROM Listing l
-                        WHERE l.normalizedModel = m.id.normalizedModel
-                          AND l.location = m.id.location
-                          AND (CAST(:city AS string) IS NULL OR l.city = :city)
-                          AND (:minYear IS NULL OR l.vehicleYear >= :minYear)
-                          AND (:maxYear IS NULL OR l.vehicleYear <= :maxYear)
-                          AND l.status = com.girorapido.api.ranking.entity.ListingStatus.ACTIVE
-                          AND l.ghost = false
-                   ))
+    String FILTER = """
+                 m.id.state = :#{#q.state()}
+             AND m.id.city = :#{#q.city()}
+             AND m.id.periodDays = :#{#q.periodDays()}
+             AND m.id.vehicleYear BETWEEN :#{#q.minYear()} AND :#{#q.maxYear()}
+             AND (CAST(:#{#q.search()} AS string) IS NULL
+                  OR UPPER(m.id.normalizedModel) LIKE CONCAT('%', UPPER(CAST(:#{#q.search()} AS string)), '%') ESCAPE '\\')
+             AND (CAST(:#{#q.brand()} AS string) IS NULL OR m.brand = CAST(:#{#q.brand()} AS string))
+             AND (:#{#q.minDays()} IS NULL OR m.medianDaysOnLot >= :#{#q.minDays()})
+             AND (:#{#q.maxDays()} IS NULL OR m.medianDaysOnLot <= :#{#q.maxDays()})
+             AND (:#{#q.minPrice()} IS NULL OR m.medianPriceActive >= :#{#q.minPrice()})
+             AND (:#{#q.maxPrice()} IS NULL OR m.medianPriceActive <= :#{#q.maxPrice()})
+             AND (:#{#q.minSales()} IS NULL OR m.soldCount >= :#{#q.minSales()})
+            """;
+
+    /** Tabela paginada; a ordenação vem do {@link Pageable}. */
+    @Query(value = "SELECT m FROM ModelMarketMetric m WHERE " + FILTER,
+           countQuery = "SELECT count(m) FROM ModelMarketMetric m WHERE " + FILTER)
+    Page<ModelMarketMetric> findByFilters(@Param("q") MetricQuery q, Pageable pageable);
+
+    /** Pontos da matriz: top por score, só linhas com venda e preço (sem ponto inventado). */
+    @Query("SELECT m FROM ModelMarketMetric m WHERE " + FILTER + """
+             AND m.soldCount > 0 AND m.medianPriceActive IS NOT NULL
+             ORDER BY m.rankingScore DESC, m.id.normalizedModel, m.id.vehicleYear
             """)
-    Page<ModelMarketMetric> findByFilters(
-            @Param("location") String location,
-            @Param("weekly") boolean weekly,
-            @Param("city") String city,
-            @Param("search") String search,
-            @Param("minDays") java.math.BigDecimal minDays,
-            @Param("maxDays") java.math.BigDecimal maxDays,
-            @Param("minSales") Integer minSales,
-            @Param("minPrice") java.math.BigDecimal minPrice,
-            @Param("maxPrice") java.math.BigDecimal maxPrice,
-            @Param("brand") String brand,
-            @Param("minYear") Integer minYear,
-            @Param("maxYear") Integer maxYear,
-            Pageable pageable
-    );
+    List<ModelMarketMetric> findMatrix(@Param("q") MetricQuery q, Limit limit);
 
-    /**
-     * Marcas do catálogo {@code vehicle_models} que possuem métricas na UF informada.
-     * Usado pelo endpoint {@code GET /ranking/brands?region=SP}.
-     */
-    @Query(value = """
-            SELECT DISTINCT v.brand
-              FROM vehicle_models v
-              JOIN model_market_metrics m ON m.normalized_model = v.normalized
-             WHERE m.location = :location
-             ORDER BY v.brand
-            """, nativeQuery = true)
-    java.util.List<String> findBrandsByLocation(@Param("location") String location);
+    /** Somatórios para os KPIs do overview (médias ponderadas calculadas no service). */
+    @Query("""
+            SELECT new com.girorapido.api.ranking.repository.OverviewTotals(
+                   count(m), sum(m.activeCount), sum(m.newCount), sum(m.soldCount),
+                   sum(m.avgDaysOnLot * m.soldCount), sum(m.avgPriceActive * m.activeCount))
+              FROM ModelMarketMetric m
+             WHERE """ + FILTER)
+    OverviewTotals overviewTotals(@Param("q") MetricQuery q);
+
+    /** Outros anos do mesmo modelo na mesma UF/cidade/período (comparativo do detalhe). */
+    @Query("""
+            SELECT m FROM ModelMarketMetric m
+             WHERE m.id.normalizedModel = :model AND m.id.state = :state AND m.id.city = :city
+               AND m.id.periodDays = :periodDays AND m.id.vehicleYear <> 0
+             ORDER BY m.id.vehicleYear
+            """)
+    List<ModelMarketMetric> findYears(@Param("model") String model, @Param("state") String state,
+                                      @Param("city") String city, @Param("periodDays") short periodDays);
+
+    /** Cidades com métricas na UF (só oferece opção que tem dado). */
+    @Query("""
+            SELECT DISTINCT m.id.city FROM ModelMarketMetric m
+             WHERE m.id.state = :state AND m.id.city <> ''
+             ORDER BY m.id.city
+            """)
+    List<String> findCities(@Param("state") String state);
+
+    /** Marcas com métricas na UF. */
+    @Query("SELECT DISTINCT m.brand FROM ModelMarketMetric m WHERE m.id.state = :state ORDER BY m.brand")
+    List<String> findBrands(@Param("state") String state);
 }

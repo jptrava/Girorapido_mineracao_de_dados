@@ -1,34 +1,37 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import type { RankingItem } from '../types';
+import type { MatrixPoint, RankingRowKey } from '../types';
 import {
   type QuadrantFilter,
   QUADRANTS,
-  getPrice,
   formatBRL,
   formatShortBRL,
   resolveQuadrant,
+  rowKey,
+  rowLabel,
 } from '../utils/matrixUtils';
 
 interface OpportunityMatrixProps {
-  items: RankingItem[];
+  /** Top 50 por score, já sem linhas sem venda ou sem preço (GET /ranking/overview). */
+  points: MatrixPoint[];
   region: string;
-  onSelectModel: (model: string) => void;
+  onSelectRow: (row: RankingRowKey) => void;
   activeFilter?: QuadrantFilter;
   onFilterChange?: (filter: QuadrantFilter) => void;
-  hoveredModel?: string | null;
-  onHoverModel?: (model: string | null) => void;
+  /** rowKey() da linha destacada (sincronizado com a tabela). */
+  hoveredKey?: string | null;
+  onHoverKey?: (key: string | null) => void;
   searchQuery?: string;
 }
 
 export default function OpportunityMatrix({
-  items,
+  points,
   region,
-  onSelectModel,
+  onSelectRow,
   activeFilter: controlledFilter,
   onFilterChange,
-  hoveredModel,
-  onHoverModel,
+  hoveredKey,
+  onHoverKey,
   searchQuery = '',
 }: OpportunityMatrixProps) {
   const [internalFilter, setInternalFilter] = useState<QuadrantFilter>('all');
@@ -43,23 +46,24 @@ export default function OpportunityMatrix({
     }
   };
 
+  // Pontos já vêm ordenados por score: a posição é a ordem na lista.
+  const dataset = points.map((point, idx) => ({
+    ...point,
+    key: rowKey(point),
+    label: rowLabel(point),
+    position: idx + 1,
+    avgDaysOnMarket: point.medianDaysOnLot,
+    price: point.medianPriceActive,
+    sample: point.soldCount,
+  }));
+
   const [hovered, setHovered] = useState<{
-    item: RankingItem & { avgDaysOnMarket: number };
+    item: (typeof dataset)[number];
     price: number;
     sample: number;
     x: number;
     y: number;
   } | null>(null);
-
-  // Modelos sem venda na janela não têm tempo de pátio: ficam fora da matriz.
-  const dataset = items
-    .filter((i) => i.avgDaysOnMarket != null && i.avgDaysOnMarket > 0)
-    .map((item) => ({
-      ...item,
-      avgDaysOnMarket: item.avgDaysOnMarket as number,
-      price: getPrice(item),
-      sample: item.salesVolume,
-    }));
 
   if (dataset.length === 0) {
     return (
@@ -273,11 +277,11 @@ export default function OpportunityMatrix({
             const cx = getX(car.avgDaysOnMarket);
             const cy = getY(car.price);
             const quadrant = resolveQuadrant(car.avgDaysOnMarket, car.price, avgDays, avgPrice);
-            const isHoveredLocal = hovered?.item.brandModel === car.brandModel;
-            const isHoveredExternal = hoveredModel === car.brandModel;
+            const isHoveredLocal = hovered?.item.key === car.key;
+            const isHoveredExternal = hoveredKey === car.key;
             const isHovered = isHoveredLocal || isHoveredExternal;
             const matchesQuadrant = activeFilter === 'all' || activeFilter === quadrant;
-            const matchesSearch = !normalizedQuery || car.brandModel.toLowerCase().includes(normalizedQuery);
+            const matchesSearch = !normalizedQuery || car.label.toLowerCase().includes(normalizedQuery);
             const isDimmed = !matchesQuadrant || !matchesSearch;
 
             let fill = '#669c59'; // verde (rápido)
@@ -291,13 +295,13 @@ export default function OpportunityMatrix({
 
             return (
               <g
-                key={car.brandModel}
+                key={car.key}
                 style={{
                   cursor: 'pointer',
                   opacity: isDimmed ? 0.14 : 1,
                   transition: 'opacity 0.2s ease',
                 }}
-                onClick={() => onSelectModel(car.brandModel)}
+                onClick={() => onSelectRow(car)}
                 onMouseEnter={() => {
                   setHovered({
                     item: car,
@@ -306,11 +310,11 @@ export default function OpportunityMatrix({
                     x: cx,
                     y: cy,
                   });
-                  onHoverModel?.(car.brandModel);
+                  onHoverKey?.(car.key);
                 }}
                 onMouseLeave={() => {
                   setHovered(null);
-                  onHoverModel?.(null);
+                  onHoverKey?.(null);
                 }}
               >
                 {/* Halo de destaque no hover */}
@@ -345,7 +349,7 @@ export default function OpportunityMatrix({
                     textAnchor="middle"
                     className="matrix-node-tag"
                   >
-                    #{car.position} {car.brandModel.split(' ')[1] || car.brandModel}
+                    #{car.position} {car.label.split(' ').slice(1).join(' ') || car.label}
                   </motion.text>
                 )}
               </g>
@@ -369,16 +373,16 @@ export default function OpportunityMatrix({
             >
               <div className="matrix-card-tooltip__header">
                 <span className="matrix-card-tooltip__rank">#{hovered.item.position}</span>
-                <span className="matrix-card-tooltip__title">{hovered.item.brandModel}</span>
+                <span className="matrix-card-tooltip__title">{hovered.item.label}</span>
               </div>
 
               <div className="matrix-card-tooltip__rows">
                 <div className="matrix-card-tooltip__row">
-                  <span>Tempo de pátio</span>
+                  <span>Giro (mediana)</span>
                   <strong>{Math.round(hovered.item.avgDaysOnMarket)} dias</strong>
                 </div>
                 <div className="matrix-card-tooltip__row">
-                  <span>Preço anunciado</span>
+                  <span>Preço mediano</span>
                   <strong>{formatBRL(hovered.price)}</strong>
                 </div>
                 <div className="matrix-card-tooltip__row">

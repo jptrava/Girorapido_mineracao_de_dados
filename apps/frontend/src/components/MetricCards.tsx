@@ -15,7 +15,12 @@ function formatCurrency(value: number | null | undefined): string {
   });
 }
 
+function formatDays(value: number | null | undefined): string {
+  return value == null ? '—' : `${Math.round(value)} dias`;
+}
+
 export default function MetricCards({ detail }: MetricCardsProps) {
+  const m = detail.metrics;
   const metrics = [
     {
       icon: (
@@ -33,10 +38,11 @@ export default function MetricCards({ detail }: MetricCardsProps) {
           <path d="M3.34 19a10 10 0 1 1 17.32 0" />
         </svg>
       ),
-      label: 'Tempo Médio de Pátio',
-      value: detail.avgDaysOnMarket != null ? `${Math.round(detail.avgDaysOnMarket)} dias` : '—',
+      label: 'Giro (mediana)',
+      value: formatDays(m.medianDaysOnLot),
       accent: true,
-      sub: 'Velocidade de venda',
+      money: false,
+      sub: m.avgDaysOnLot != null ? `Média ${formatDays(m.avgDaysOnLot)} · ${m.soldCount} vendas` : 'Sem vendas no período',
     },
     {
       icon: (
@@ -54,10 +60,11 @@ export default function MetricCards({ detail }: MetricCardsProps) {
           <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
         </svg>
       ),
-      label: 'Preço Médio de Anúncio',
-      value: formatCurrency(detail.avgPrice),
+      label: 'Preço Mediano Anunciado',
+      value: formatCurrency(m.medianPriceActive),
       accent: false,
-      sub: 'Média de mercado',
+      money: true,
+      sub: `Média ${formatCurrency(m.avgPriceActive)}`,
     },
     {
       icon: (
@@ -75,10 +82,11 @@ export default function MetricCards({ detail }: MetricCardsProps) {
           <polyline points="17 18 23 18 23 12" />
         </svg>
       ),
-      label: 'Piso de Mercado',
-      value: formatCurrency(detail.minPrice),
+      label: 'Preço Mediano de Saída',
+      value: formatCurrency(m.medianPriceSold),
       accent: false,
-      sub: 'Menor valor ofertado',
+      money: true,
+      sub: 'Último preço dos vendidos',
     },
     {
       icon: (
@@ -96,10 +104,13 @@ export default function MetricCards({ detail }: MetricCardsProps) {
           <polyline points="17 6 23 6 23 12" />
         </svg>
       ),
-      label: 'Teto de Mercado',
-      value: formatCurrency(detail.maxPrice),
+      label: 'Faixa Anunciada',
+      value: detail.priceRange.min != null
+        ? `${formatCurrency(detail.priceRange.min)} – ${formatCurrency(detail.priceRange.max)}`
+        : '—',
       accent: false,
-      sub: 'Maior valor ofertado',
+      money: true,
+      sub: 'Menor e maior oferta ativa',
     },
     {
       icon: (
@@ -117,38 +128,37 @@ export default function MetricCards({ detail }: MetricCardsProps) {
           <polyline points="9 22 9 12 15 12 15 22" />
         </svg>
       ),
-      label: 'Ofertas em Lojas',
-      value: String(detail.activeListingsCount),
+      label: 'Estoque × Entradas',
+      value: `${m.activeCount} ativos`,
       accent: false,
-      sub: 'Concorrentes ativos',
+      money: false,
+      sub: `${m.newCount} entradas no período · idade ${formatDays(m.medianStockAgeDays)}`,
     },
   ];
 
   return (
     <div className="metrics-grid">
-      {metrics.map((m, idx) => (
+      {metrics.map((card, idx) => (
         <motion.div
           className="metric-card"
-          key={m.label}
+          key={card.label}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, delay: idx * 0.05 }}
           whileHover={{ y: -2, transition: { duration: 0.15 } }}
         >
           <div className="metric-card__header">
-            <span className="metric-card__icon">{m.icon}</span>
-            <span className="metric-card__label">{m.label}</span>
+            <span className="metric-card__icon">{card.icon}</span>
+            <span className="metric-card__label">{card.label}</span>
           </div>
           <span
-            className={`metric-card__value ${m.accent ? 'metric-card__value--accent' : ''} ${
-              m.label.includes('Preço') || m.label.includes('Piso') || m.label.includes('Teto')
-                ? 'metric-card__value--money'
-                : ''
+            className={`metric-card__value ${card.accent ? 'metric-card__value--accent' : ''} ${
+              card.money ? 'metric-card__value--money' : ''
             }`}
           >
-            {m.value}
+            {card.value}
           </span>
-          <span className="metric-card__sub">{m.sub}</span>
+          <span className="metric-card__sub">{card.sub}</span>
         </motion.div>
       ))}
     </div>

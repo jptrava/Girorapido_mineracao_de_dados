@@ -1,15 +1,15 @@
 # Dados — Plano de Reestruturação
 
-> **Status:** Partes 1 e 2 aprovadas; Parte 3 escrita como guia de sugestões para o dev de dados; Parte 4 em revisão; Parte 5 é banco de ideias.
+> **Status:** Partes 1, 2 e 4 implementadas e verificadas com a stack no ar (06/10/2026); Parte 3 é guia para o dev de dados (adapter Webmotors no escopo mínimo); Parte 5 é banco de ideias.
 > **Data:** 06/10/2026
 > **Regra:** nada é implementado antes de todas as partes estarem aprovadas.
 
 | Parte | Tema | Status |
 |---|---|---|
-| [1](#parte-1--migrations-e-modelagem-do-banco) | Migrations e modelagem do banco | Aprovada |
-| [2](#parte-2--arquitetura-do-worker) | Arquitetura do worker (multi-provedor), regras de ingestão e cálculo de métricas | Aprovada |
+| [1](#parte-1--migrations-e-modelagem-do-banco) | Migrations e modelagem do banco | Implementada (1.9) |
+| [2](#parte-2--arquitetura-do-worker) | Arquitetura do worker (multi-provedor), regras de ingestão e cálculo de métricas | Implementada (2.15) |
 | [3](#parte-3--limpeza-do-payload-webmotors) | Limpeza do payload Webmotors | Sugestão para o dev de dados |
-| [4](#parte-4--alinhamento-e-otimização-do-backend) | Alinhamento e otimização do backend e frontend | Em revisão |
+| [4](#parte-4--alinhamento-e-otimização-do-backend) | Alinhamento e otimização do backend e frontend | Implementada (4.8) |
 | [5](#parte-5--brainstorming-dados-em-decisões-do-lojista) | Brainstorming: dados em decisões do lojista | Ideias para o time avaliar |
 
 ---
@@ -320,11 +320,11 @@ _Sem pontos em aberto na Parte 1 no momento._
 
 | Serviço | Onde | Resolvido em |
 |---|---|---|
-| Backend | `RankingService` não compila; queries JPQL de `ModelMarketMetricRepository`/`ListingRepository` usam colunas antigas | Parte 4 |
+| Backend | ~~`RankingService` não compila; queries JPQL usam colunas antigas~~ | **Resolvido na Parte 4** (4.8) |
 | Worker | ~~`GiroEngineJob` não compila; ingestão lê o payload antigo~~ | **Resolvido na Parte 2** (2.15) |
-| Dashboard | Sem dados até o backend ler o novo read model | Parte 4 |
+| Dashboard | ~~Sem dados até o backend ler o novo read model~~ | **Resolvido na Parte 4** (4.8) |
 
-**Pendente:** passos 5 e 6 do plano 1.7 (reset do ambiente e verificação com os serviços no ar) — dependem das Partes 2 e 4.
+**Verificado:** passos 5 e 6 do plano 1.7 executados junto com a Parte 4 (seção 4.8).
 
 ---
 
@@ -831,7 +831,7 @@ com.girorapido.worker
 
 **Verificado à parte:** o envelope publicado pelo scraper (TypeScript) foi conferido em um Redis real — campos e formato de `observedAt` iguais aos lidos pelo worker.
 
-**Pendente:** verificação ponta a ponta com a stack no ar (passo 9) — o backend aplica as migrations e só volta a compilar na Parte 4.
+**Verificado:** ponta a ponta com a stack no ar (passo 9), junto com a Parte 4 — seção 4.8. Coleta real e checker contra a Webmotors não foram executados (dependem do site externo); o fluxo foi exercitado publicando envelopes no Redis da stack.
 
 ---
 
@@ -1187,6 +1187,42 @@ Sem nova rota fora de `/ranking` e `/auth`: o proxy do Vite e a `location` do Ng
    - Trocar estado, cidade e período muda tabela, KPIs e matriz juntos.
    - Linha "Gol 2017" abre o detalhe do mesmo ano/cidade.
    - Ordenação por cada coluna, paginação, hover tabela ↔ matriz, dropdowns de cidade e marca.
+
+## 4.8 Status da implementação
+
+**Implementado** (passos 1–6 do plano 4.7, com as decisões 25–35):
+
+- **Backend**
+  - `RankingFilters` (record) recebe os filtros comuns de `/ranking` e `/ranking/overview` direto dos query params; o `RankingService` resolve UF, cidade (`''` = UF), período e nível (`level=model` → `vehicle_year = 0`) em um `MetricQuery`.
+  - `ModelMarketMetricRepository.FILTER`: uma única cláusula JPQL reaproveitada pela tabela, pelo overview (somas para médias ponderadas) e pela matriz (top 50 com venda e preço).
+  - `/ranking/details` lê a linha do read model (404 se não existir), faixa de preço + total, até 50 anúncios ativos e os outros anos do modelo. Cidades e marcas vêm do read model.
+  - Validações → 400: UF, `level`, `sortBy`, `sortDirection`, `size > 100`, valor inválido em filtro (`BindException`). Erro 500 não expõe mensagem interna.
+  - `/ranking/**` autenticado; sem token ou token inválido → **401** (`HttpStatusEntryPoint`), não o 403 padrão do Spring Security.
+- **Frontend**
+  - Tipos e `api.ts` no contrato novo; sem `'dev-demo-token'`, sem preço de referência inventado (`REFERENCE_PRICES`), sem lista fixa de marcas.
+  - `SegmentedControl` genérico (reaproveitado pelo `PeriodFilter`) para o alternador "Por ano / Por modelo"; no nível modelo o filtro de ano some.
+  - Tabela: modelo + ano (ou "Todos os anos"), giro mediano, preço mediano, vendas × entradas, estoque + idade, tag "Amostra baixa" (`0 < vendas < 3`), ordenação por estoque.
+  - KPIs e matriz vêm de `/ranking/overview`; detalhe com métricas novas, comparativo de anos e anúncios com versão, cidade e idade.
+
+**Verificado com a stack no ar** (`down -v` → build sequencial → `up -d` → `seed.sh`):
+
+| Verificação | Resultado |
+|---|---|
+| Testes | backend `mvn test` (58), worker `./scripts/test.sh` (94), frontend `tsc` + `npm test` (20), scraper `npm run build` — todos passando |
+| Boot | Flyway aplicou o V1 novo; `ddl-auto=validate` aceitou as entidades do backend e do worker |
+| Envelopes no Redis da stack | `listing.observed` novo → anúncio, catálogo e histórico gravados; `listing.removed` → SOLD; provedor desconhecido → DLQ com motivo; stream volta a 0 |
+| 1º ciclo do `GiroEngineJob` | 6.445 linhas (cidade + UF, ano + "todos os anos", 7 e 30 dias), nenhuma `NAO_CLASSIFICADO` |
+| Checagens de sanidade (2.10) | UF ≥ cidades, 7d ⊂ 30d e nível modelo = soma dos anos: 0 violações |
+| API (curl) | 401 sem token; filtros, nível, ordenação, overview, detalhe, cidades, marcas; 400/404 nos casos inválidos |
+| Dashboard (Playwright) | redirecionamento ao login, alternador, KPIs/matriz/tabela, filtro de cidade, ordenação, paginação, hover, detalhe com comparativo de anos; console sem erros |
+
+**Ajuste feito durante a verificação:** o subtítulo do KPI de estoque mostrava a UF mesmo com cidade filtrada; passou a mostrar a cidade.
+
+**Observações (não alteradas):**
+
+- A badge de giro usa o valor exato e o texto mostra o valor arredondado: 15,2 dias aparece como "15 dias · Giro Normal". Comportamento anterior a esta parte.
+- ~~Com o seed, cada modelo tinha o mesmo giro em todos os anos (matriz em colunas).~~ **Corrigido no seed:** giro varia por ano (mais novo gira mais rápido) e por grupo modelo + ano + UF (±20%), preço com desvio de ±10% por grupo e ruído assimétrico por anúncio — a matriz fica dispersa nos quatro quadrantes.
+- Em telas estreitas a coluna "Estoque" fica no scroll horizontal da tabela.
 
 ---
 
