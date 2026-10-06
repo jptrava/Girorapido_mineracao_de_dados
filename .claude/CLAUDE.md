@@ -1,77 +1,63 @@
 # Giro Rápido
 
-## Project
+SaaS B2B para lojistas de seminovos: coleta anúncios (OLX, Webmotors), calcula giro de pátio por modelo/UF e mostra o ranking num dashboard.
 
-Giro Rápido is a data ingestion, processing and analytics platform.
+Contexto de produto e decisões de arquitetura: `docs/ARQUITETURA_E_REPOSITORIO.md`. A árvore de pastas daquele doc está desatualizada — confie na seção abaixo e no código.
 
-Main flow:
-
-```text
-n8n / Scrapers
-      ↓
-.NET Backend
-      ↓
-Redis Streams
-      ↓
-.NET Worker / Data Processing
-      ↓
-PostgreSQL + MongoDB
-      ↓
-React Dashboard
-```
-
-The system is asynchronous by design.
-
-The Backend is responsible for ingestion and API concerns.
-
-The Worker is responsible for consuming and coordinating asynchronous processing.
-
-The Data Processing service contains the core processing logic used by consumers.
-
-The Frontend is responsible only for presentation and interaction.
-
-## Repository
+## Stack e fluxo real
 
 ```text
-apps/
-├── backend/
-├── data-processing/
-├── worker/
-└── frontend/
-
-shared/
-infrastructure/
-docs/
+apps/scraper (Node 20 + TS)  --XADD-->  Redis Stream  -->  apps/worker (Java 21, Spring Boot)  -->  PostgreSQL 16
+                                                                                                        |
+apps/frontend (React 19 + Vite)  <--REST JSON--  apps/backend (Java 21, Spring Boot)  <-- leitura -------+
 ```
 
-Application ownership and architectural boundaries are defined in:
+- **scraper**: publica direto no Redis Stream (não passa pela API). O `checker` (`src/checker`) também atualiza `listings` direto no Postgres (marca SOLD / `last_seen_at`).
+- **worker**: consome o stream, normaliza (`processing/normalization`) e grava `listings`; `GiroEngineJob` recalcula `model_market_metrics` 2 min após subir e a cada 30 min; `ListingRemovalDetectionJob` marca vendidos.
+- **backend**: lê `listings`/`model_market_metrics` e escreve só `users` (cadastro/login JWT). Pacotes por feature: `api/{auth,ranking,billing}/{controller,service,repository,entity,dto}`. Arquitetura achatada: controller → service → repository. Sem Mediator/CQRS/camadas extras. `billing` está incompleto (sem endpoints).
+- **frontend**: `src/pages/Dashboard.tsx` é a tela principal; chamadas HTTP só em `src/services/api.ts`; estilos globais em `src/index.css` (tokens CSS no `:root`).
+- Não existe .NET, MongoDB, `shared/` nem `data-processing/`. Não os reintroduza.
 
-@.claude/rules/architecture.md
+## Banco de dados
 
-Project-wide C# conventions:
+- Migrations Flyway **só no backend**: `apps/backend/src/main/resources/db/migration/V{n}__*.sql`. O worker tem Flyway desligado.
+- Os dois serviços usam `ddl-auto=validate`: mudou o schema → nova migration (nunca edite uma já aplicada) **e** ajuste as entidades JPA no backend e no worker (são duplicadas, não compartilhadas).
+- `model_market_metrics` é o read model do ranking; quem escreve é o worker. O backend nunca recalcula métricas.
 
-@.claude/rules/csharp.md
+## Rodando
 
-Clean code principles:
+```bash
+docker compose -f infrastructure/docker-compose.yml up -d          # postgres, redis, backend :8080, worker, frontend :5173
+docker compose -f infrastructure/docker-compose.yml up -d --build backend   # backend/worker NÃO têm hot-reload: rebuild após mudar Java
+./apps/backend/scripts/seed.sh                                     # dados de teste (listings + métricas); login admin@girorapido.com / admin1234
+```
 
-@.claude/rules/clean-code.md
+- Frontend roda com código montado (hot-reload). Mudou `package.json`? `up -d --build -V frontend`.
+- Rota nova no backend precisa ser liberada no proxy do Vite (`apps/frontend/vite.config.ts`) **e** no Nginx de produção (`apps/frontend/nginx.conf`).
+- Swagger: http://localhost:8080/swagger-ui.html
 
-Persistence and messaging responsibilities:
+## Verificação antes de dizer "pronto"
 
-@.claude/rules/data.md
+| App | Comando (dentro da pasta do app) |
+|---|---|
+| frontend | `npx tsc --noEmit -p . && npm test` |
+| backend | `mvn test` |
+| worker | `./scripts/test.sh` (contorna GraalVM quebrando Mockito) |
+| scraper | `npm run build`; `npm run scrape:dry` para testar sem gravar |
 
-Development workflow:
+- Mudança Java: rebuild do container e teste o endpoint de verdade (curl/Swagger), não só os testes.
+- Mudança de UI: abra http://localhost:5173 no navegador (MCP Playwright) e confira o fluxo, incluindo hover, dropdowns e paginação.
 
-@.claude/rules/workflow.md
+## Regras
 
-## Important
+- Leia o código envolvido antes de propor algo. Faça a menor mudança que resolve; sem refactor fora do escopo.
+- Reaproveite o que já existe (componentes, classes CSS, utilitários) antes de criar novo. Em CSS, só use variáveis que existem no `:root` de `index.css`.
+- O dashboard nunca mostra dados inventados: sem fallback/mock quando a API falha.
+- Código, comentários, mensagens de log e UI em português.
+- Não crie arquivos `.md`, scripts auxiliares ou relatórios sem pedido explícito. Explique no terminal.
+- Não commite sem pedido. Mudança com impacto de arquitetura (novo serviço, nova tabela, novo fluxo entre apps): explique a proposta antes de implementar.
 
-Do not invent architecture before inspecting the repository.
+## Recursos do `.claude/`
 
-Prefer existing project conventions over introducing new patterns.
-
-Make the smallest change that correctly solves the problem.
-
-Avoid broad refactors during unrelated tasks.
-
-When a task introduces architectural impact, explain the proposed approach before implementation.
+- Skills: `spring-boot-conventions`, `giro-score-rules`, `redis-stream-patterns`, `data-processing`.
+- Commands: `/new-endpoint`, `/new-job`, `/new-scrapper-source`, `/review`, `/test`, `/architecture`.

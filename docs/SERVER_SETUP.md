@@ -77,6 +77,7 @@ for app in backend worker scraper; do cp apps/$app/.env.example apps/$app/.env; 
 
 > ⚠️ **IMPORTANTE: troque os valores de dev:**
 > - `SPRING_DATASOURCE_URL` (backend e worker) e `DATABASE_URL` (scraper): use a senha real do Postgres na connection string.
+> - Hosts dentro da rede do compose: `postgres` e `redis` (não `localhost`) em `SPRING_DATASOURCE_URL`, `DATABASE_URL` e `REDIS_URL` (worker e scraper).
 > - `SPRING_JWT_SECRET` (backend): chave aleatória de pelo menos 32 caracteres.
 > - O frontend de produção não usa `.env`: o Nginx faz o proxy para o backend.
 
@@ -165,6 +166,19 @@ ORDER BY first_seen_at DESC LIMIT 5;
 
 Se você já possui um domínio apontado para o IP do seu servidor (ex: `app.seudominio.com.br`), recomendamos utilizar o **Nginx** no host como Proxy Reverso com certificado SSL gratuito via **Certbot (Let's Encrypt)**.
 
+O Nginx do host vai ocupar as portas 80/443, então o container do frontend precisa sair da 80. Em `infrastructure/docker-compose.prod.yml`, troque o mapeamento do serviço `frontend` e recrie o container:
+
+```yaml
+  frontend:
+    ports:
+      - "127.0.0.1:8081:80"
+```
+```bash
+docker compose -f infrastructure/docker-compose.prod.yml up -d frontend
+```
+
+O Nginx do container já faz o proxy de `/auth`, `/ranking` e `/swagger-ui` para o backend; o do host só precisa repassar tudo para ele.
+
 ### Instalar Nginx e Certbot no Host:
 ```bash
 sudo apt update
@@ -176,18 +190,9 @@ sudo apt install -y nginx certbot python3-certbot-nginx
 server {
     server_name app.seudominio.com.br;
 
-    # Frontend (React)
+    # Frontend + API (o Nginx do container roteia /auth, /ranking e /swagger-ui para o backend)
     location / {
-        proxy_pass http://127.0.0.1:80;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-
-    # Backend API (rotas /api/ e /swagger-ui/)
-    location /api/ {
-        proxy_pass http://127.0.0.1:8080/;
+        proxy_pass http://127.0.0.1:8081;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -233,7 +238,12 @@ sudo certbot --nginx -d app.seudominio.com.br
   docker compose -f infrastructure/docker-compose.prod.yml exec redis redis-cli XINFO GROUPS girorapido:events
   ```
 
-### 4. Anúncios não são salvos como vendidos
+### 4. Backend não fica `healthy` (worker e frontend não sobem)
+- **Verificação:** `docker compose -f infrastructure/docker-compose.prod.yml logs --tail 100 backend`
+- `Validate failed: Migrations have failed validation` / `checksum mismatch`: uma migration já aplicada foi editada. Restaure o arquivo original e coloque a mudança numa nova `V{n}__*.sql`.
+- `Schema-validation: missing column/table`: migration nova não foi aplicada ou a entidade JPA diverge do schema.
+
+### 5. Anúncios não são salvos como vendidos
 - **Verificação:** Rode o verificador de status e confira os logs:
   ```bash
   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
