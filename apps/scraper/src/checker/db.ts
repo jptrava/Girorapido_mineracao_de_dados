@@ -19,23 +19,14 @@ export interface ActiveListing {
 let pool: pg.Pool | null = null;
 
 /**
- * Normaliza e obtém a URL de conexão do PostgreSQL.
- * Aceita POSTGRES_URL, DATABASE_URL ou compõe de variáveis individuais.
- * Trata prefixos JDBC caso fornecido no formato Spring Boot (jdbc:postgresql://).
+ * Connection string completa do PostgreSQL (DATABASE_URL).
  */
 export function getDatabaseConnectionString(): string {
-  const rawUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-  if (rawUrl) {
-    return rawUrl.replace(/^jdbc:/, "");
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error("DATABASE_URL não definida (ex.: postgresql://user:pass@host:5432/db)");
   }
-
-  const host = process.env.POSTGRES_HOST || "localhost";
-  const port = process.env.POSTGRES_PORT || "5432";
-  const db = process.env.POSTGRES_DB || "girorapido_db";
-  const user = process.env.POSTGRES_USER || "postgres";
-  const password = process.env.POSTGRES_PASSWORD || "postgres";
-
-  return `postgresql://${user}:${password}@${host}:${port}/${db}`;
+  return url;
 }
 
 /**

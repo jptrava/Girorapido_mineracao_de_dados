@@ -1,29 +1,22 @@
 # ============================================================
-# Dockerfile.backend — Java 21 + Spring Boot (Temurin)
-# Stack: Java 21, Maven, Spring Boot 3
-# Context: raiz do monorepo (build context = ../)
+# apps/backend — Java 21 + Spring Boot (Temurin)
+# Context: apps/backend
 # ============================================================
 
 # ── STAGE 1: Build Maven ─────────────────────────────────────
 FROM eclipse-temurin:21-jdk-alpine AS build
 WORKDIR /src
 
-# Instala Maven
 RUN apk add --no-cache maven
 
-# Copia pom.xml primeiro para cache de dependências Maven
-COPY apps/backend/pom.xml ./apps/backend/
-# Se houver módulo compartilhado, copie também:
-# COPY shared/common/ ./shared/common/
+# pom.xml primeiro para cache de dependências Maven
+COPY pom.xml ./
+RUN mvn dependency:go-offline -B
 
-# Baixa dependências (cache de camada isolado do código-fonte)
-RUN mvn -f apps/backend/pom.xml dependency:go-offline -B
+COPY src/ ./src/
 
-# Copia código-fonte
-COPY apps/backend/src/ ./apps/backend/src/
-
-# Compila e empacota (sem rodar testes — testes rodam na CI)
-RUN mvn -f apps/backend/pom.xml package -DskipTests -Dmaven.test.skip=true -B
+# Sem testes — testes rodam na CI
+RUN mvn package -DskipTests -Dmaven.test.skip=true -B
 
 # ── STAGE 2: Runtime ────────────────────────────────────────
 FROM eclipse-temurin:21-jre-alpine AS runtime
@@ -36,20 +29,17 @@ RUN apk add --no-cache curl
 RUN addgroup -S giro && adduser -S giro -G giro && \
     mkdir -p /app/logs && chown -R giro:giro /app
 
-# Copia o JAR publicado
-COPY --from=build --chown=giro:giro \
-    /src/apps/backend/target/*.jar ./backend.jar
+COPY --from=build --chown=giro:giro /src/target/*.jar ./backend.jar
 
 USER giro
 
-# Ajustes de JVM para container
 ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom"
 ENV SPRING_PROFILES_ACTIVE=production
 ENV SERVER_PORT=8080
 
 EXPOSE 8080
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
-    CMD curl -f http://localhost:8080/auth/health || curl -f http://localhost:8080/actuator/health/liveness || exit 1
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
+    CMD curl -f http://localhost:8080/auth/health || exit 1
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar backend.jar"]

@@ -2,13 +2,13 @@
 set -e
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CONTAINER_NAME="girorapido-postgres"
+COMPOSE_FILE="$DIR/../../../infrastructure/docker-compose.yml"
 DB_NAME="girorapido_db"
 DB_USER="postgres"
 
-echo "Aplicando seed no banco '$DB_NAME' dentro do container '$CONTAINER_NAME'..."
+echo "Aplicando seed no banco '$DB_NAME' (compose de dev)..."
 
-docker exec -i "$CONTAINER_NAME" psql -U "$DB_USER" -d "$DB_NAME" < "$DIR/seed.sql"
+docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U "$DB_USER" -d "$DB_NAME" < "$DIR/seed.sql"
 
 echo "=========================================="
 echo "Dados mockados inseridos com sucesso!"

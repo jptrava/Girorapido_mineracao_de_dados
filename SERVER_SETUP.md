@@ -11,13 +11,12 @@ O sistema é construído de forma desacoplada e conteinerizada. Cada serviço po
 1. [Visão Geral dos Componentes e Portas](#1-visão-geral-dos-componentes-e-portas)
 2. [Pré-requisitos do Servidor](#2-pré-requisitos-do-servidor)
 3. [Instalação e Configuração Inicial](#3-instalação-e-configuração-inicial)
-4. [Execução dos Serviços (Passo a Passo Individual)](#4-execução-dos-serviços-passo-a-passo-individual)
-5. [Uso do Menu Interativo](#5-uso-do-menu-interativo)
-6. [Rotinas de Coleta e Verificação de Anúncios](#6-rotinas-de-coleta-e-verificação-de-anúncios)
-7. [Agendamento Automático via Cron](#7-agendamento-automático-via-cron)
-8. [Verificação de Saúde e Diagnóstico](#8-verificação-de-saúde-e-diagnóstico)
-9. [Configuração de Domínio e HTTPS (Opcional)](#9-configuração-de-domínio-e-https-opcional)
-10. [Resolução de Problemas (Troubleshooting)](#10-resolução-de-problemas-troubleshooting)
+4. [Subindo a Stack](#4-subindo-a-stack)
+5. [Rotinas de Coleta e Verificação de Anúncios](#5-rotinas-de-coleta-e-verificação-de-anúncios)
+6. [Agendamento Automático via Cron](#6-agendamento-automático-via-cron)
+7. [Verificação de Saúde e Diagnóstico](#7-verificação-de-saúde-e-diagnóstico)
+8. [Configuração de Domínio e HTTPS (Opcional)](#8-configuração-de-domínio-e-https-opcional)
+9. [Resolução de Problemas (Troubleshooting)](#9-resolução-de-problemas-troubleshooting)
 
 ---
 
@@ -25,15 +24,17 @@ O sistema é construído de forma desacoplada e conteinerizada. Cada serviço po
 
 O sistema roda em containers Docker isolados comunicando-se através da rede interna `giro-internal`:
 
-| Componente | Container Docker | Tecnologia | Porta Exposta | Descrição |
+Serviços do `infrastructure/docker-compose.prod.yml` (cada app tem `Dockerfile` e `.env` na própria pasta em `apps/`):
+
+| Componente | Serviço no compose | Tecnologia | Porta Exposta | Descrição |
 | :--- | :--- | :--- | :--- | :--- |
-| **Infra: Banco** | `girorapido-postgres` | PostgreSQL 16 | Interna (5432) | Banco relacional onde residem os anúncios e métricas. |
-| **Infra: Fila** | `girorapido-redis` | Redis 7 | Interna (6379) | Buffer de eventos via Redis Stream (`girorapido:events`). |
-| **Backend API** | `girorapido-api` | Java 21 + Spring Boot 3 | `8080` (host) | API REST (Auth JWT, métricas e ranking) + Migrations Flyway. |
-| **Worker** | `girorapido-worker` | Java 21 + Spring Boot 3 | Nenhuma (background) | Consome a fila Redis, normaliza veículos e roda jobs de liquidez. |
-| **Frontend** | `girorapido-frontend` | React 19 + Vite + Nginx | `80` (host) | Landing page (`/`), cadastro (`/criar-conta`) e dashboard do lojista (`/dashboard`). |
-| **Scraper** | `girorapido-scraper` | Node.js 20 + TypeScript | Sob demanda / Cron | Coleta anúncios da Webmotors e publica no Redis. |
-| **Verificador**| `girorapido-scraper` | Node.js 20 + TypeScript | Sob demanda / Cron | Checa se anúncios ativos continuam no ar ou se foram vendidos. |
+| **Infra: Banco** | `postgres` | PostgreSQL 16 | Interna (5432) | Banco relacional onde residem os anúncios e métricas. |
+| **Infra: Fila** | `redis` | Redis 7 | Interna (6379) | Buffer de eventos via Redis Stream (`girorapido:events`). |
+| **Backend API** | `backend` | Java 21 + Spring Boot 3 | `127.0.0.1:8080` (só no host; público via Nginx do frontend) | API REST (Auth JWT, métricas e ranking) + Migrations Flyway. |
+| **Worker** | `worker` | Java 21 + Spring Boot 3 | Nenhuma (background) | Consome a fila Redis, normaliza veículos e roda jobs de liquidez. |
+| **Frontend** | `frontend` | React 19 + Vite + Nginx | `80` (host) | Landing page (`/`), cadastro (`/criar-conta`) e dashboard do lojista (`/dashboard`). |
+| **Scraper** | `scraper` | Node.js 20 + TypeScript | Sob demanda / Cron | Coleta anúncios da Webmotors e publica no Redis. |
+| **Verificador**| `scraper` | Node.js 20 + TypeScript | Sob demanda / Cron | Checa se anúncios ativos continuam no ar ou se foram vendidos. |
 
 ---
 
@@ -68,187 +69,99 @@ No seu servidor, navegue até o diretório onde o projeto está clonado:
 cd /caminho/para/GiroRapido
 ```
 
-### Passo 3.2: Configurar o arquivo de variáveis de ambiente (`.env`)
-Copie o modelo de produção para a raiz do repositório:
+### Passo 3.2: Configurar o `.env` de cada app
+Não existe `.env` na raiz nem em `infrastructure/`: cada app lê o próprio arquivo via `env_file`.
 ```bash
-cp infrastructure/.env.example .env
+for app in backend worker scraper; do cp apps/$app/.env.example apps/$app/.env; done
 ```
 
-Abra o arquivo `.env` para edição:
-```bash
-nano .env
-```
-
-> ⚠️ **IMPORTANTE: Altere os segredos obrigatórios:**
-> - `POSTGRES_PASSWORD`: Defina uma senha forte para o PostgreSQL.
-> - `API_SECRET_KEY`: Defina uma chave segura de pelo menos 32 caracteres (usada para assinatura de tokens JWT).
-> - `FRONTEND_PORT`: Porta onde o site responderá (padrão: `80`).
-> - `API_PORT`: Porta da API REST (padrão: `8080`).
-
-Salve com `Ctrl + O`, `Enter` e saia com `Ctrl + X`.
-
-### Passo 3.3: Validar os pré-requisitos do servidor
-Execute o script de checagem para garantir que o ambiente está correto:
-```bash
-./deploy/00-check-prereqs.sh
-```
-Se tudo estiver correto, você verá a mensagem: `✅ Todos os pré-requisitos estão OK!`.
+> ⚠️ **IMPORTANTE: troque os valores de dev:**
+> - `SPRING_DATASOURCE_URL` (backend e worker) e `DATABASE_URL` (scraper): use a senha real do Postgres na connection string.
+> - `SPRING_JWT_SECRET` (backend): chave aleatória de pelo menos 32 caracteres.
+> - O frontend de produção não usa `.env`: o Nginx faz o proxy para o backend.
 
 ---
 
-## 4. Execução dos Serviços (Passo a Passo Individual)
+## 4. Subindo a Stack
 
-A inicialização é modular e deve seguir a ordem natural de dependências:
-
-### Etapa 1: Iniciar PostgreSQL e Redis
 ```bash
-./deploy/01-infra.sh
+# Primeira subida: a senha inicializa o volume do Postgres (mesma das connection strings).
+POSTGRES_PASSWORD='...' docker compose -f infrastructure/docker-compose.prod.yml up -d --build
 ```
-- **O que faz:** Sobe `girorapido-postgres` e `girorapido-redis` e aguarda os healthchecks (`pg_isready` e `redis-cli ping`) ficarem saudáveis.
-
-### Etapa 2: Iniciar Backend REST API (Aplica as Migrations)
-```bash
-./deploy/02-backend.sh
-```
-- **O que faz:** Compila a imagem do backend, inicia a API na porta `8080`, executa automaticamente o Flyway para criar todas as tabelas e schemas do banco, e aguarda o endpoint `/actuator/health/liveness` responder HTTP 200.
-- **Swagger UI:** Disponível em `http://IP_DO_SERVIDOR:8080/swagger-ui.html`.
-
-### Etapa 3: Iniciar Worker de Processamento
-```bash
-./deploy/03-worker.sh
-```
-- **O que faz:** Sobe o Worker Java que conecta no Redis Stream (`girorapido:events`) e no PostgreSQL. Ele aguarda novos anúncios coletados, realiza a normalização canônica dos modelos e executa os cálculos periódicos do Score de Giro.
-
-### Etapa 4: Iniciar Frontend Web (React + Nginx)
-```bash
-./deploy/04-frontend.sh
-```
-- **O que faz:** Faz o build estático otimizado de produção do React e sobe o Nginx na porta `80` (ou na porta definida em `FRONTEND_PORT`).
-- **Acesso Web:** Abra no navegador `http://IP_DO_SERVIDOR`.
+- Com o volume já criado, a variável não é mais lida; os demais comandos rodam sem ela.
+- O compose garante a ordem: Postgres/Redis healthy → Backend (aplica as migrations do Flyway) healthy → Worker e Frontend.
+- **Acesso Web:** `http://IP_DO_SERVIDOR`. Swagger em `http://IP_DO_SERVIDOR/swagger-ui.html` (proxy do Nginx).
+- Atualizar um serviço após `git pull`: `docker compose -f infrastructure/docker-compose.prod.yml up -d --build backend` (ou `worker`, `frontend`).
+- Parar: `docker compose -f infrastructure/docker-compose.prod.yml stop` (ou `stop <serviço>`). `down -v` **apaga os dados do banco**.
 
 ---
 
-## 5. Uso do Menu Interativo
+## 5. Rotinas de Coleta e Verificação de Anúncios
 
-Para facilitar a operação diária diretamente no terminal SSH sem precisar digitar caminhos de scripts, você pode usar o **Menu Interativo**:
-
-```bash
-./deploy/menu.sh
-```
-
-O menu permite:
-- Executar qualquer uma das etapas `0` a `4` individualmente;
-- Disparar o Scraper ou o Verificador com ou sem modo de simulação (`--dry-run`);
-- Visualizar status completo dos containers e contagem de registros;
-- Acompanhar logs em tempo real (`tail -f`) de qualquer container;
-- Carregar dados de demonstração (seed opcional);
-- Pausar e parar serviços de forma segura.
-
----
-
-## 6. Rotinas de Coleta e Verificação de Anúncios
-
-Diferente do Backend e do Worker (que ficam ligados 24 horas por dia), o **Scraper** e o **Verificador de Status** são processos sob demanda — eles executam sua tarefa e finalizam.
-
-### 🚗 Disparar o Scraper de Coleta (Webmotors)
-Coleta os anúncios e os envia ao Redis Stream para que o Worker processe:
+Diferente do Backend e do Worker (que ficam ligados 24 horas por dia), o **Scraper** e o **Verificador de Status** são processos sob demanda: executam a tarefa e terminam. Por isso o serviço `scraper` fica no profile `scraper` e não sobe no `up`.
 
 ```bash
-# Execução normal (grava dados na fila):
-./deploy/05-scraper.sh
+# Coleta (publica no Redis Stream):
+docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
+# Simulação (não publica):
+docker compose -f infrastructure/docker-compose.prod.yml run --rm -e DRY_RUN=true scraper
 
-# Modo Simulação (apenas consulta o portal, sem enviar para a fila):
-./deploy/05-scraper.sh --dry-run
-```
-
-### 🔍 Disparar o Verificador Ativo de Status (Detecção de Vendas)
-Consulta todos os anúncios com status `ACTIVE` no banco de dados e valida diretamente na API interna da Webmotors se continuam à venda ou se foram vendidos/removidos:
-
-```bash
-# Execução normal (atualiza status para SOLD e calcula tempo de pátio):
-./deploy/06-checker.sh
-
-# Modo Simulação (apenas testa e exibe no terminal sem alterar o banco):
-./deploy/06-checker.sh --dry-run
+# Verificador de status (atualiza SOLD no banco):
+docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
+# Simulação (não altera o banco):
+docker compose -f infrastructure/docker-compose.prod.yml run --rm -e DRY_RUN=true scraper dist/checker/index.js
 ```
 
 ---
 
-## 7. Agendamento Automático via Cron
+## 6. Agendamento Automático via Cron
 
-Para manter os dados de mercado sempre atualizados no servidor sem precisar rodar comandos manuais, configure o **Cron** do Linux para executar as rotinas em intervalos definidos.
-
-Abra o agendador do seu usuário no servidor:
 ```bash
 crontab -e
 ```
 
-Adicione as linhas abaixo ao final do arquivo (substitua `/caminho/para/GiroRapido` pelo caminho real da pasta no seu servidor):
+Substitua `/caminho/para/GiroRapido` pelo caminho real:
 
 ```cron
 # ── GiroRápido: Rotinas Periódicas de Mercado ─────────────────
 
-# 1. Coletar novos anúncios da Webmotors a cada 6 horas (00:00, 06:00, 12:00, 18:00)
-0 */6 * * * cd /caminho/para/GiroRapido && ./deploy/05-scraper.sh >> /caminho/para/GiroRapido/scraper.log 2>&1
+# 1. Coletar novos anúncios a cada 6 horas
+0 */6 * * * cd /caminho/para/GiroRapido && docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper >> scraper.log 2>&1
 
-# 2. Verificar se anúncios ativos foram vendidos (diariamente às 03:00 da manhã)
-0 3 * * * cd /caminho/para/GiroRapido && ./deploy/06-checker.sh >> /caminho/para/GiroRapido/checker.log 2>&1
+# 2. Verificar anúncios vendidos diariamente às 03:00
+0 3 * * * cd /caminho/para/GiroRapido && docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js >> checker.log 2>&1
 ```
 
-Para verificar se o agendamento foi salvo:
-```bash
-crontab -l
-```
 
 ---
 
-## 8. Verificação de Saúde e Diagnóstico
+## 7. Verificação de Saúde e Diagnóstico
 
-### Script Rápido de Status:
 ```bash
-./deploy/status.sh
-```
-Exibe:
-1. Status de saúde de cada container;
-2. Uso de CPU e Memória RAM de cada serviço;
-3. Quantidade de anúncios ativos, vendidos e modelos cadastrados no banco;
-4. Quantidade de mensagens na fila do Redis.
+# Status e saúde dos containers
+docker compose -f infrastructure/docker-compose.prod.yml ps
 
-### Comandos Manuais Úteis:
+# Logs
+docker compose -f infrastructure/docker-compose.prod.yml logs -f --tail 100 backend
+docker compose -f infrastructure/docker-compose.prod.yml logs -f --tail 100 worker
 
-#### Inspecionar logs de um serviço específico:
-```bash
-docker logs -f --tail 100 girorapido-api
-docker logs -f --tail 100 girorapido-worker
-docker logs -f --tail 100 girorapido-frontend
-```
+# Saúde da API
+curl -i http://localhost:8080/auth/health
 
-#### Testar API diretamente no terminal do servidor:
-```bash
-curl -I http://localhost:8080/actuator/health/liveness
-```
+# Mensagens na fila
+docker compose -f infrastructure/docker-compose.prod.yml exec redis redis-cli XLEN girorapido:events
 
-#### Inspecionar anúncios diretamente no PostgreSQL:
-```bash
-docker exec -it girorapido-postgres psql -U postgres -d girorapido_db -c "
-SELECT external_id, portal, normalized_model, price, status, first_seen_at, last_seen_at 
-FROM listings 
-ORDER BY id DESC LIMIT 5;
+# Últimos anúncios
+docker compose -f infrastructure/docker-compose.prod.yml exec postgres psql -U postgres -d girorapido_db -c "
+SELECT external_id, portal, normalized_model, price, status, first_seen_at, last_seen_at
+FROM listings
+ORDER BY first_seen_at DESC LIMIT 5;
 "
 ```
 
-#### Parar os serviços de forma controlada:
-```bash
-# Parar todos os containers:
-./deploy/stop.sh
-
-# Ou parar apenas um serviço específico:
-./deploy/stop.sh api
-```
-
 ---
 
-## 9. Configuração de Domínio e HTTPS (Opcional)
+## 8. Configuração de Domínio e HTTPS (Opcional)
 
 Se você já possui um domínio apontado para o IP do seu servidor (ex: `app.seudominio.com.br`), recomendamos utilizar o **Nginx** no host como Proxy Reverso com certificado SSL gratuito via **Certbot (Let's Encrypt)**.
 
@@ -293,7 +206,7 @@ sudo certbot --nginx -d app.seudominio.com.br
 
 ---
 
-## 10. Resolução de Problemas (Troubleshooting)
+## 9. Resolução de Problemas (Troubleshooting)
 
 ### 1. Erro: `permission denied while trying to connect to the Docker daemon socket`
 - **Causa:** O usuário do Linux não tem permissão para rodar Docker sem `sudo`.
@@ -311,19 +224,19 @@ sudo certbot --nginx -d app.seudominio.com.br
   sudo ss -tulpn | grep ':80 '
   ```
   Se for o Apache do sistema: `sudo systemctl stop apache2 && sudo systemctl disable apache2`
-  Ou altere `FRONTEND_PORT` ou `API_PORT` no arquivo `.env`.
+  Ou altere o mapeamento de porta do serviço em `infrastructure/docker-compose.prod.yml`.
 
 ### 3. O Worker não processa anúncios
 - **Verificação:** Verifique se o Redis está online e se o consumer group foi registrado:
   ```bash
-  docker logs --tail 50 girorapido-worker
-  docker exec -it girorapido-redis redis-cli XINFO GROUPS girorapido:events
+  docker compose -f infrastructure/docker-compose.prod.yml logs --tail 50 worker
+  docker compose -f infrastructure/docker-compose.prod.yml exec redis redis-cli XINFO GROUPS girorapido:events
   ```
 
 ### 4. Anúncios não são salvos como vendidos
 - **Verificação:** Rode o verificador de status e confira os logs:
   ```bash
-  ./deploy/06-checker.sh
+  docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
   ```
   Certifique-se de que há anúncios com status `ACTIVE` no banco de dados para serem testados.
 

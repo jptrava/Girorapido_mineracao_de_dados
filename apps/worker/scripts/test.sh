@@ -3,10 +3,6 @@
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$DIR"
 
-set -a
-source .env
-set +a
-
 # O Mockito usa o Byte Buddy para criar mocks inline, o que exige que o agente
 # se auto-anexe à própria JVM. Em GraalVM (comum como "java" padrão em algumas
 # máquinas), isso falha com "Could not initialize inline Byte Buddy mock maker"

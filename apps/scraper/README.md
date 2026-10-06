@@ -9,27 +9,22 @@ Este módulo contém as ferramentas de coleta e monitoramento de anúncios de ve
 
 ## ⚡ Como Rodar o Verificador de Status
 
-O verificador roda de forma 100% isolada. Basta ter o PostgreSQL rodando (ex: via Docker Compose na raiz do projeto).
+Roda como serviço `scraper` do compose (profile `scraper`, execução única), lendo `apps/scraper/.env`. Na raiz do repositório:
 
 ### 1. Pré-requisito (Infraestrutura)
-Certifique-se de que o Postgres está ativo:
 ```bash
-# Na raiz do repositório:
 docker compose -f infrastructure/docker-compose.yml up -d
 ```
 
 ### 2. Modo Simulação (Recomendado para testar)
 Testa todas as URLs no portal **sem alterar nenhuma linha do banco de dados**:
 ```bash
-cd apps/scraper
-npm run check:dry
+docker compose -f infrastructure/docker-compose.yml run --rm -e DRY_RUN=true scraper dist/checker/index.js
 ```
 
-### 3. Modo Real (Produção / Gravação no Banco)
-Testa as URLs e atualiza os status diretamente no PostgreSQL:
+### 3. Modo Real (Gravação no Banco)
 ```bash
-cd apps/scraper
-npm run check:status
+docker compose -f infrastructure/docker-compose.yml run --rm scraper dist/checker/index.js
 ```
 
 ---
@@ -62,22 +57,20 @@ flowchart LR
 
 ## ⚙️ Variáveis de Ambiente (`.env`)
 
-Você pode criar um arquivo `.env` dentro de `apps/scraper` (ou passar como variáveis de ambiente):
+Copie `apps/scraper/.env.example` para `apps/scraper/.env`. O compose injeta o arquivo no container (o scraper não lê `.env` sozinho). Os hosts são os serviços do compose:
 
 ```env
-# Conexão direta com PostgreSQL
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/girorapido_db
+REDIS_URL=redis://redis:6379
+REDIS_STREAM_KEY=girorapido:events
 
-# Concorrência de requisições simultâneas (padrão: 5)
-CHECKER_CONCURRENCY=5
+# Connection string completa do PostgreSQL
+DATABASE_URL=postgresql://postgres:postgres@postgres:5432/girorapido_db
 
-# Intervalo entre lotes em milissegundos (padrão: 300)
-CHECKER_DELAY_MS=300
-
-# Limitar quantidade de anúncios para testes rápidos (opcional)
+CHECKER_CONCURRENCY=25
+CHECKER_DELAY_MS=100
 # CHECKER_LIMIT=10
 
-# Proxies residenciais para contornar bloqueios (opcional)
+# Proxies residenciais (opcional)
 # PROXY_URLS=http://user:pass@proxy1:port,http://user:pass@proxy2:port
 ```
 
@@ -89,7 +82,7 @@ Para conferir o resultado das atualizações no PostgreSQL:
 
 ```bash
 # Ver anúncios marcados como vendidos e o cálculo de dias em pátio:
-docker exec -i girorapido-postgres psql -U postgres -d girorapido_db -c "
+docker compose -f infrastructure/docker-compose.yml exec -T postgres psql -U postgres -d girorapido_db -c "
 SELECT 
     external_id, 
     status, 

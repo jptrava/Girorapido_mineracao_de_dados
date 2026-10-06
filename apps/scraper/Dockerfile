@@ -1,28 +1,40 @@
-# ============================
-# Giro Rápido — Scraper Webmotors v2
-# ============================
+# ============================================================
+# apps/scraper — Node.js 20 + TypeScript (Webmotors, HTTP-based)
+# Context: apps/scraper
+#
+# Execução única (não é daemon). Entrypoint é `node`, então o
+# verificador de status roda com: ... run --rm scraper dist/checker/index.js
+# ============================================================
 
-FROM node:20-slim AS builder
-
+# ── STAGE 1: Build TypeScript ───────────────────────────────
+FROM node:20-slim AS build
 WORKDIR /app
+
 COPY package*.json ./
 RUN npm ci
+
 COPY tsconfig.json ./
 COPY src/ ./src/
 RUN npm run build
 
-# ─── Production ───
-FROM node:20-slim
-
+# ── STAGE 2: Runtime ────────────────────────────────────────
+FROM node:20-slim AS runtime
 WORKDIR /app
+
+# Segurança: usuário não-root
+RUN groupadd -r giro && useradd -r -g giro giro
+
 COPY package*.json ./
 RUN npm ci --omit=dev
-COPY --from=builder /app/dist/ ./dist/
-COPY input.json ./
 
-# Diretório de dados
-RUN mkdir -p /app/data
+COPY --from=build --chown=giro:giro /app/dist/ ./dist/
+COPY --chown=giro:giro input.json ./
+
+RUN mkdir -p /app/data && chown giro:giro /app/data
 
 ENV NODE_ENV=production
 
-CMD ["node", "dist/main.js"]
+USER giro
+
+ENTRYPOINT ["node"]
+CMD ["dist/main.js"]

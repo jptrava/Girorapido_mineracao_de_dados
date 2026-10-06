@@ -301,7 +301,7 @@ class RankingControllerTest {
     @DisplayName("GET /ranking/details: retorna 200 OK com detalhes do modelo e listagens")
     void getRankingDetail_viaMockMvc() throws Exception {
         var listings = List.of(
-                new ListingSummaryResponse("Loja Carros", new BigDecimal("90000.00"), 25000, 2021, "https://url.com/1")
+                new ListingSummaryResponse("Loja Carros", new BigDecimal("90000.00"), 25000, 2021, "https://url.com/1", "XEi 2.0", "Automático")
         );
         var detailResponse = new RankingDetailResponse(
                 "Toyota Corolla", new BigDecimal("9.20"), new BigDecimal("90000.00"),

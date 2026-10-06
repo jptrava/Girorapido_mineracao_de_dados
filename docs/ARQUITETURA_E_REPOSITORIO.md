@@ -74,7 +74,6 @@ A árvore de diretórios do repositório está organizada no formato monorepo mo
 GiroRapido/
 ├── README.md
 ├── .gitignore                         # Regras globais de proteção para .env
-├── .env.example                       # Exemplo de variáveis raiz
 │
 ├── apps/                              # Aplicações do Ecossistema
 │   │
@@ -130,14 +129,9 @@ GiroRapido/
 │       ├── vite.config.ts
 │       └── .env.example
 │
-├── infrastructure/                    # Docker e Arquivos de Orquestração
-│   ├── docker-compose.yml             # Compose de Desenvolvimento (Postgres + Redis)
-│   ├── docker-compose.prod.yml        # Compose de Produção Completo
-│   ├── Dockerfile.scraper             # Node.js Alpine
-│   ├── Dockerfile.worker              # Java (Temurin) multi-stage
-│   ├── Dockerfile.backend             # Java (Temurin) multi-stage
-│   ├── Dockerfile.frontend            # Multi-stage Alpine com Nginx para o Frontend
-│   └── .env.example
+├── infrastructure/                    # Só orquestração (Dockerfile e .env ficam em cada app)
+│   ├── docker-compose.yml             # Dev: Postgres, Redis, backend, worker e frontend (Vite)
+│   └── docker-compose.prod.yml        # Produção: mesma stack, frontend servido por Nginx
 │
 ├── shared/                            # Contratos & Entidades Compartilhadas (Java, opcional)
 │   └── common/                        # Entities/DTOs usados por worker e backend, evita duplicação
@@ -163,7 +157,7 @@ GiroRapido/
 ├───────────────────────────────┬────────────────────────────────────────────────────────┤
 │ PERFIL                        │ DIRETÓRIOS & ESCOPO DE CÓDIGO                          │
 ├───────────────────────────────┼────────────────────────────────────────────────────────┤
-│ 🚀 DevOps / Infraestrutura    │ • infrastructure/ (Dockerfiles, compose, redes)        │
+│ 🚀 DevOps / Infraestrutura    │ • infrastructure/ (compose, redes), apps/*/Dockerfile        │
 │                               │ • Scripts de CI/CD e automação                         │
 │                               │ • Gerenciamento de segredos e .env.example             │
 ├───────────────────────────────┼────────────────────────────────────────────────────────┤
@@ -200,65 +194,14 @@ GiroRapido/
 
 ---
 
-### Opção 1: Modo Produção Completo via Docker Compose (Recomendado)
+### Subindo o ambiente
 
-**OBS: com docker-compose não é necessário preencher cada .env individualmente no serviços, e vice-versa**
-
-Sobe todos os serviços (Postgres 16, Redis 7, Scraper, Backend API e Worker) com health checks automáticos:
+Dev e produção usam Docker Compose, e cada app lê o próprio `apps/<app>/.env`. O passo a passo está no [README](../README.md#-como-executar-o-projeto-localmente) (dev) e no [SERVER_SETUP.md](../SERVER_SETUP.md) (produção).
 
 ```bash
-# 1. Copiar as variáveis de ambiente de infraestrutura
-cp infrastructure/.env.example .env
-
-# 2. Iniciar a stack completa em background
-docker compose -f infrastructure/docker-compose.prod.yml up -d --build
+for app in backend worker frontend scraper; do cp apps/$app/.env.example apps/$app/.env; done
+docker compose -f infrastructure/docker-compose.yml up -d --build
 ```
-
-* **Backend API:** Disponível em `http://localhost:8080` (Endpoints: `/health`, `/actuator/health/liveness`, `/actuator/health/readiness`).
-* **PostgreSQL:** Rodando na porta `5432`.
-* **Redis:** Rodando na porta `6379`.
-
----
-
-### Opção 2: Modo Desenvolvimento Híbrido (Docker + Local)
-
-Ideal para desenvolvimento diário com hot-reload e depuração:
-
-#### 1. Subir o Banco e o Redis via Docker:
-```bash
-docker compose -f infrastructure/docker-compose.yml up -d
-```
-
-#### 2. Executar a API Backend:
-```bash
-cd apps/backend
-mvn spring-boot:run
-```
-*(A API subirá na porta `8080` e aplicará as migrações do banco automaticamente via Flyway/Liquibase).*
-
-#### 3. Executar o Worker de Background:
-Em outro terminal:
-```bash
-cd apps/worker
-mvn spring-boot:run
-```
-
-#### 4. Executar o Scraper:
-Em outro terminal:
-```bash
-cd apps/scraper
-npm install
-npm run dev
-```
-
-#### 5. Executar o Frontend React:
-Em outro terminal:
-```bash
-cd apps/frontend
-npm install
-npm run dev
-```
-*(Landing em `http://localhost:5173/`, cadastro em `/criar-conta`, Dashboard em `/dashboard`).*
 
 ---
 
@@ -282,9 +225,10 @@ cd apps/frontend
 npm run build
 ```
 
-#### Teste E2E de Ingestão de Anúncios via Script:
+#### Teste de ingestão ponta a ponta:
 ```bash
-./scripts/test-ingest.sh http://localhost:8080 giro_secret_key_n8n_2026
+docker compose -f infrastructure/docker-compose.yml run --rm scraper
+docker compose -f infrastructure/docker-compose.yml exec redis redis-cli XLEN girorapido:events
 ```
 
 ---
@@ -298,7 +242,7 @@ npm run build
   * `apps/worker/.env.example`
   * `apps/backend/.env.example`
   * `apps/frontend/.env.example`
-  * `infrastructure/.env.example`
+* Não há `.env` na raiz nem em `infrastructure/`: os composes carregam o `.env` de cada app via `env_file`. Conexões com o Postgres usam sempre a connection string completa (`SPRING_DATASOURCE_URL` / `DATABASE_URL`).
 * Em ambiente de produção, a API possui validação *fail-fast* no startup, recusando-se a iniciar se a chave de API ou a connection string estiver com valores padrão de teste.
 
 ---

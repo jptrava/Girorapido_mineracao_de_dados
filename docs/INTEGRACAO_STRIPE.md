@@ -88,9 +88,7 @@ app.stripe.prices.rede=${STRIPE_PRICE_REDE}
 app.public-url=${APP_PUBLIC_URL}
 ```
 
-Em produção, adicione as mesmas variáveis:
-- em `.env.example` da raiz (placeholders);
-- no bloco `environment` do serviço `api` em `infrastructure/docker-compose.prod.yml`, lendo do `.env` da raiz, como já é feito com `SPRING_JWT_SECRET`.
+Em produção, preencha as mesmas variáveis no `apps/backend/.env` do servidor. O compose carrega o arquivo inteiro via `env_file`, então `infrastructure/docker-compose.prod.yml` não muda.
 
 ## Passo 3: Dependência
 
@@ -215,7 +213,7 @@ Event event = Webhook.constructEvent(payload, signatureHeader, webhookSecret);
    ```
 
    O CSRF já está desabilitado (API stateless), então o webhook não é bloqueado por isso.
-2. **Nginx** (`infrastructure/nginx.conf`): inclua `billing` na regex que faz proxy para a API:
+2. **Nginx** (`apps/frontend/nginx.conf`): inclua `billing` na regex que faz proxy para a API:
 
    ```nginx
    location ~ ^/(auth|ranking|billing|v3/api-docs|swagger-ui|actuator) {
@@ -303,15 +301,14 @@ Só faça isto se o acesso ao dashboard depender de pagamento.
 | Arquivo | Mudança |
 | --- | --- |
 | `apps/backend/pom.xml` | Dependência `stripe-java` |
-| `apps/backend/.env.example`, `.env.example` (raiz) | Variáveis do Stripe (placeholders) |
+| `apps/backend/.env.example` | Variáveis do Stripe (placeholders) |
 | `apps/backend/src/main/resources/application.properties` | Propriedades `app.stripe.*` e `app.public-url` |
-| `infrastructure/docker-compose.prod.yml` | Variáveis do Stripe no serviço `api` |
 | `apps/backend/.../db/migration/V2__billing.sql` | Campos de assinatura e tabela de idempotência |
 | `apps/backend/.../auth/entity/User.java` | Novos campos |
 | `apps/backend/.../billing/**` | Controller, service, repository, DTOs e config |
 | `apps/backend/.../auth/security/SecurityConfig.java` | Webhook público; `/ranking/**` autenticado (se houver bloqueio) |
 | `apps/backend/.../config/GlobalExceptionHandler.java` | Tratamento de `StripeException` |
-| `infrastructure/nginx.conf` | Proxy de `/billing` |
+| `apps/frontend/nginx.conf` | Proxy de `/billing` |
 | `apps/frontend/vite.config.ts` | Proxy de `/billing` em dev |
 | `apps/frontend/src/services/checkout.ts` | Chamada real ao backend |
 | `apps/frontend/src/pages/SignupPage.tsx` | Erro de checkout, retorno cancelado, remoção da copy provisória |

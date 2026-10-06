@@ -94,7 +94,7 @@ flowchart TD
 *   **Pagamento:** ainda **não existe** no backend. `src/services/checkout.ts` sempre responde "indisponível" e documenta o ponto de integração futuro com Stripe (sessão criada no backend, redirect no frontend, confirmação via webhook). Nenhuma chave do Stripe fica no frontend. Passo a passo para ativar: [docs/INTEGRACAO_STRIPE.md](docs/INTEGRACAO_STRIPE.md).
 
 ### Infraestrutura
-*   **Contêineres:** `Docker` e `Docker Compose` (`infrastructure/docker-compose.yml` para dev local, `docker-compose.prod.yml` para produção)
+*   **Contêineres:** `Docker` e `Docker Compose` (`infrastructure/docker-compose.yml` para dev, `infrastructure/docker-compose.prod.yml` para produção; cada app tem seu `Dockerfile` e seu `.env`)
 *   **Proxies de Scraping:** proxies residenciais rotativos (opcional, configurável via `PROXY_URLS`)
 
 ---
@@ -112,11 +112,9 @@ GiroRapido/
 │   ├── scraper/                 # Scraper Webmotors (Node.js + TypeScript)
 │   └── frontend/                # Landing, cadastro e dashboard do lojista (React 19 + Vite)
 │       └── assets/car-frames/   # Sequência de frames do hero da landing
-├── infrastructure/
-│   ├── docker-compose.yml       # Postgres + Redis para desenvolvimento local
-│   ├── docker-compose.prod.yml  # Stack completa de produção (build de todos os apps)
-│   ├── Dockerfile.{backend,worker,scraper,frontend}
-│   └── run.dev.sh               # Sobe infra + backend + worker + frontend de uma vez
+├── infrastructure/              # Só orquestração (cada app tem Dockerfile e .env próprios)
+│   ├── docker-compose.yml       # Dev: Postgres, Redis, backend, worker e frontend (Vite)
+│   └── docker-compose.prod.yml  # Produção: mesma stack, frontend servido por Nginx
 ├── docs/                        # Guias e documentação de arquitetura
 └── README.md                    # Documentação principal (este arquivo)
 ```
@@ -152,35 +150,21 @@ Para subir a stack completa em um servidor de produção (onde cada componente r
 
 ### Resumo rápido no servidor:
 
-1. **Configurar variáveis de ambiente:**
+1. **Preencher o `.env` de cada app** com os valores de produção (senha real nas connection strings, `SPRING_JWT_SECRET` forte):
    ```bash
-   cp infrastructure/.env.example .env
-   nano .env   # Defina POSTGRES_PASSWORD e API_SECRET_KEY
+   for app in backend worker scraper; do cp apps/$app/.env.example apps/$app/.env; done
    ```
 
-2. **Validar pré-requisitos:**
+2. **Subir a stack** (na primeira subida, a senha do Postgres vem do shell e deve ser a mesma das connection strings):
    ```bash
-   ./deploy/00-check-prereqs.sh
+   POSTGRES_PASSWORD='...' docker compose -f infrastructure/docker-compose.prod.yml up -d --build
    ```
+   A ordem é garantida pelo compose: Worker e Frontend só sobem com o Backend healthy (migrations aplicadas).
 
-3. **Subir os serviços individualmente (na ordem recomendada):**
+3. **Rotinas sob demanda (Scraper e Verificador):**
    ```bash
-   ./deploy/01-infra.sh       # PostgreSQL 16 e Redis 7 (aguarda healthchecks)
-   ./deploy/02-backend.sh     # Backend API (aplica migrations Flyway automaticamente)
-   ./deploy/03-worker.sh      # Worker (consome Redis Stream girorapido:events)
-   ./deploy/04-frontend.sh    # Frontend Dashboard (Nginx + React na porta 80)
-   ```
-
-4. **Ou gerenciar tudo pelo Menu Interativo:**
-   ```bash
-   ./deploy/menu.sh
-   ```
-
-5. **Rotinas sob demanda (Scraper e Verificador):**
-   ```bash
-   ./deploy/05-scraper.sh     # Coleta anúncios da Webmotors
-   ./deploy/06-checker.sh     # Verifica quais anúncios foram vendidos/removidos
-   ./deploy/status.sh         # Diagnóstico geral e métricas de banco/fila
+   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
+   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
    ```
 
 > 📖 Para instruções completas sobre agendamento via **Cron**, configuração de **HTTPS com Nginx/Certbot**, verificação de logs e solução de problemas, consulte o documento completo: **[SERVER_SETUP.md](SERVER_SETUP.md)**.
@@ -196,72 +180,41 @@ Para subir a stack completa em um servidor de produção (onde cada componente r
 
 > ⚠️ **Nota sobre GraalVM:** se o `java` padrão da sua máquina for um GraalVM (`java -version` menciona "GraalVM"), os testes do worker que usam mocks do Mockito falham com `Could not initialize inline Byte Buddy mock maker` — é uma limitação de detecção de versão do GraalVM, não do projeto. `apps/worker/scripts/test.sh` detecta isso e troca automaticamente para um OpenJDK "normal" se encontrar um instalado; senão, aponte `JAVA_HOME` para um JDK 21 Temurin/OpenJDK antes de rodar `mvn test`. Rodar a aplicação (`spring-boot:run`) não é afetado.
 
-### Opção rápida: subir tudo de uma vez
+### Subir o ambiente
 
 ```bash
-./infrastructure/run.dev.sh
+# Primeira vez: um .env por app, a partir do exemplo
+for app in backend worker frontend scraper; do cp apps/$app/.env.example apps/$app/.env; done
+
+docker compose -f infrastructure/docker-compose.yml up -d --build
+apps/backend/scripts/seed.sh   # usuário de teste: admin@girorapido.com / admin1234
 ```
-Sobe Postgres + Redis (Docker), Backend, Worker, popula dados de teste (seed) e sobe o Frontend — nessa ordem, aguardando cada serviço ficar pronto antes do próximo. Ao final, mostra as URLs de acesso. `Ctrl+C` encerra todos os processos locais (os containers Docker continuam de pé).
+Sobe Postgres, Redis, Backend, Worker e Frontend. A ordem é garantida pelo compose: o Worker só sobe depois do Backend ficar healthy (é o Backend que aplica as migrations do Flyway).
 
-O Scraper **não** é iniciado por esse script — ele roda uma raspagem e termina, não é um serviço de longa duração (veja Passo 4).
+*   Landing em `http://localhost:5173/`, cadastro em `/criar-conta`, dashboard em `/dashboard`. Vite com hot-reload: o código de `apps/frontend` é montado no container. Mudou o `package.json`? Rode `docker compose -f infrastructure/docker-compose.yml up -d --build -V frontend`.
+*   Backend em `http://localhost:8080`, Swagger UI em `/swagger-ui.html`.
+*   PostgreSQL em `localhost:5432` (banco `girorapido_db`, user/pass `postgres`), Redis em `localhost:6379`.
+*   Backend e Worker rodam a partir da imagem: depois de mudar código Java, `docker compose -f infrastructure/docker-compose.yml up -d --build backend worker`.
+*   Logs: `docker compose -f infrastructure/docker-compose.yml logs -f worker`.
+*   Flyway recusando subir (checksum mismatch): os dados locais são mock, recrie com `docker compose -f infrastructure/docker-compose.yml down -v`, suba de novo e rode o seed.
 
-### Opção manual: passo a passo
-
-#### Passo 1: Infraestrutura (PostgreSQL e Redis)
+### Scraper (execução única)
 ```bash
-docker compose -f infrastructure/docker-compose.yml up -d
+docker compose -f infrastructure/docker-compose.yml run --rm --build scraper                          # coleta e publica no Redis Stream
+docker compose -f infrastructure/docker-compose.yml run --rm -e DRY_RUN=true scraper                  # simulação, não publica nada
+docker compose -f infrastructure/docker-compose.yml run --rm scraper dist/checker/index.js            # verificador de status
 ```
-*   **PostgreSQL** em `localhost:5432` (banco: `girorapido_db`, user/pass: `postgres`)
-*   **Redis** em `localhost:6379`
+Para testes rápidos, ajuste `"maxItems"` em `apps/scraper/input.json` (montado no container).
 
-#### Passo 2: Backend (aplica as migrations)
-```bash
-cd apps/backend
-cp .env.example .env   # na primeira vez
-./scripts/dev.sh
-```
-*   API REST em `http://localhost:8080` — Swagger UI em `/swagger-ui.html`.
-*   Na primeira execução, o Flyway aplica as migrations e cria o schema.
-*   As migrations foram consolidadas em uma única `V1__initial_schema.sql` (antes V1, V2 e V3), já que ainda não houve deploy. Se o seu banco local foi criado com as migrations antigas, o Flyway vai recusar subir. Como os dados locais são mock, recrie o schema e rode o seed de novo:
-    ```bash
-    docker exec girorapido-postgres psql -U postgres -d girorapido_db -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
-    ./scripts/dev.sh        # aplica a V1 consolidada
-    ./scripts/seed.sh       # em outro terminal, com o backend no ar
-    ```
-
-#### Passo 3: Worker (consome o Redis Stream)
-Em outro terminal — **depois** do Backend já estar de pé (o Worker só valida o schema, não o cria):
-```bash
-cd apps/worker
-cp .env.example .env   # na primeira vez
-./scripts/dev.sh
-```
-*   Não expõe porta HTTP — acompanhe pelos logs no terminal (`Redis Stream consumer started...`).
-
-#### Passo 4: Scraper (execução única)
-Em um terceiro terminal:
-```bash
-cd apps/scraper
-npm install
-npm start
-```
-*   Publica os veículos coletados direto no Redis Stream `girorapido:events`.
-*   Para testes rápidos, ajuste `"maxItems"` em `apps/scraper/input.json`, ou use `npm run scrape:dry` para rodar sem publicar nada (só imprime o resultado).
-
-#### Passo 5: Frontend (React)
-```bash
-cd apps/frontend
-npm install
-npm run dev
-```
-*   Landing page em `http://localhost:5173/`, cadastro em `/criar-conta`, dashboard em `/dashboard`.
+### Rodar um app fora do Docker (IDE / debug)
+Os `.env` apontam para os hosts do compose (`postgres`, `redis`, `backend`). Para rodar um app direto na máquina, pare o container dele (`docker compose -f infrastructure/docker-compose.yml stop backend`) e troque o host por `localhost` na run configuration, ex.: `SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/girorapido_db?user=postgres&password=postgres`. O `npm run dev` do frontend fora do Docker já usa `http://localhost:8080` por padrão.
 
 ### Verificando o fluxo de ingestão
 ```bash
 # Mensagens acumuladas na fila
-docker exec -it girorapido-redis redis-cli XLEN girorapido:events
+docker compose -f infrastructure/docker-compose.yml exec redis redis-cli XLEN girorapido:events
 
 # Últimos anúncios persistidos
-docker exec -it girorapido-postgres psql -U postgres -d girorapido_db \
+docker compose -f infrastructure/docker-compose.yml exec postgres psql -U postgres -d girorapido_db \
   -c "SELECT external_id, portal, normalized_model, price, first_seen_at FROM listings ORDER BY first_seen_at DESC LIMIT 5;"
 ```
