@@ -200,12 +200,12 @@ SELECT gen_random_uuid(),
        10000 + (i % 9) * 12000,
        2018 + (i % 6),
        NULL,
-       v.sold_at - make_interval(days => GREATEST(m.dias + ROUND(((i * 7 + (i % 3)) % 5) - 2), 0.5)),
+       v.sold_at - make_interval(days => GREATEST(m.dias + ROUND(((i * 7 + (i % 3)) % 5) - 2), 0.5)::INT),
        v.sold_at,
        'SOLD',
        v.sold_at,
        FALSE
-  FROM seed_models m, generate_series(1, m.vendas_30d) AS i,
+  FROM seed_models m, LATERAL generate_series(1, m.vendas_30d) AS i,
        LATERAL (SELECT NOW() -
                        CASE WHEN i <= m.vendas_7d
                             THEN make_interval(hours => 12 + ((i * 17) % 160))
@@ -340,6 +340,36 @@ INSERT INTO listings (id, external_id, portal, normalized_model, raw_model, vers
      130000.00, 'RJ', 'Rio de Janeiro', 'Tsusho Toyota', 48000, 2021, NULL,
      NOW() - INTERVAL '18 days', NOW() - INTERVAL '11 days', 'SOLD', NOW() - INTERVAL '11 days', FALSE);
 
+
+-- 5. CALCULAR E INSERIR MÉTRICAS (o que o Worker faria)
+-- Sem esperar o Worker, calcula as métricas direto para o seed
+INSERT INTO model_market_metrics (normalized_model, location,
+                                  active_listings_count,
+                                  sold_last_7_days, sold_last_30_days,
+                                  average_days_on_lot_7d, average_days_on_lot_30d,
+                                  ranking_score_7d, ranking_score_30d,
+                                  avg_price, updated_at)
+SELECT
+  l.normalized_model,
+  l.location,
+  COUNT(*) FILTER (WHERE l.status = 'ACTIVE') as active_listings_count,
+  COUNT(*) FILTER (WHERE l.status = 'SOLD' AND l.sold_at > NOW() - INTERVAL '7 days') as sold_7d,
+  COUNT(*) FILTER (WHERE l.status = 'SOLD' AND l.sold_at > NOW() - INTERVAL '30 days') as sold_30d,
+  COALESCE(AVG(EXTRACT(EPOCH FROM (l.sold_at - l.first_seen_at)) / 86400.0)
+    FILTER (WHERE l.status = 'SOLD' AND l.sold_at > NOW() - INTERVAL '7 days'), 0) as avg_days_7d,
+  COALESCE(AVG(EXTRACT(EPOCH FROM (l.sold_at - l.first_seen_at)) / 86400.0)
+    FILTER (WHERE l.status = 'SOLD' AND l.sold_at > NOW() - INTERVAL '30 days'), 0) as avg_days_30d,
+  COALESCE(COUNT(*) FILTER (WHERE l.status = 'SOLD' AND l.sold_at > NOW() - INTERVAL '7 days')::NUMERIC /
+    NULLIF(COALESCE(AVG(EXTRACT(EPOCH FROM (l.sold_at - l.first_seen_at)) / 86400.0)
+      FILTER (WHERE l.status = 'SOLD' AND l.sold_at > NOW() - INTERVAL '7 days'), 0) + 5, 5), 0) as score_7d,
+  COALESCE(COUNT(*) FILTER (WHERE l.status = 'SOLD' AND l.sold_at > NOW() - INTERVAL '30 days')::NUMERIC /
+    NULLIF(COALESCE(AVG(EXTRACT(EPOCH FROM (l.sold_at - l.first_seen_at)) / 86400.0)
+      FILTER (WHERE l.status = 'SOLD' AND l.sold_at > NOW() - INTERVAL '30 days'), 0) + 5, 5), 0) as score_30d,
+  AVG(l.price) as avg_price,
+  NOW() as updated_at
+FROM listings l
+WHERE l.is_ghost = FALSE
+GROUP BY l.normalized_model, l.location;
 
 -- ============================================================
 -- RESUMO DO SEED
