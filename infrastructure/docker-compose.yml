@@ -46,6 +46,8 @@ services:
   backend:
     build: ../apps/backend
     env_file: ../apps/backend/.env
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/girorapido_db?user=postgres&password=postgres
     ports:
       - "8080:8080"
     depends_on:
@@ -55,6 +57,9 @@ services:
   worker:
     build: ../apps/worker
     env_file: ../apps/worker/.env
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/girorapido_db?user=postgres&password=postgres
+      - REDIS_URL=redis://redis:6379
     depends_on:
       backend:
         condition: service_healthy

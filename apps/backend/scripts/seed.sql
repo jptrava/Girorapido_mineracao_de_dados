@@ -313,17 +313,72 @@ INSERT INTO listing_price_history (listing_id, price, observed_at)
 SELECT id, price, reduced_at FROM seed_reduced;
 
 
--- ============================================================
--- RESUMO DO SEED
--- ============================================================
--- Usuários: admin@girorapido.com (ADMIN) / user@girorapido.com (USER) — senha: admin1234
---
--- Dados:
---   - ~3.500 anúncios ACTIVE em 5 UFs (SP, RJ, MG, BA, CE), anos 2017–2023, várias cidades
---   - ~8.000 anúncios SOLD nos últimos 30 dias + 2 SOLD antigos por modelo/UF (fora da janela)
---   - 1 em cada 5 sem published_at (início do pátio = first_seen_at)
---   - Casos-limite: ghost, NAO_CLASSIFICADO, sem ano, sem cidade
---   - Histórico de preço: preço inicial para todos; ~1/3 com redução de 5%
---   - Catálogo vehicle_models com os modelos do seed
---
--- model_market_metrics é calculado pelo worker (GiroEngineJob) após subir.
+-- 8. CÁLCULO IMEDIATO DAS MÉTRICAS DO RANKING
+-- Popula model_market_metrics com base nos anúncios gerados, permitindo ver os dados de imediato no dashboard
+DELETE FROM model_market_metrics;
+
+INSERT INTO model_market_metrics (
+    normalized_model, vehicle_year, state, city, period_days, brand,
+    active_count, new_count, sold_count,
+    avg_days_on_lot, median_days_on_lot, median_stock_age_days,
+    avg_price_active, median_price_active, avg_price_sold, median_price_sold,
+    ranking_score, updated_at)
+WITH base AS (
+    SELECT l.normalized_model, l.vehicle_year, l.state, l.city, l.brand,
+           l.status, l.price, l.sold_at,
+           COALESCE(l.published_at, l.first_seen_at) AS lot_start
+      FROM listings l
+     WHERE l.is_ghost = false
+       AND l.normalized_model <> 'NAO_CLASSIFICADO'
+       AND l.vehicle_year IS NOT NULL
+       AND (l.status = 'ACTIVE' OR l.sold_at >= now() - INTERVAL '30 days')
+),
+facts AS (
+    SELECT b.*, p.period_days,
+           b.status = 'ACTIVE'                                         AS is_active,
+           b.lot_start >= now() - make_interval(days => p.period_days) AS is_new,
+           b.status = 'SOLD'
+             AND b.sold_at >= now() - make_interval(days => p.period_days)
+             AND b.sold_at >= b.lot_start                              AS is_sold,
+           EXTRACT(EPOCH FROM b.sold_at - b.lot_start) / 86400.0       AS days_on_lot,
+           EXTRACT(EPOCH FROM now() - b.lot_start) / 86400.0           AS stock_age
+      FROM base b
+     CROSS JOIN (VALUES (7::smallint), (30::smallint)) AS p(period_days)
+),
+agg AS (
+    SELECT normalized_model, state, period_days,
+           CASE WHEN GROUPING(vehicle_year) = 1 THEN 0 ELSE vehicle_year END AS vehicle_year,
+           CASE WHEN GROUPING(city) = 1 THEN '' ELSE city END               AS city,
+           GROUPING(city)                                                    AS is_state_row,
+           MAX(brand)                                                        AS brand,
+           count(*) FILTER (WHERE is_active)                                 AS active_count,
+           count(*) FILTER (WHERE is_new)                                    AS new_count,
+           count(*) FILTER (WHERE is_sold)                                   AS sold_count,
+           avg(days_on_lot) FILTER (WHERE is_sold)                           AS avg_days,
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY days_on_lot) FILTER (WHERE is_sold)   AS median_days,
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY stock_age)   FILTER (WHERE is_active) AS median_age,
+           avg(price) FILTER (WHERE is_active)                               AS avg_price_active,
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY price) FILTER (WHERE is_active)       AS median_price_active,
+           avg(price) FILTER (WHERE is_sold)                                 AS avg_price_sold,
+           percentile_cont(0.5) WITHIN GROUP (ORDER BY price) FILTER (WHERE is_sold)         AS median_price_sold
+      FROM facts
+     GROUP BY GROUPING SETS (
+           (normalized_model, vehicle_year, state, period_days, city),
+           (normalized_model, vehicle_year, state, period_days),
+           (normalized_model, state, period_days, city),
+           (normalized_model, state, period_days)
+     )
+)
+SELECT normalized_model, vehicle_year, state, city, period_days, brand,
+       active_count, new_count, sold_count,
+       round(avg_days::numeric, 2), round(median_days::numeric, 2), round(median_age::numeric, 2),
+       round(avg_price_active, 2), round(median_price_active::numeric, 2),
+       round(avg_price_sold, 2),   round(median_price_sold::numeric, 2),
+       CASE WHEN sold_count > 0
+            THEN round(sold_count / (avg_days::numeric + 5), 4)
+            ELSE 0 END,
+       now()
+  FROM agg
+ WHERE NOT (is_state_row = 0 AND city IS NULL)
+   AND (active_count > 0 OR sold_count > 0);
+

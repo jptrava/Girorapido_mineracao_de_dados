@@ -14,4 +14,4 @@ echo "  • ~3.150 anúncios ATIVOS (5 UFs, anos 2017–2023) + catálogo + hist
 echo "  • ~7.600 anúncios VENDIDOS (30d) + vendas antigas fora da janela"
 echo "  • Usuários: admin@girorapido.com / user@girorapido.com (senha: admin1234)"
 echo ""
-echo "Aguarde 2 min para Worker processar métricas, depois abra: http://localhost:5173/dashboard"
+echo "✓ Métricas calculadas com sucesso! Acesse: http://localhost:5173/dashboard"
