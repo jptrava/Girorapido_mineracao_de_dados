@@ -8,6 +8,7 @@ import {
   YEAR_PRESETS,
 } from '../types';
 import { type QuadrantFilter, QUADRANTS } from '../utils/matrixUtils';
+import CustomSelect from './CustomSelect';
 import RangeFilter, { formatRange, rangeLabel, type RangeValue } from './RangeFilter';
 
 interface FilterToolbarProps {
@@ -17,6 +18,8 @@ interface FilterToolbarProps {
   activeQuadrant?: QuadrantFilter;
   onClearQuadrant?: () => void;
   brands?: string[];
+  /** Nível "Por modelo": o backend ignora o filtro de ano, então ele some da barra. */
+  yearFilterDisabled?: boolean;
 }
 
 interface FilterDropdownProps<T extends string> {
@@ -162,6 +165,7 @@ export default function FilterToolbar({
   activeQuadrant = 'all',
   onClearQuadrant,
   brands = [],
+  yearFilterDisabled = false,
 }: FilterToolbarProps) {
   function update(patch: Partial<RankingFilters>) {
     onFiltersChange({ ...filters, ...patch });
@@ -195,7 +199,7 @@ export default function FilterToolbar({
   if (formatRange(days)) {
     pills.push({ key: 'days', label: `Giro: ${rangeLabel(days, GIRO_PRESETS, formatDays)}`, onRemove: () => update({ minDays: null, maxDays: null }) });
   }
-  if (formatRange(year)) {
+  if (!yearFilterDisabled && formatRange(year)) {
     pills.push({ key: 'year', label: `Ano: ${rangeLabel(year, YEAR_PRESETS)}`, onRemove: () => update({ minYear: null, maxYear: null }) });
   }
   if (filters.minSales !== 'all') {
@@ -237,19 +241,14 @@ export default function FilterToolbar({
         </div>
 
         <div className="filter-toolbar__dropdowns">
-          <select
-            className={`filter-toolbar__select ${filters.brand ? 'filter-toolbar__select--active' : ''}`}
+          <CustomSelect
+            variant="toolbar"
             value={filters.brand}
-            onChange={(e) => update({ brand: e.target.value })}
-            aria-label="Marca"
-          >
-            <option value="">Todas as marcas</option>
-            {brands.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
+            options={brands.map((b) => ({ value: b, label: b }))}
+            onChange={(brand) => update({ brand })}
+            allLabel="Todas as marcas"
+            ariaLabel="Marca"
+          />
 
           <RangeFilter
             label="Preço"
@@ -270,13 +269,15 @@ export default function FilterToolbar({
             format={formatDays}
           />
 
-          <RangeFilter
-            label="Ano"
-            value={year}
-            presets={YEAR_PRESETS}
-            onChange={({ min, max }) => update({ minYear: min, maxYear: max })}
-            align="right"
-          />
+          {!yearFilterDisabled && (
+            <RangeFilter
+              label="Ano"
+              value={year}
+              presets={YEAR_PRESETS}
+              onChange={({ min, max }) => update({ minYear: min, maxYear: max })}
+              align="right"
+            />
+          )}
 
           <FilterDropdown
             label="Vendas"

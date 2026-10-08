@@ -1,16 +1,20 @@
 # ============================================================
-# docker-compose.yml — Ambiente de Desenvolvimento Local
-# Sobe apenas a infraestrutura (Postgres + Redis).
-# Os serviços Java/Node rodam localmente com hot-reload.
+# docker-compose.yml — Desenvolvimento local
+# Sobe: Postgres, Redis, Backend, Worker e Frontend (Vite com hot-reload).
+# Cada app lê o próprio apps/<app>/.env (copie de .env.example).
 #
 # Uso:
-#   docker compose -f infrastructure/docker-compose.yml up -d
+#   docker compose -f infrastructure/docker-compose.yml up --build
+#   apps/backend/scripts/seed.sh                                  # usuário de teste
+#   docker compose -f infrastructure/docker-compose.yml run --rm scraper   # rodar o scrapper
 # ============================================================
+
+name: girorapido-dev
 
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: girorapido-postgres
+    # Credenciais de dev — precisam bater com as connection strings dos apps/*/.env.example
     environment:
       POSTGRES_DB: girorapido_db
       POSTGRES_USER: postgres
@@ -24,12 +28,9 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    restart: unless-stopped
 
   redis:
     image: redis:7-alpine
-    container_name: girorapido-redis
-    # appendonly yes garante durabilidade básica mesmo em dev
     command: redis-server --appendonly yes
     ports:
       - "6379:6379"
@@ -40,7 +41,53 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    restart: unless-stopped
+
+  # Aplica as migrations (Flyway) — por isso o worker espera ele ficar healthy.
+  backend:
+    build: ../apps/backend
+    env_file: ../apps/backend/.env
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    build: ../apps/worker
+    env_file: ../apps/worker/.env
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Vite dev server com o código montado. Mudou package.json? Rode com --build -V.
+  frontend:
+    build:
+      context: ../apps/frontend
+      target: deps
+    command: npm run dev -- --host 0.0.0.0
+    env_file: ../apps/frontend/.env
+    ports:
+      - "5173:5173"
+    volumes:
+      - ../apps/frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+  # Execução única, fora do `up` — rode com `run --rm scraper` (ou `... scraper dist/checker/index.js`).
+  scraper:
+    build: ../apps/scraper
+    env_file: ../apps/scraper/.env
+    profiles: ["scraper"]
+    volumes:
+      - ../apps/scraper/input.json:/app/input.json:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
 volumes:
   postgres_data:

@@ -6,6 +6,9 @@ import type {
   RegisterResponse,
   RankingResponse,
   RankingDetail,
+  RankingOverview,
+  RankingRowKey,
+  RankingLevel,
   PeriodType,
   RankingFilters,
 } from '../types';
@@ -25,7 +28,7 @@ const api = axios.create({
 /* ── Request Interceptor — Inject JWT ─────────────────────── */
 api.interceptors.request.use((config) => {
   const token = getToken();
-  if (token && token !== 'dev-demo-token') {
+  if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -39,8 +42,7 @@ api.interceptors.response.use(
     if (
       axios.isAxiosError(error) &&
       error.response?.status === 401 &&
-      getToken() &&
-      getToken() !== 'dev-demo-token'
+      getToken()
     ) {
       removeToken();
       // Only redirect if not already on login page
@@ -54,7 +56,7 @@ api.interceptors.response.use(
 
 /* ── Token Helpers ────────────────────────────────────────── */
 export function isJwtExpired(token: string): boolean {
-  if (!token || token === 'dev-demo-token') return false;
+  if (!token) return false;
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return false;
@@ -149,35 +151,43 @@ export async function getRanking(
   period: PeriodType = 'LAST_30_DAYS',
   page: number = 0,
   size: number = 20,
-  filters: RankingFilters
+  filters: RankingFilters,
+  level: RankingLevel = 'year'
 ): Promise<RankingResponse> {
   const { data } = await api.get<RankingResponse>('/ranking', {
-    params: { region, period, page, size, ...toRankingParams(filters) },
+    params: { region, period, level, page, size, ...toRankingParams(filters) },
   });
   return data;
 }
 
-export async function getBrands(region?: string): Promise<string[]> {
-  try {
-    const { data } = await api.get<string[]>('/ranking/brands', {
-      params: { ...(region && { region }) },
-    });
-    if (Array.isArray(data) && data.length > 0) {
-      return data;
-    }
-  } catch {
-    // Silently fallback to catalog
-  }
-  return import('../types').then((m) => m.COMMON_BRANDS);
+/** KPIs e pontos da matriz para os mesmos filtros da tabela (sem paginação). */
+export async function getRankingOverview(
+  region: string,
+  period: PeriodType,
+  filters: RankingFilters,
+  level: RankingLevel = 'year'
+): Promise<RankingOverview> {
+  const { data } = await api.get<RankingOverview>('/ranking/overview', {
+    params: { region, period, level, ...toRankingParams({ ...filters, sortBy: null, sortDirection: null }) },
+  });
+  return data;
 }
 
+/** Marcas com dados na UF. Sem fallback: erro na API = lista vazia no filtro (nada inventado). */
+export async function getBrands(region: string): Promise<string[]> {
+  const { data } = await api.get<string[]>('/ranking/brands', { params: { region } });
+  return data;
+}
+
+/** Detalhe da linha (modelo + ano, ou ano 0 = todos os anos) na UF/cidade/período. */
 export async function getRankingDetail(
   region: string,
-  model: string,
+  row: RankingRowKey,
+  city: string,
   period: PeriodType
 ): Promise<RankingDetail> {
   const { data } = await api.get<RankingDetail>('/ranking/details', {
-    params: { region, model, period },
+    params: { region, model: row.normalizedModel, year: row.vehicleYear, period, ...(city && { city }) },
   });
   return data;
 }

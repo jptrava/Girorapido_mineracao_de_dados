@@ -765,26 +765,8 @@ a:hover {
   flex-shrink: 0;
 }
 
-.region-select {
-  background: transparent;
-  border: none;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 500;
-  padding: 6px 28px 6px 0;
-  cursor: pointer;
-  outline: none;
-  min-width: 170px;
-}
 
-.region-select:focus {
-  outline: none;
-}
 
-.region-select option {
-  background: #181117;
-  color: #ffffff;
-}
 
 .region-badge-pill {
   font-size: 11px;
@@ -1194,39 +1176,9 @@ a:hover {
   min-width: 0;
 }
 
-.filter-toolbar__select {
-  height: 36px;
-  max-width: 180px;
-  padding: 0 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  font-weight: 500;
-  font-family: inherit;
-  cursor: pointer;
-  outline: none;
-  transition: all var(--transition-fast);
-}
 
-.filter-toolbar__select:hover,
-.filter-toolbar__select:focus-visible {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
 
-.filter-toolbar__select--active {
-  background: rgba(102, 156, 89, 0.12);
-  border-color: rgba(102, 156, 89, 0.4);
-  color: #a3e69d;
-  font-weight: 600;
-}
 
-.filter-toolbar__select option {
-  background: #181117;
-  color: #ffffff;
-}
 
 .filter-advanced-range {
   display: flex;
@@ -1630,12 +1582,14 @@ a:hover {
 }
 
 .giro-days {
+  white-space: nowrap;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   font-size: 14px;
 }
 
 .giro-badge {
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 600;
   padding: 3px 8px;
@@ -1680,6 +1634,7 @@ a:hover {
 
 .sample-value {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--text-secondary);
 }
 
@@ -2684,8 +2639,4 @@ a:hover {
   .dashboard-kpi-bar {
     grid-template-columns: 1fr;
   }
-}
-.region-select:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
 }

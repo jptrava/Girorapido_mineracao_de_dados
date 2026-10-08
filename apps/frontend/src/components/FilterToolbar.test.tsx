@@ -89,7 +89,8 @@ describe('FilterToolbar', () => {
   it('seleciona marca e volta para a primeira página', () => {
     const { onFiltersChange, onPageChange } = renderToolbar();
 
-    fireEvent.change(screen.getByLabelText('Marca'), { target: { value: 'HONDA' } });
+    fireEvent.click(screen.getByLabelText('Marca'));
+    fireEvent.click(screen.getByRole('option', { name: 'HONDA' }));
 
     expect(onFiltersChange).toHaveBeenCalledWith({ ...DEFAULT_RANKING_FILTERS, brand: 'HONDA' });
     expect(onPageChange).toHaveBeenCalledWith(0);

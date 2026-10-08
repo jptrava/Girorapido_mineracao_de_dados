@@ -5,6 +5,10 @@ import type { RankingResponse } from '../types';
 
 const api = vi.hoisted(() => ({
   getRanking: vi.fn(),
+  getRankingOverview: vi.fn(async () => ({
+    rowCount: 0, activeCount: 0, newCount: 0, soldCount: 0,
+    weightedAvgDaysOnLot: null, weightedAvgPriceActive: null, top: null, matrix: [],
+  })),
   getCities: vi.fn(async () => []),
   getBrands: vi.fn(async () => []),
   getRankingDetail: vi.fn(),
@@ -28,7 +32,10 @@ window.matchMedia ??= ((query: string) => ({
 
 function response(model: string): RankingResponse {
   return {
-    content: [{ position: 1, brandModel: model, avgDaysOnMarket: 10, salesVolume: 5, avgPrice: 80000 }],
+    content: [{
+      position: 1, normalizedModel: model, brand: 'X', vehicleYear: 2020, medianDaysOnLot: 10,
+      medianPriceActive: 80000, soldCount: 5, newCount: 2, activeCount: 4, medianStockAgeDays: 12, rankingScore: 0.3,
+    }],
     page: 0,
     size: 20,
     totalElements: 1,
@@ -79,5 +86,17 @@ describe('Dashboard – requisições do ranking', () => {
     await waitFor(() => expect(lastFilters()).toMatchObject({ search: 'civic' }));
     const searches = api.getRanking.mock.calls.slice(callsBefore).map((call) => call[4].search);
     expect(searches.filter((s) => s !== '')).toEqual(['civic']);
+  });
+
+  it('alternador "Por modelo" pede o nível model para a tabela e o overview', async () => {
+    api.getRanking.mockResolvedValue(response('FIAT STRADA'));
+    render(<Dashboard />);
+    await screen.findAllByText('FIAT STRADA');
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Por modelo' }));
+
+    const lastArgs = (calls: unknown[][]) => calls[calls.length - 1] ?? [];
+    await waitFor(() => expect(lastArgs(api.getRanking.mock.calls)[5]).toBe('model'));
+    await waitFor(() => expect(lastArgs(api.getRankingOverview.mock.calls as unknown[][])[3]).toBe('model'));
   });
 });

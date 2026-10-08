@@ -1,5 +1,7 @@
 // ============================================================
-// Conexão e Operações no PostgreSQL para o Verificador de Status
+// Leitura no PostgreSQL para o Verificador de Status
+// O checker só LÊ o banco; o resultado vai como evento para o Redis Stream
+// e quem grava `listings` é o worker (docs/dados.md, seção 2.12).
 // ============================================================
 
 import pg from "pg";
@@ -19,23 +21,14 @@ export interface ActiveListing {
 let pool: pg.Pool | null = null;
 
 /**
- * Normaliza e obtém a URL de conexão do PostgreSQL.
- * Aceita POSTGRES_URL, DATABASE_URL ou compõe de variáveis individuais.
- * Trata prefixos JDBC caso fornecido no formato Spring Boot (jdbc:postgresql://).
+ * Connection string completa do PostgreSQL (DATABASE_URL).
  */
 export function getDatabaseConnectionString(): string {
-  const rawUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-  if (rawUrl) {
-    return rawUrl.replace(/^jdbc:/, "");
+  const url = process.env.DATABASE_URL;
+  if (!url) {
+    throw new Error("DATABASE_URL não definida (ex.: postgresql://user:pass@host:5432/db)");
   }
-
-  const host = process.env.POSTGRES_HOST || "localhost";
-  const port = process.env.POSTGRES_PORT || "5432";
-  const db = process.env.POSTGRES_DB || "girorapido_db";
-  const user = process.env.POSTGRES_USER || "postgres";
-  const password = process.env.POSTGRES_PASSWORD || "postgres";
-
-  return `postgresql://${user}:${password}@${host}:${port}/${db}`;
+  return url;
 }
 
 /**
@@ -65,16 +58,16 @@ export function getDbPool(): pg.Pool {
 export async function getActiveListings(limit?: number): Promise<ActiveListing[]> {
   const db = getDbPool();
   let query = `
-    SELECT 
-      id, 
-      external_id AS "externalId", 
-      portal, 
-      original_url AS "originalUrl", 
-      first_seen_at AS "firstSeenAt", 
+    SELECT
+      id,
+      external_id AS "externalId",
+      portal,
+      original_url AS "originalUrl",
+      first_seen_at AS "firstSeenAt",
       last_seen_at AS "lastSeenAt"
-    FROM listings 
-    WHERE status = 'ACTIVE' 
-      AND original_url IS NOT NULL 
+    FROM listings
+    WHERE status = 'ACTIVE'
+      AND original_url IS NOT NULL
       AND original_url != ''
     ORDER BY last_seen_at ASC
   `;
@@ -87,28 +80,6 @@ export async function getActiveListings(limit?: number): Promise<ActiveListing[]
 
   const result = await db.query<ActiveListing>(query, values);
   return result.rows;
-}
-
-/**
- * Atualiza o anúncio como SOLD com o timestamp exato de venda.
- */
-export async function updateListingSold(id: string, soldAt: Date = new Date()): Promise<void> {
-  const db = getDbPool();
-  await db.query(
-    `UPDATE listings SET status = 'SOLD', sold_at = $1 WHERE id = $2`,
-    [soldAt, id]
-  );
-}
-
-/**
- * Atualiza o last_seen_at do anúncio ativo como heartbeat de confirmação.
- */
-export async function updateListingLastSeen(id: string, seenAt: Date = new Date()): Promise<void> {
-  const db = getDbPool();
-  await db.query(
-    `UPDATE listings SET last_seen_at = $1 WHERE id = $2`,
-    [seenAt, id]
-  );
 }
 
 /**

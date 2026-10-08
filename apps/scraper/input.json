@@ -10,6 +10,5 @@
   "detailDelayMs": 100,
   "redisUrl": "redis://localhost:6379",
   "redisStreamKey": "girorapido:events",
-  "backendUrl": null,
   "proxyUrls": []
 }

@@ -23,14 +23,26 @@ export interface RegisterResponse {
 
 /* ── Ranking Types ────────────────────────────────────────── */
 
-export interface RankingItem {
+/** Identifica uma linha do ranking. `vehicleYear = 0` = todos os anos do modelo. */
+export interface RankingRowKey {
+  normalizedModel: string;
+  vehicleYear: number;
+}
+
+/** Linha da tabela (modelo + ano, ou modelo com todos os anos). Métricas nulas = sem dado no período. */
+export interface RankingItem extends RankingRowKey {
   position: number;
-  brandModel: string;
-  /** Média de dias de pátio das vendas na janela; null quando não houve venda. */
-  avgDaysOnMarket: number | null;
-  /** Unidades vendidas na janela selecionada. */
-  salesVolume: number;
-  avgPrice: number | null;
+  brand: string;
+  /** Mediana de dias de pátio das vendas no período; null quando não houve venda. */
+  medianDaysOnLot: number | null;
+  /** Preço mediano dos anúncios ativos; null sem estoque. */
+  medianPriceActive: number | null;
+  soldCount: number;
+  newCount: number;
+  activeCount: number;
+  /** Mediana da idade dos anúncios ativos (dias); null sem estoque. */
+  medianStockAgeDays: number | null;
+  rankingScore: number;
 }
 
 export interface RankingResponse {
@@ -41,25 +53,75 @@ export interface RankingResponse {
   totalPages: number;
 }
 
+/* ── Overview Types ───────────────────────────────────────── */
+
+/** Ponto da matriz: só linhas com venda e preço no período. */
+export interface MatrixPoint extends RankingRowKey {
+  medianDaysOnLot: number;
+  medianPriceActive: number;
+  soldCount: number;
+}
+
+/** KPIs (contagens somadas, médias ponderadas) e pontos da matriz para os filtros atuais. */
+export interface RankingOverview {
+  rowCount: number;
+  activeCount: number;
+  newCount: number;
+  soldCount: number;
+  weightedAvgDaysOnLot: number | null;
+  weightedAvgPriceActive: number | null;
+  top: MatrixPoint | null;
+  matrix: MatrixPoint[];
+}
+
 /* ── Detail Types ─────────────────────────────────────────── */
 
 export interface ListingSummary {
-  store: string;
+  store: string | null;
   price: number;
-  mileage: number;
-  vehicleYear: number;
-  originalUrl: string;
+  mileage: number | null;
+  vehicleYear: number | null;
+  version: string | null;
+  engine: string | null;
+  transmission: string | null;
+  city: string | null;
+  /** Idade do anúncio em dias. */
+  daysOnLot: number;
+  originalUrl: string | null;
 }
 
-export interface RankingDetail {
-  brandModel: string;
-  /** Média de dias de pátio na janela pedida; null sem vendas na janela. */
-  avgDaysOnMarket: number | null;
-  avgPrice: number | null;
-  minPrice: number | null;
-  maxPrice: number | null;
-  activeListingsCount: number;
+export interface RowMetrics {
+  brand: string;
+  activeCount: number;
+  newCount: number;
+  soldCount: number;
+  avgDaysOnLot: number | null;
+  medianDaysOnLot: number | null;
+  medianStockAgeDays: number | null;
+  avgPriceActive: number | null;
+  medianPriceActive: number | null;
+  avgPriceSold: number | null;
+  medianPriceSold: number | null;
+  rankingScore: number;
+  updatedAt: string;
+}
+
+export interface YearSummary {
+  vehicleYear: number;
+  medianPriceActive: number | null;
+  medianDaysOnLot: number | null;
+  soldCount: number;
+  activeCount: number;
+}
+
+export interface RankingDetail extends RankingRowKey {
+  metrics: RowMetrics;
+  priceRange: { min: number | null; max: number | null };
+  listingsTotal: number;
+  /** Até 50 anúncios ativos, do mais barato ao mais caro. */
   listings: ListingSummary[];
+  /** Outros anos do mesmo modelo na mesma UF/cidade/período. */
+  otherYears: YearSummary[];
 }
 
 /* ── Filter Types ─────────────────────────────────────────── */
@@ -73,7 +135,7 @@ export type PeriodType = 'LAST_30_DAYS' | 'LAST_7_DAYS';
 export type MinSalesFilter = 'all' | 'min5' | 'min10';
 
 /** Colunas ordenáveis da tabela. */
-export type SortColumn = 'days' | 'price' | 'sales' | 'model';
+export type SortColumn = 'days' | 'price' | 'sales' | 'stock' | 'model';
 
 /** Direção de ordenação. */
 export type SortDirection = 'ASC' | 'DESC' | null;
@@ -125,7 +187,7 @@ export const PRICE_PRESETS: RangePreset[] = [
 ];
 
 /**
- * Mesmas faixas das badges da tabela (≤ 15, > 15 e ≤ 30, > 30). A média de dias tem 2 casas
+ * Mesmas faixas das badges da tabela (≤ 15, > 15 e ≤ 30, > 30). A mediana de dias tem 2 casas
  * decimais, então os limites inferiores são 15.01/30.01 — com 16/31, 15.5 não caberia em nenhuma.
  */
 export const GIRO_PRESETS: RangePreset[] = [
@@ -138,51 +200,6 @@ export const YEAR_PRESETS: RangePreset[] = [
   { label: '2022 ou mais novo', min: 2022, max: null },
   { label: '2019 – 2021', min: 2019, max: 2021 },
   { label: 'Até 2018', min: null, max: 2018 },
-];
-
-/* ── Overview & Analytics Types ───────────────────────────── */
-
-export interface MatrixPoint {
-  brandModel: string;
-  avgDaysOnMarket: number;
-  avgPrice: number;
-  sampleSize: number;
-}
-
-export interface RankingOverviewKpis {
-  totalModels: number;
-  totalActiveOffers: number;
-  avgDaysOnLot: number;
-  avgTicketPrice: number;
-  topTurnoverModel?: {
-    brandModel: string;
-    avgDaysOnMarket: number;
-  };
-}
-
-export interface RankingOverviewResponse {
-  region: string;
-  kpis: RankingOverviewKpis;
-  matrixPoints: MatrixPoint[];
-}
-
-export const COMMON_BRANDS: string[] = [
-  'CHEVROLET',
-  'CITROEN',
-  'FIAT',
-  'FORD',
-  'HONDA',
-  'HYUNDAI',
-  'JEEP',
-  'NISSAN',
-  'PEUGEOT',
-  'RENAULT',
-  'TOYOTA',
-  'VOLKSWAGEN',
-  'BMW',
-  'BYD',
-  'GWM',
-  'MERCEDES-BENZ',
 ];
 
 /** Faixas de giro (usado nos rótulos de status da landing page). */
@@ -236,6 +253,14 @@ export const BRAZILIAN_STATES: BrazilianState[] = [
   { uf: 'SP', name: 'São Paulo' },
   { uf: 'TO', name: 'Tocantins' },
 ];
+
+/** Nível das linhas: modelo + ano (padrão) ou modelo com todos os anos. */
+export type RankingLevel = 'year' | 'model';
+
+export const LEVEL_LABELS: Record<RankingLevel, string> = {
+  year: 'Por ano',
+  model: 'Por modelo',
+};
 
 export const PERIOD_LABELS: Record<PeriodType, string> = {
   LAST_30_DAYS: 'Últimos 30 Dias',

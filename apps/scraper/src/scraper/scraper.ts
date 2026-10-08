@@ -5,7 +5,6 @@
 import { fetchAllListings } from "../api/listing-api.js";
 import { fetchPublishedDates } from "../api/detail-api.js";
 import { saveToJson } from "../output/json-output.js";
-import { sendToBackend } from "../output/backend-output.js";
 import { sendToRedis } from "../output/redis-output.js";
 import { buildPublicUrl } from "../utils/slug.js";
 import { extractStateAbbr } from "../utils/state.js";
@@ -22,7 +21,7 @@ import type {
  * 2. Para cada veículo novo: buscar API de detalhe → obter CreatedDate
  * 3. Montar ScrapedVehicle[] com todos os campos
  * 4. Salvar JSON local
- * 5. Enviar ao backend (se configurado)
+ * 5. Publicar no Redis Stream (envelope v1)
  */
 export async function runScraper(
   config: ScraperInput
@@ -74,11 +73,8 @@ export async function runScraper(
     // Publicar no Redis Stream (se configurado)
     if (config.redisUrl) {
       await sendToRedis(vehicles, config.redisUrl, config.redisStreamKey);
-    } else if (config.backendUrl) {
-      // Fallback para backend HTTP legado (se configurado)
-      await sendToBackend(vehicles, config.backendUrl);
     } else {
-      log.info("Nenhum destino remoto configurado (redisUrl ou backendUrl), apenas salvo local.");
+      log.info("redisUrl não configurado, apenas salvo local.");
     }
   }
 

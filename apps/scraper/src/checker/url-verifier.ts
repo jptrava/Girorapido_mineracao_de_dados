@@ -155,6 +155,25 @@ export async function verifyListingUrl(
 }
 
 /**
+ * Verifica a URL e, se der SOLD, confirma com uma 2ª requisição após `confirmDelayMs`.
+ * Um 404 isolado (instabilidade do portal) não vira venda: só SOLD nas duas tentativas conta.
+ */
+export async function verifyWithConfirmation(
+  url: string,
+  options: VerifyUrlOptions = {},
+  confirmDelayMs = 3000
+): Promise<CheckResult> {
+  const first = await verifyListingUrl(url, options);
+  if (first.status !== "SOLD") {
+    return first;
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, confirmDelayMs));
+  // 2ª tentativa decide: SOLD confirmado, ACTIVE (era instabilidade) ou ERROR (inconclusivo).
+  return verifyListingUrl(url, options);
+}
+
+/**
  * Avalia se o redirecionamento indica saída do ar do anúncio.
  *
  * Ex: Se a URL original era /comprar/fiat/argo/.../12345 e redirecionar para:

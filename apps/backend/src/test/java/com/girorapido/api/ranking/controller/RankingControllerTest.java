@@ -1,11 +1,13 @@
 package com.girorapido.api.ranking.controller;
 
+import com.girorapido.api.config.GlobalExceptionHandler;
 import com.girorapido.api.ranking.dto.*;
 import com.girorapido.api.ranking.service.RankingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -13,8 +15,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.math.BigDecimal;
-import java.util.Collections;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -25,19 +27,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("RankingController – unitário")
+@DisplayName("RankingController — unitário")
 class RankingControllerTest {
 
-    @Mock
-    private RankingService rankingService;
-
-    @InjectMocks
-    private RankingController rankingController;
+    @Mock private RankingService rankingService;
+    @InjectMocks private RankingController controller;
 
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
+<<<<<<< HEAD
         mockMvc = MockMvcBuilders.standaloneSetup(rankingController).build();
     }
 
@@ -376,27 +376,91 @@ class RankingControllerTest {
     void getRanking_invalidParams_returnBadRequest() throws Exception {
         MockMvc withAdvice = MockMvcBuilders.standaloneSetup(rankingController)
                 .setControllerAdvice(new com.girorapido.api.config.GlobalExceptionHandler())
+=======
+        mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setControllerAdvice(new GlobalExceptionHandler())
+>>>>>>> d45bcf609d57307bc75e165130ecdf1e82de9c31
                 .build();
-
-        withAdvice.perform(get("/ranking").param("region", "SP").param("period", "CURRENT"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Invalid value for parameter 'period'"));
-        withAdvice.perform(get("/ranking").param("region", "SP").param("minPrice", "abc"))
-                .andExpect(status().isBadRequest());
-        withAdvice.perform(get("/ranking"))
-                .andExpect(status().isBadRequest());
     }
 
     @Test
-    @DisplayName("GET /ranking/details: modelo inexistente retorna 404")
-    void getRankingDetail_notFound_returns404() throws Exception {
-        MockMvc withAdvice = MockMvcBuilders.standaloneSetup(rankingController)
-                .setControllerAdvice(new com.girorapido.api.config.GlobalExceptionHandler())
-                .build();
-        when(rankingService.getDetail("SP", "NADA", PeriodType.LAST_30_DAYS))
-                .thenThrow(new java.util.NoSuchElementException("not found"));
+    @DisplayName("GET /ranking: query params viram RankingFilters; paginação padrão 0/20")
+    void ranking_bindsFilters() throws Exception {
+        when(rankingService.getRanking(any(), any(), any(), anyInt(), anyInt())).thenReturn(new RankingResponse(
+                List.of(new RankingItemResponse(1, "VOLKSWAGEN GOL", "VOLKSWAGEN", 2017, new BigDecimal("10.00"),
+                        new BigDecimal("38000.00"), 32, 23, 11, new BigDecimal("22.00"), new BigDecimal("1.6020"))),
+                0, 20, 1, 1));
 
-        withAdvice.perform(get("/ranking/details").param("region", "SP").param("model", "NADA"))
+        mockMvc.perform(get("/ranking")
+                        .param("region", "SP").param("city", "Campinas").param("period", "LAST_7_DAYS")
+                        .param("level", "model").param("brand", "VOLKSWAGEN").param("minPrice", "30000")
+                        .param("minSales", "5").param("sortBy", "days"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].normalizedModel").value("VOLKSWAGEN GOL"))
+                .andExpect(jsonPath("$.content[0].vehicleYear").value(2017))
+                .andExpect(jsonPath("$.content[0].newCount").value(23));
+
+        ArgumentCaptor<RankingFilters> captor = ArgumentCaptor.forClass(RankingFilters.class);
+        verify(rankingService).getRanking(captor.capture(), eq("days"), isNull(), eq(0), eq(20));
+        RankingFilters f = captor.getValue();
+        assertThat(f.region()).isEqualTo("SP");
+        assertThat(f.city()).isEqualTo("Campinas");
+        assertThat(f.period()).isEqualTo(PeriodType.LAST_7_DAYS);
+        assertThat(f.level()).isEqualTo("model");
+        assertThat(f.minPrice()).isEqualByComparingTo("30000");
+        assertThat(f.minSales()).isEqualTo(5);
+    }
+
+    @Test
+    @DisplayName("GET /ranking: período inválido → 400 com o nome do parâmetro")
+    void ranking_invalidPeriod() throws Exception {
+        mockMvc.perform(get("/ranking").param("region", "SP").param("period", "CURRENT"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid value for parameter 'period'"));
+    }
+
+    @Test
+    @DisplayName("validação do service (UF, size...) → 400")
+    void ranking_serviceValidation() throws Exception {
+        when(rankingService.getRanking(any(), any(), any(), anyInt(), anyInt()))
+                .thenThrow(new IllegalArgumentException("size deve estar entre 1 e 100"));
+
+        mockMvc.perform(get("/ranking").param("region", "SP").param("size", "500"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("size deve estar entre 1 e 100"));
+    }
+
+    @Test
+    @DisplayName("GET /ranking/overview delega com os mesmos filtros")
+    void overview() throws Exception {
+        when(rankingService.getOverview(any())).thenReturn(new RankingOverviewResponse(
+                1, 2, 3, 4, new BigDecimal("12.50"), null, null, List.of()));
+
+        mockMvc.perform(get("/ranking/overview").param("region", "SP"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.weightedAvgDaysOnLot").value(12.5))
+                .andExpect(jsonPath("$.matrix").isArray());
+    }
+
+    @Test
+    @DisplayName("GET /ranking/details: year obrigatório; linha inexistente → 404")
+    void details() throws Exception {
+        mockMvc.perform(get("/ranking/details").param("region", "SP").param("model", "HONDA CIVIC"))
+                .andExpect(status().isBadRequest());
+
+        when(rankingService.getDetail("SP", "HONDA CIVIC", 0, null, PeriodType.LAST_30_DAYS))
+                .thenThrow(new NoSuchElementException("Linha do ranking não encontrada"));
+        mockMvc.perform(get("/ranking/details").param("region", "SP").param("model", "HONDA CIVIC").param("year", "0"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("erro inesperado → 500 sem expor a mensagem interna")
+    void unexpectedError_hidesMessage() throws Exception {
+        when(rankingService.getCities("SP")).thenThrow(new IllegalStateException("SQL: relation xyz does not exist"));
+
+        mockMvc.perform(get("/ranking/cities").param("region", "SP"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.message").value("Unexpected error"));
     }
 }

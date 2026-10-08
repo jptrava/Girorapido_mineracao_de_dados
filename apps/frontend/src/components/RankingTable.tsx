@@ -1,5 +1,5 @@
 import { useRef, useEffect } from 'react';
-import type { RankingItem, PeriodType, RankingFilters, SortColumn, SortDirection } from '../types';
+import type { RankingItem, RankingRowKey, PeriodType, RankingFilters, SortColumn, SortDirection } from '../types';
 import {
   PERIOD_LABELS,
   DEFAULT_RANKING_FILTERS,
@@ -8,15 +8,20 @@ import Pagination from './Pagination';
 import FilterToolbar from './FilterToolbar';
 import {
   type QuadrantFilter,
-  getPrice,
   formatBRL,
+  rowKey,
+  rowLabel,
 } from '../utils/matrixUtils';
+
+/** Abaixo disso o giro é estatisticamente frágil: a linha recebe a tag "Amostra baixa". */
+const LOW_SAMPLE_SALES = 3;
 
 interface RankingTableProps {
   items: RankingItem[];
-  onSelectModel: (model: string) => void;
-  hoveredModel?: string | null;
-  onHoverModel?: (model: string | null) => void;
+  onSelectRow: (row: RankingRowKey) => void;
+  /** rowKey() da linha destacada (sincronizado com a matriz). */
+  hoveredKey?: string | null;
+  onHoverKey?: (key: string | null) => void;
   activeFilter?: QuadrantFilter;
   onClearFilter?: () => void;
   filters: RankingFilters;
@@ -27,6 +32,8 @@ interface RankingTableProps {
   totalElements?: number;
   currentPeriod?: PeriodType;
   brands?: string[];
+  /** Nível "Por modelo": o filtro de ano não se aplica. */
+  yearFilterDisabled?: boolean;
 }
 
 function getPositionClass(position: number): string {
@@ -67,9 +74,9 @@ function hasActiveFilters(filters: RankingFilters): boolean {
 
 export default function RankingTable({
   items,
-  onSelectModel,
-  hoveredModel,
-  onHoverModel,
+  onSelectRow,
+  hoveredKey,
+  onHoverKey,
   activeFilter = 'all',
   onClearFilter,
   filters,
@@ -80,16 +87,18 @@ export default function RankingTable({
   totalElements,
   currentPeriod,
   brands = [],
+  yearFilterDisabled = false,
 }: RankingTableProps) {
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Auto-scroll preciso para a linha sem cortar no cabeçalho sticky ou na borda inferior
   useEffect(() => {
-    if (!hoveredModel) return;
-    const targetRow = rowRefs.current[hoveredModel];
+    if (!hoveredKey) return;
+    const targetRow = rowRefs.current[hoveredKey];
     const container = scrollContainerRef.current;
-    if (!targetRow || !container) return;
+    // Hover vindo da própria lista: rolar move outra linha para baixo do cursor e gera loop.
+    if (!targetRow || !container || container.matches(':hover')) return;
 
     const rowRect = targetRow.getBoundingClientRect();
     const containerRect = container.getBoundingClientRect();
@@ -102,7 +111,7 @@ export default function RankingTable({
     } else if (rowRect.bottom > containerRect.bottom - bottomOffset) {
       container.scrollBy({ top: rowRect.bottom - (containerRect.bottom - bottomOffset), behavior: 'smooth' });
     }
-  }, [hoveredModel]);
+  }, [hoveredKey]);
 
   /* ── Handlers ─────────────────────────────────────────────── */
 
@@ -129,7 +138,7 @@ export default function RankingTable({
           <div>
             <h2 className="table-card__title">Lista de Veículos</h2>
             <p className="table-card__subtitle">
-              {items.length} {items.length === 1 ? 'modelo exibido' : 'modelos exibidos'}
+              {items.length} {items.length === 1 ? 'linha exibida' : 'linhas exibidas'}
               {currentPeriod && ` · ${PERIOD_LABELS[currentPeriod]}`}
               {totalElements ? ` de ${totalElements} no total` : ''}
             </p>
@@ -144,6 +153,7 @@ export default function RankingTable({
           activeQuadrant={activeFilter}
           onClearQuadrant={onClearFilter}
           brands={brands}
+          yearFilterDisabled={yearFilterDisabled}
         />
       </div>
 
@@ -180,41 +190,53 @@ export default function RankingTable({
                   className="th-sortable"
                   onClick={() => handleSort('days')}
                   aria-sort={filters.sortBy === 'days' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
+                  title="Mediana de dias entre a publicação e a venda, no período"
                 >
-                  Tempo de Pátio <SortIcon col="days" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
-                </th>
-                <th
-                  className="th-sortable"
-                  onClick={() => handleSort('sales')}
-                  aria-sort={filters.sortBy === 'sales' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
-                  title="Unidades vendidas na janela selecionada"
-                >
-                  Vendas <SortIcon col="sales" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                  Giro <SortIcon col="days" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
                 <th
                   className="th-sortable"
                   style={{ textAlign: 'right' }}
                   onClick={() => handleSort('price')}
                   aria-sort={filters.sortBy === 'price' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
+                  title="Preço mediano dos anúncios ativos"
                 >
-                  Preço Médio <SortIcon col="price" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                  Preço Mediano <SortIcon col="price" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                </th>
+                <th
+                  className="th-sortable"
+                  onClick={() => handleSort('sales')}
+                  aria-sort={filters.sortBy === 'sales' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
+                  title="Vendas e novos anúncios no período: mais entradas que vendas = oferta crescendo"
+                >
+                  Vendas × Entradas <SortIcon col="sales" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                </th>
+                <th
+                  className="th-sortable"
+                  onClick={() => handleSort('stock')}
+                  aria-sort={filters.sortBy === 'stock' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
+                  title="Anúncios ativos agora e a mediana da idade deles"
+                >
+                  Estoque <SortIcon col="stock" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
               </tr>
             </thead>
             <tbody>
               {items.map((item) => {
-                const status = getGiroStatus(item.avgDaysOnMarket);
-                const isHovered = hoveredModel === item.brandModel;
+                const key = rowKey(item);
+                const status = getGiroStatus(item.medianDaysOnLot);
+                const isHovered = hoveredKey === key;
+                const lowSample = item.soldCount > 0 && item.soldCount < LOW_SAMPLE_SALES;
 
                 return (
                   <tr
-                    key={item.brandModel}
-                    ref={(el) => { rowRefs.current[item.brandModel] = el; }}
+                    key={key}
+                    ref={(el) => { rowRefs.current[key] = el; }}
                     className={isHovered ? 'table-row--highlighted' : ''}
-                    onClick={() => onSelectModel(item.brandModel)}
-                    onMouseEnter={() => onHoverModel?.(item.brandModel)}
-                    onMouseLeave={() => onHoverModel?.(null)}
-                    title={`Ver detalhes e concorrência de ${item.brandModel}`}
+                    onClick={() => onSelectRow(item)}
+                    onMouseEnter={() => onHoverKey?.(key)}
+                    onMouseLeave={() => onHoverKey?.(null)}
+                    title={`Ver detalhes e concorrência de ${rowLabel(item)}`}
                   >
                     <td>
                       <span className={getPositionClass(item.position)}>
@@ -223,26 +245,41 @@ export default function RankingTable({
                     </td>
                     <td>
                       <div className="table__model-cell">
-                        <span className="model-name">{item.brandModel}</span>
+                        <span className="model-name">{item.normalizedModel}</span>
+                        <span className="year-badge">{item.vehicleYear || 'Todos os anos'}</span>
                       </div>
                     </td>
                     <td>
                       <div className="table__giro-cell">
                         <span className="giro-days">
-                          {item.avgDaysOnMarket != null ? `${Math.round(item.avgDaysOnMarket)} dias` : '—'}
+                          {item.medianDaysOnLot != null ? `${Math.round(item.medianDaysOnLot)} dias` : '—'}
                         </span>
                         <span className={`giro-badge ${status.className}`}>
                           {status.label}
                         </span>
+                        {lowSample && (
+                          <span className="giro-badge giro-badge--none" title={`Menos de ${LOW_SAMPLE_SALES} vendas no período`}>
+                            Amostra baixa
+                          </span>
+                        )}
                       </div>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <span className="price-value">
+                        {item.medianPriceActive != null ? formatBRL(item.medianPriceActive) : '—'}
+                      </span>
                     </td>
                     <td>
                       <span className="sample-value">
-                        {item.salesVolume} {item.salesVolume === 1 ? 'venda' : 'vendas'}
+                        {item.soldCount} {item.soldCount === 1 ? 'venda' : 'vendas'} × {item.newCount}{' '}
+                        {item.newCount === 1 ? 'entrada' : 'entradas'}
                       </span>
                     </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <span className="price-value">{formatBRL(getPrice(item))}</span>
+                    <td>
+                      <span className="sample-value">
+                        {item.activeCount} {item.activeCount === 1 ? 'ativo' : 'ativos'}
+                        {item.medianStockAgeDays != null && ` · ${Math.round(item.medianStockAgeDays)}d`}
+                      </span>
                     </td>
                   </tr>
                 );

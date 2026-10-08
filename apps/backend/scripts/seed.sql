@@ -1,151 +1,329 @@
 -- ============================================================
--- GiroRápido — Carga de Dados Mock Completa (seed.sql)
+-- GiroRápido — Carga de Dados Mock (seed.sql)
 -- ============================================================
--- Nota: vehicle_models é populado pela migration V2 (Flyway).
--- Este seed lida apenas com dados transacionais de teste.
--- Executar apenas APÓS as migrations estarem aplicadas.
+-- Schema: docs/dados.md, Parte 1. Executar APÓS as migrations.
+--
+-- O seed simula o que o worker grava depois da ingestão (dados já limpos):
+-- catálogo, anúncios e histórico de preço. model_market_metrics NÃO entra:
+-- é calculado pelo worker (GiroEngineJob).
+--
+-- Estrutura:
+-- 1. Limpeza das tabelas
+-- 2. Usuários
+-- 3. Catálogo (vehicle_models) coerente com os anúncios
+-- 4. Anúncios gerados (ACTIVE, SOLD 30d, SOLD antigos)
+-- 5. Casos-limite (ghost, não classificado, sem ano, sem cidade)
+-- 6. Exemplos detalhados (consulta de detalhe)
+-- 7. Histórico de preço
 
-TRUNCATE TABLE listings, model_market_metrics, users RESTART IDENTITY CASCADE;
+-- 1. LIMPEZA
+TRUNCATE TABLE listings, model_market_metrics, vehicle_models, users RESTART IDENTITY CASCADE;
 
 
--- 1. Usuários de teste (Senha: admin1234)
+-- 2. USUÁRIOS DE TESTE (Senha: admin1234)
 INSERT INTO users (id, email, password_hash, role) VALUES
     ('a0000000-0000-0000-0000-000000000001', 'admin@girorapido.com', '$2a$10$7ke8QENVmFNiLIGn0FQ.weI3A3yUCW.oH3colxuuffyQIcR91nzza', 'ADMIN'),
     ('a0000000-0000-0000-0000-000000000002', 'user@girorapido.com',  '$2a$10$7ke8QENVmFNiLIGn0FQ.weI3A3yUCW.oH3colxuuffyQIcR91nzza', 'USER');
 
--- 2. Anúncios gerados (listings) — o Worker (GiroEngineJob) calcula model_market_metrics a partir deles
---    2 min após subir e depois a cada 30 min. Nenhuma métrica é inserida diretamente.
---    Por modelo: `ativos` anúncios ACTIVE, `vendas_30d` SOLD nos últimos 30 dias (dos quais `vendas_7d`
---    nos últimos 7) com tempo de pátio em torno de `dias`, e 2 vendas antigas (60+ dias, 150 dias de
---    pátio) que NÃO devem afetar o giro — servem para conferir a janela móvel.
-CREATE TEMP TABLE seed_models (model TEXT, loc TEXT, dias NUMERIC, ativos INT, vendas_7d INT, vendas_30d INT, preco NUMERIC);
+
+-- 3. MODELOS DE REFERÊNCIA
+--    Por modelo/UF:
+--    - `ativos`: anúncios ACTIVE
+--    - `vendas_7d`: SOLD nos últimos 7 dias
+--    - `vendas_30d`: SOLD nos últimos 30 dias (inclui os de 7d)
+--    - `dias`: tempo médio de pátio
+--    - `preco`: preço de referência (ano intermediário)
+--    Ano-modelo varia de 2017 a 2023 e o preço acompanha (depreciação).
+
+CREATE TEMP TABLE seed_models (
+    model TEXT,
+    loc TEXT,
+    estado VARCHAR(2),
+    dias NUMERIC,
+    ativos INT,
+    vendas_7d INT,
+    vendas_30d INT,
+    preco NUMERIC
+);
+
 INSERT INTO seed_models VALUES
-    ('FIAT STRADA'         , 'SP',  9.80,  75,  22,  85,   92000.00),
-    ('CHEVROLET ONIX'      , 'SP', 11.20,  92,  28,  98,   72500.00),
-    ('HYUNDAI HB20'        , 'SP', 12.50,  84,  21,  79,   74000.00),
-    ('VOLKSWAGEN POLO'     , 'SP', 13.90,  68,  18,  65,   86000.00),
-    ('FIAT MOBI'           , 'SP', 14.20,  55,  14,  52,   56000.00),
-    ('RENAULT KWID'        , 'SP', 14.80,  48,  12,  44,   52000.00),
-    ('VOLKSWAGEN GOL'      , 'SP', 15.10,  62,  15,  59,   54000.00),
-    ('CHEVROLET TRACKER'   , 'SP', 16.30,  51,  13,  49,  112000.00),
-    ('HYUNDAI CRETA'       , 'SP', 17.00,  59,  14,  54,  118000.00),
-    ('VOLKSWAGEN T-CROSS'  , 'SP', 17.80,  63,  16,  58,  124000.00),
-    ('JEEP COMPASS'        , 'SP', 18.50,  47,  11,  43,  152000.00),
-    ('JEEP RENEGADE'       , 'SP', 19.10,  43,  10,  39,  104000.00),
-    ('TOYOTA COROLLA CROSS', 'SP', 19.70,  38,   9,  35,  168000.00),
-    ('HONDA HR-V'          , 'SP', 20.20,  41,   9,  37,  142000.00),
-    ('NISSAN KICKS'        , 'SP', 20.90,  36,   8,  32,  106000.00),
-    ('FIAT PULSE'          , 'SP', 21.40,  39,   8,  33,   98000.00),
-    ('FIAT FASTBACK'       , 'SP', 22.00,  33,   7,  29,  128000.00),
-    ('HONDA CIVIC'         , 'SP', 22.80,  35,   7,  28,  120000.00),
-    ('TOYOTA COROLLA'      , 'SP', 23.50,  42,   9,  34,  130000.00),
-    ('FIAT TORO'           , 'SP', 24.10,  45,   8,  36,  138000.00),
-    ('TOYOTA HILUX'        , 'SP', 24.90,  52,  11,  41,  245000.00),
-    ('CHEVROLET S10'       , 'SP', 25.60,  37,   7,  28,  210000.00),
-    ('FORD RANGER'         , 'SP', 26.20,  31,   6,  24,  235000.00),
-    ('VOLKSWAGEN NIVUS'    , 'SP', 26.80,  40,   8,  31,  115000.00),
-    ('PEUGEOT 208'         , 'SP', 27.50,  28,   5,  21,   79000.00),
-    ('CITROEN C3'          , 'SP', 28.10,  25,   4,  18,   68000.00),
-    ('RENAULT DUSTER'      , 'SP', 29.00,  29,   5,  20,   95000.00),
-    ('CHEVROLET SPIN'      , 'SP', 29.80,  24,   4,  17,   88000.00),
-    ('TOYOTA YARIS'        , 'SP', 30.50,  27,   5,  19,   89000.00),
-    ('HONDA CITY'          , 'SP', 31.20,  30,   5,  21,   99000.00),
-    ('HYUNDAI TUCSON'      , 'SP', 32.00,  19,   3,  13,   82000.00),
-    ('MITSUBISHI ECLIPSE CROSS', 'SP', 33.10,  16,   2,  10,  148000.00),
-    ('CHEVROLET MONTANA'   , 'SP', 33.90,  22,   3,  14,  110000.00),
-    ('VOLKSWAGEN SAVEIRO'  , 'SP', 34.50,  31,   5,  19,   78000.00),
-    ('RENAULT OROCH'       , 'SP', 35.80,  18,   2,  11,   94000.00),
-    ('BMW 320I'            , 'SP', 36.50,  26,   4,  15,  285000.00),
-    ('AUDI A3'             , 'SP', 37.80,  20,   3,  12,  220000.00),
-    ('MERCEDES-BENZ C180'  , 'SP', 38.90,  17,   2,   9,  195000.00),
-    ('VOLVO XC60'          , 'SP', 39.50,  15,   2,   8,  310000.00),
-    ('CAOA CHERY TIGGO 5X' , 'SP', 40.20,  23,   3,  12,  114000.00),
-    ('CAOA CHERY TIGGO 7'  , 'SP', 41.00,  19,   2,   9,  139000.00),
-    ('CAOA CHERY TIGGO 8'  , 'SP', 42.50,  14,   1,   6,  179000.00),
-    ('RAM RAMPAGE'         , 'SP', 43.80,  21,   2,   9,  239000.00),
-    ('BYD SONG PLUS'       , 'SP', 44.50,  25,   3,  11,  229000.00),
-    ('BYD DOLPHIN'         , 'SP', 45.20,  32,   4,  14,  149000.00),
-    ('GWM HAVAL H6'        , 'SP', 46.00,  22,   2,   9,  214000.00),
-    ('KIA SPORTAGE'        , 'SP', 48.00,  12,   1,   5,  175000.00),
-    ('SUBARU FORESTER'     , 'SP', 52.00,   8,   1,   3,  125000.00),
-    ('MITSUBISHI PAJERO'   , 'SP', 55.00,  11,   1,   4,  260000.00),
-    ('SUZUKI JIMNY'        , 'SP', 58.00,   9,   1,   3,  145000.00),
-    ('FIAT STRADA'         , 'RJ', 10.50,  42,  14,  48,   91000.00),
-    ('CHEVROLET ONIX'      , 'RJ', 12.00,  51,  16,  55,   71500.00),
-    ('HYUNDAI HB20'        , 'RJ', 13.20,  46,  13,  44,   73000.00),
-    ('VOLKSWAGEN POLO'     , 'RJ', 15.00,  38,  10,  35,   85000.00),
-    ('RENAULT KWID'        , 'RJ', 15.80,  30,   8,  28,   51000.00),
-    ('HONDA HR-V'          , 'RJ', 18.00,  25,   6,  21,  140000.00),
-    ('JEEP COMPASS'        , 'RJ', 19.50,  29,   7,  24,  150000.00),
-    ('VOLKSWAGEN T-CROSS'  , 'RJ', 20.10,  31,   7,  25,  122000.00),
-    ('HONDA CIVIC'         , 'RJ', 21.50,  22,   5,  17,  118000.00),
-    ('TOYOTA COROLLA'      , 'RJ', 22.80,  26,   6,  20,  129000.00),
-    ('FIAT TORO'           , 'RJ', 24.00,  28,   5,  19,  136000.00),
-    ('TOYOTA HILUX'        , 'RJ', 25.50,  30,   6,  22,  242000.00),
-    ('NISSAN KICKS'        , 'RJ', 26.20,  20,   4,  15,  105000.00),
-    ('CHEVROLET TRACKER'   , 'RJ', 27.00,  24,   4,  16,  111000.00),
-    ('HYUNDAI CRETA'       , 'RJ', 28.50,  27,   5,  18,  116000.00);
+    -- São Paulo — alta concentração
+    ('FIAT STRADA',          'SP', 'SP',  9.80,  95,  85,  310,  92000.00),
+    ('CHEVROLET ONIX',       'SP', 'SP', 11.20, 118, 105,  385,  72500.00),
+    ('HYUNDAI HB20',         'SP', 'SP', 12.50, 108,  82,  305,  74000.00),
+    ('VOLKSWAGEN POLO',      'SP', 'SP', 13.90,  87,  68,  250,  86000.00),
+    ('FIAT MOBI',            'SP', 'SP', 14.20,  71,  54,  205,  56000.00),
+    ('RENAULT KWID',         'SP', 'SP', 14.80,  62,  45,  170,  52000.00),
+    ('VOLKSWAGEN GOL',       'SP', 'SP', 15.10,  80,  57,  230,  54000.00),
+    ('CHEVROLET TRACKER',    'SP', 'SP', 16.30,  66,  52,  190,  112000.00),
+    ('HYUNDAI CRETA',        'SP', 'SP', 17.00,  76,  54,  210,  118000.00),
+    ('VOLKSWAGEN T-CROSS',   'SP', 'SP', 17.80,  81,  60,  225,  124000.00),
+    ('JEEP COMPASS',         'SP', 'SP', 18.50,  61,  42,  165,  152000.00),
+    ('JEEP RENEGADE',        'SP', 'SP', 19.10,  55,  39,  150,  104000.00),
+    ('TOYOTA COROLLA CROSS', 'SP', 'SP', 19.70,  49,  33,  135,  168000.00),
+    ('HONDA HR-V',           'SP', 'SP', 20.20,  53,  36,  140,  142000.00),
+    ('NISSAN KICKS',         'SP', 'SP', 20.90,  47,  30,  125,  106000.00),
+    ('FIAT PULSE',           'SP', 'SP', 21.40,  50,  33,  125,   98000.00),
+    ('HONDA CIVIC',          'SP', 'SP', 22.80,  45,  27,  110,  120000.00),
+    ('TOYOTA COROLLA',       'SP', 'SP', 23.50,  54,  36,  130,  130000.00),
+    ('FIAT TORO',            'SP', 'SP', 24.10,  58,  39,  140,  138000.00),
+    ('TOYOTA HILUX',         'SP', 'SP', 24.90,  67,  42,  160,  245000.00),
+    ('CHEVROLET S10',        'SP', 'SP', 25.60,  48,  30,  110,  210000.00),
+    ('FORD RANGER',          'SP', 'SP', 26.20,  40,  24,   95,  235000.00),
+    ('VOLKSWAGEN NIVUS',     'SP', 'SP', 26.80,  52,  33,  120,  115000.00),
+    ('PEUGEOT 208',          'SP', 'SP', 27.50,  36,  18,   80,   79000.00),
+    ('CITROEN C3',           'SP', 'SP', 28.10,  32,  15,   70,   68000.00),
+    ('RENAULT DUSTER',       'SP', 'SP', 29.00,  37,  18,   75,   95000.00),
+    ('CHEVROLET SPIN',       'SP', 'SP', 29.80,  31,  15,   65,   88000.00),
+    ('TOYOTA YARIS',         'SP', 'SP', 30.50,  35,  18,   70,   89000.00),
+    ('HONDA CITY',           'SP', 'SP', 31.20,  39,  21,   80,   99000.00),
+    ('HYUNDAI TUCSON',       'SP', 'SP', 32.00,  25,  12,   50,   82000.00),
+    ('CHEVROLET MONTANA',    'SP', 'SP', 33.90,  28,  12,   55,  110000.00),
+    ('VOLKSWAGEN SAVEIRO',   'SP', 'SP', 34.50,  40,  21,   75,   78000.00),
+    ('BMW 320I',             'SP', 'SP', 36.50,  33,  15,   60,  285000.00),
+    ('AUDI A3',              'SP', 'SP', 37.80,  26,  12,   45,  220000.00),
+    ('MERCEDES-BENZ C180',   'SP', 'SP', 38.90,  22,   9,   35,  195000.00),
+    ('VOLVO XC60',           'SP', 'SP', 39.50,  19,   9,   30,  310000.00),
+    ('BYD SONG PLUS',        'SP', 'SP', 44.50,  32,  15,   45,  229000.00),
+    ('BYD DOLPHIN',          'SP', 'SP', 45.20,  41,  18,   55,  149000.00),
+    ('GWM HAVAL H6',         'SP', 'SP', 46.00,  28,  12,   35,  214000.00),
+    ('KIA SPORTAGE',         'SP', 'SP', 48.00,  16,   6,   20,  175000.00),
+    -- Rio de Janeiro
+    ('FIAT STRADA',          'RJ', 'RJ', 10.50,  55,  45,  155,   91000.00),
+    ('CHEVROLET ONIX',       'RJ', 'RJ', 12.00,  66,  52,  180,   71500.00),
+    ('HYUNDAI HB20',         'RJ', 'RJ', 13.20,  59,  42,  140,   73000.00),
+    ('VOLKSWAGEN POLO',      'RJ', 'RJ', 15.00,  49,  32,  112,   85000.00),
+    ('RENAULT KWID',         'RJ', 'RJ', 15.80,  39,  25,   90,   51000.00),
+    ('HONDA HR-V',           'RJ', 'RJ', 18.00,  32,  20,   67,  140000.00),
+    ('JEEP COMPASS',         'RJ', 'RJ', 19.50,  37,  22,   77,  150000.00),
+    ('VOLKSWAGEN T-CROSS',   'RJ', 'RJ', 20.10,  40,  25,   80,  122000.00),
+    ('HONDA CIVIC',          'RJ', 'RJ', 21.50,  28,  15,   52,  118000.00),
+    ('TOYOTA COROLLA',       'RJ', 'RJ', 22.80,  33,  20,   62,  129000.00),
+    ('FIAT TORO',            'RJ', 'RJ', 24.00,  36,  24,   72,  136000.00),
+    ('TOYOTA HILUX',         'RJ', 'RJ', 25.50,  38,  24,   84,  242000.00),
+    ('NISSAN KICKS',         'RJ', 'RJ', 26.20,  25,  15,   57,  105000.00),
+    ('CHEVROLET TRACKER',    'RJ', 'RJ', 27.00,  31,  18,   63,  111000.00),
+    ('HYUNDAI CRETA',        'RJ', 'RJ', 28.50,  34,  21,   69,  116000.00),
+    -- Minas Gerais
+    ('FIAT STRADA',          'MG', 'MG',  9.80,  42,  26,   96,   91000.00),
+    ('CHEVROLET ONIX',       'MG', 'MG', 11.20,  51,  32,  110,   72500.00),
+    ('HYUNDAI HB20',         'MG', 'MG', 12.50,  46,  26,   88,   74000.00),
+    ('VOLKSWAGEN GOL',       'MG', 'MG', 15.10,  38,  18,   64,   54000.00),
+    ('JEEP RENEGADE',        'MG', 'MG', 19.10,  28,  12,   42,  104000.00),
+    ('HONDA CIVIC',          'MG', 'MG', 22.80,  24,  10,   32,  120000.00),
+    ('TOYOTA COROLLA',       'MG', 'MG', 23.50,  29,  12,   38,  130000.00),
+    -- Bahia
+    ('FIAT STRADA',          'BA', 'BA', 10.50,  35,  22,   80,   91000.00),
+    ('CHEVROLET ONIX',       'BA', 'BA', 12.00,  41,  26,   92,   71500.00),
+    ('HYUNDAI HB20',         'BA', 'BA', 13.20,  37,  22,   72,   73000.00),
+    ('VOLKSWAGEN GOL',       'BA', 'BA', 15.10,  31,  14,   52,   54000.00),
+    -- Ceará
+    ('FIAT STRADA',          'CE', 'CE', 10.80,  30,  18,   70,   91000.00),
+    ('CHEVROLET ONIX',       'CE', 'CE', 12.30,  35,  22,   78,   71500.00),
+    ('HYUNDAI HB20',         'CE', 'CE', 13.50,  32,  20,   68,   73000.00);
 
--- Ativos
-INSERT INTO listings (id, external_id, portal, normalized_model, price, location, city, store, mileage, vehicle_year,
-                      original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost)
-SELECT gen_random_uuid(), 'SEED-A-' || m.loc || '-' || m.model || '-' || i, 'Seed', m.model,
-       ROUND(m.preco * (0.90 + (i % 5) * 0.05), 2), m.loc,
-       CASE m.loc WHEN 'SP' THEN (ARRAY['São Paulo', 'Campinas', 'Santos', 'Ribeirão Preto'])[1 + i % 4]
-                  ELSE (ARRAY['Rio de Janeiro', 'Niterói'])[1 + i % 2] END,
-       'Loja Seed ' || (i % 10), 15000 + (i % 8) * 9000, 2017 + (i % 8), NULL,
-       NOW() - make_interval(days => 1 + (i % 40)), NOW(), 'ACTIVE', NULL, FALSE
-  FROM seed_models m, generate_series(1, m.ativos) AS i;
+-- Catálogo coerente com os anúncios (marca = 1ª palavra do nome)
+INSERT INTO vehicle_models (brand, model)
+SELECT DISTINCT split_part(model, ' ', 1), substr(model, strpos(model, ' ') + 1)
+  FROM seed_models;
 
--- Vendidos na janela: os `vendas_7d` primeiros saem nos últimos 7 dias, o resto entre 8 e 29 dias atrás.
--- Tempo de pátio = dias + (i % 5 - 2), média ≈ dias.
-INSERT INTO listings (id, external_id, portal, normalized_model, price, location, city, store, mileage, vehicle_year,
-                      original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost)
-SELECT gen_random_uuid(), 'SEED-S-' || m.loc || '-' || m.model || '-' || i, 'Seed', m.model,
-       ROUND(m.preco * (0.90 + (i % 5) * 0.05), 2), m.loc,
-       CASE m.loc WHEN 'SP' THEN (ARRAY['São Paulo', 'Campinas', 'Santos', 'Ribeirão Preto'])[1 + i % 4]
-                  ELSE (ARRAY['Rio de Janeiro', 'Niterói'])[1 + i % 2] END,
-       'Loja Seed ' || (i % 10), 15000 + (i % 8) * 9000, 2017 + (i % 8), NULL,
-       v.sold_at - make_interval(secs => GREATEST(m.dias + (i % 5) - 2, 0.5) * 86400), v.sold_at, 'SOLD', v.sold_at, FALSE
-  FROM seed_models m, generate_series(1, m.vendas_30d) AS i,
-       LATERAL (SELECT NOW() - CASE WHEN i <= m.vendas_7d THEN make_interval(hours => 2 + (i * 29) % 160)
-                                    ELSE make_interval(days => 8 + (i % 22)) END AS sold_at) v;
+-- Versões no formato da Webmotors (motor extraído do início da versão)
+CREATE TEMP TABLE seed_versions (model TEXT, ver TEXT);
+INSERT INTO seed_versions VALUES
+    ('FIAT STRADA', '1.4 MPI WORKING CS 8V FLEX 2P MANUAL'),
+    ('FIAT STRADA', '1.3 FIREFLY FLEX VOLCANO CD MANUAL'),
+    ('CHEVROLET ONIX', '1.0 TURBO FLEX PREMIER AUTOMÁTICO'),
+    ('CHEVROLET ONIX', '1.0 FLEX LT MANUAL'),
+    ('HYUNDAI HB20', '1.6 16V FLEX COMFORT PLUS AUTOMÁTICO'),
+    ('HYUNDAI HB20', '1.0 TGDI FLEX PLATINUM AUTOMÁTICO'),
+    ('VOLKSWAGEN POLO', '1.0 200 TSI HIGHLINE AUTOMÁTICO'),
+    ('VOLKSWAGEN POLO', '1.0 MPI TOTAL FLEX MANUAL'),
+    ('VOLKSWAGEN GOL', '1.0 12V MPI TOTALFLEX TRENDLINE 4P MANUAL'),
+    ('RENAULT KWID', '1.0 12V SCE FLEX ZEN MANUAL'),
+    ('HONDA HR-V', '1.8 16V FLEX EX 4P AUTOMÁTICO'),
+    ('JEEP COMPASS', '1.3 T270 TURBO FLEX LONGITUDE AT6'),
+    ('JEEP COMPASS', '2.0 16V FLEX LONGITUDE AUTOMÁTICO'),
+    ('HONDA CIVIC', '2.0 16V FLEXONE EXL 4P CVT'),
+    ('TOYOTA COROLLA', '2.0 VVT-IE FLEX XEI DIRECT SHIFT'),
+    ('FIAT TORO', '1.3 TURBO 270 FLEX FREEDOM AT6'),
+    ('FIAT TORO', '2.4 16V MULTIAIR FLEX VOLCANO AT9'),
+    ('TOYOTA HILUX', '2.8 D-4D TURBO DIESEL CD SRX 4X4 AUTOMÁTICO'),
+    ('NISSAN KICKS', '1.6 16V FLEXSTART SENSE XTRONIC'),
+    ('BMW 320I', '2.0 16V TURBO FLEX M SPORT AUTOMÁTICO'),
+    ('BYD DOLPHIN', 'ELÉTRICO GS');
 
--- Vendas antigas (fora da janela de 30 dias)
-INSERT INTO listings (id, external_id, portal, normalized_model, price, location, city, store, mileage, vehicle_year,
-                      original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost)
-SELECT gen_random_uuid(), 'SEED-OLD-' || m.loc || '-' || m.model || '-' || i, 'Seed', m.model, m.preco, m.loc,
-       NULL, 'Loja Seed', 80000, 2016, NULL,
-       NOW() - make_interval(days => 60 + i * 30 + 150), NOW() - make_interval(days => 60 + i * 30),
-       'SOLD', NOW() - make_interval(days => 60 + i * 30), FALSE
-  FROM seed_models m, generate_series(1, 2) AS i;
 
--- 3. Anúncios Ativos para consulta de detalhes (listings)
--- HONDA CIVIC em SP
-INSERT INTO listings (id, external_id, portal, normalized_model, price, location, store, mileage, vehicle_year, original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
-    ('b0000000-0000-0000-0000-000000000001', 'WM-CIV-01', 'Webmotors', 'HONDA CIVIC', 109000.00, 'SP', 'Particular - Zona Sul',      58000, 2020, 'https://www.webmotors.com.br/comprar/honda/civic/1', NOW() - INTERVAL '8 days',  NOW(), 'ACTIVE', NULL, FALSE),
-    ('b0000000-0000-0000-0000-000000000002', 'WM-CIV-02', 'Webmotors', 'HONDA CIVIC', 115900.00, 'SP', 'Daitan Honda Ibirapuera', 42000, 2021, 'https://www.webmotors.com.br/comprar/honda/civic/2', NOW() - INTERVAL '15 days', NOW(), 'ACTIVE', NULL, FALSE),
-    ('b0000000-0000-0000-0000-000000000003', 'WM-CIV-03', 'Webmotors', 'HONDA CIVIC', 118500.00, 'SP', 'Honda Flora Morumbi',        48000, 2021, 'https://www.webmotors.com.br/comprar/honda/civic/3', NOW() - INTERVAL '18 days', NOW(), 'ACTIVE', NULL, FALSE),
-    ('b0000000-0000-0000-0000-000000000004', 'WM-CIV-04', 'Webmotors', 'HONDA CIVIC', 122000.00, 'SP', 'Auto Shopping Cristal',   35000, 2021, 'https://www.webmotors.com.br/comprar/honda/civic/4', NOW() - INTERVAL '12 days', NOW(), 'ACTIVE', NULL, FALSE),
-    ('b0000000-0000-0000-0000-000000000005', 'WM-CIV-05', 'Webmotors', 'HONDA CIVIC', 135000.00, 'SP', 'SMotors Veículos Premium',   22000, 2022, 'https://www.webmotors.com.br/comprar/honda/civic/5', NOW() - INTERVAL '5 days',  NOW(), 'ACTIVE', NULL, FALSE);
+-- 4. ANÚNCIOS GERADOS
+--    Ano = 2017 + (i % 7); preço deprecia ~5% por ano mais antigo; km cresce com a idade.
+--    1 em cada 5 anúncios não tem published_at (detalhe do portal falhou):
+--    nesses, o início do pátio é first_seen_at.
+--    Dispersão realista (cada modelo + ano + UF tem perfil próprio):
+--    - fator_giro: carro mais novo gira mais rápido (~6% por ano) × desvio fixo de ±20% por grupo;
+--    - fator_preco: desvio fixo de ±10% no preço por grupo;
+--    - ruído por anúncio no tempo de pátio: −3 a +7 dias (poucos carros encalham bem mais).
+CREATE TEMP TABLE seed_rows AS
+SELECT m.*, i, g.kind,
+       split_part(m.model, ' ', 1)                       AS brand_name,
+       substr(m.model, strpos(m.model, ' ') + 1)         AS model_name,
+       2017 + (i % 7)                                    AS ano,
+       (1 + (6 - i % 7) * 0.06)
+         * (1 + ((abs(hashtext(m.model || m.estado || (i % 7))) % 41) - 20) / 100.0) AS fator_giro,
+       1 + ((abs(hashtext(m.estado || (i % 7) || m.model)) % 21) - 10) / 100.0       AS fator_preco,
+       (SELECT ver FROM seed_versions v WHERE v.model = m.model
+         ORDER BY ver LIMIT 1 OFFSET (i % 2))            AS ver,
+       CASE m.estado
+           WHEN 'SP' THEN (ARRAY['São Paulo', 'Campinas', 'Santos', 'Ribeirão Preto', 'Bauru', 'Sorocaba'])[1 + i % 6]
+           WHEN 'RJ' THEN (ARRAY['Rio de Janeiro', 'Niterói', 'Duque de Caxias', 'Nova Iguaçu'])[1 + i % 4]
+           WHEN 'MG' THEN (ARRAY['Belo Horizonte', 'Contagem', 'Betim', 'Juiz de Fora'])[1 + i % 4]
+           WHEN 'BA' THEN (ARRAY['Salvador', 'Feira de Santana', 'Vitória da Conquista'])[1 + i % 3]
+           WHEN 'CE' THEN (ARRAY['Fortaleza', 'Caucaia', 'Maracanaú'])[1 + i % 3]
+       END                                               AS cidade
+  FROM seed_models m
+ CROSS JOIN LATERAL (VALUES ('A', m.ativos), ('S', m.vendas_30d), ('OLD', 2)) AS g(kind, qty)
+ CROSS JOIN LATERAL generate_series(1, g.qty) AS i;
 
--- TOYOTA COROLLA em SP
-INSERT INTO listings (id, external_id, portal, normalized_model, price, location, store, mileage, vehicle_year, original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
-    ('b0000000-0000-0000-0000-000000000010', 'WM-COR-01', 'Webmotors', 'TOYOTA COROLLA', 121500.00, 'SP', 'Collection Motors',        50000, 2021, 'https://www.webmotors.com.br/comprar/toyota/corolla/1', NOW() - INTERVAL '9 days',  NOW(), 'ACTIVE', NULL, FALSE),
-    ('b0000000-0000-0000-0000-000000000011', 'WM-COR-02', 'Webmotors', 'TOYOTA COROLLA', 128000.00, 'SP', 'Tsusho Toyota',            38000, 2022, 'https://www.webmotors.com.br/comprar/toyota/corolla/2', NOW() - INTERVAL '14 days', NOW(), 'ACTIVE', NULL, FALSE),
-    ('b0000000-0000-0000-0000-000000000012', 'WM-COR-03', 'Webmotors', 'TOYOTA COROLLA', 139900.00, 'SP', 'Grand Brasil Toyota',      19000, 2023, 'https://www.webmotors.com.br/comprar/toyota/corolla/3', NOW() - INTERVAL '6 days',  NOW(), 'ACTIVE', NULL, FALSE);
+INSERT INTO listings (id, portal, external_id, brand, model, normalized_model, raw_model, vehicle_year,
+                      version, engine, transmission, state, city, price, mileage, store, original_url,
+                      published_at, first_seen_at, last_seen_at, status, sold_at, is_ghost, attributes)
+SELECT gen_random_uuid(),
+       'Seed',
+       'SEED-' || r.kind || '-' || r.estado || '-' || r.model || '-' || r.i,
+       r.brand_name,
+       r.model_name,
+       r.model,
+       r.model,
+       r.ano,
+       r.ver,
+       replace(substring(r.ver FROM '^\s*(\d{1,2}[.,]\d)'), ',', '.'),
+       CASE WHEN r.i % 3 = 0 THEN 'MANUAL' ELSE 'AUTOMATICO' END,
+       r.estado,
+       CASE WHEN r.kind = 'OLD' THEN NULL ELSE r.cidade END,
+       ROUND(r.preco * (0.85 + (r.ano - 2020) * 0.05) * r.fator_preco * (0.94 + (r.i % 5) * 0.03), 2),
+       (EXTRACT(YEAR FROM NOW())::INT - r.ano) * 12000 + (r.i % 5) * 3000,
+       'Loja ' || r.estado || '-' || (r.i % 12),
+       NULL,                                                        -- sem URL: o checker não visita anúncios fictícios
+       CASE WHEN r.i % 5 = 0 THEN NULL ELSE t.lot_start END,
+       t.lot_start + CASE WHEN r.i % 5 = 0 THEN INTERVAL '0' ELSE INTERVAL '12 hours' * (r.i % 2) END,
+       COALESCE(t.sold_at, NOW()),
+       CASE WHEN r.kind = 'A' THEN 'ACTIVE' ELSE 'SOLD' END,
+       t.sold_at,
+       FALSE,
+       jsonb_build_object('fipePercent', 88 + (r.i % 20),
+                          'color', (ARRAY['BRANCO', 'PRATA', 'PRETO', 'CINZA', 'VERMELHO'])[1 + r.i % 5])
+  FROM seed_rows r
+ CROSS JOIN LATERAL (
+       SELECT s.sold_at,
+              CASE WHEN r.kind = 'A'
+                   -- idade do estoque acompanha o giro do grupo: de 1 dia até ~2,5× o giro
+                   THEN NOW() - make_interval(days => 1 + (r.i * 13) % GREATEST(ROUND(r.dias * r.fator_giro * 2.5)::INT, 5))
+                   ELSE s.sold_at - make_interval(secs => GREATEST(r.dias * r.fator_giro + (r.i * 37) % 11 - 3, 0.5) * 86400)
+              END AS lot_start
+         FROM (SELECT CASE r.kind
+                          WHEN 'A'   THEN NULL::TIMESTAMPTZ
+                          WHEN 'OLD' THEN NOW() - make_interval(days => 65 + r.i * 40)   -- fora da janela de 30 dias
+                          ELSE NOW() - CASE WHEN r.i <= r.vendas_7d
+                                            THEN make_interval(hours => 12 + ((r.i * 17) % 140))
+                                            ELSE make_interval(days => 8 + ((r.i - r.vendas_7d - 1) % 22))
+                                       END
+                      END AS sold_at) s
+ ) t;
 
--- CHEVROLET ONIX em SP
-INSERT INTO listings (id, external_id, portal, normalized_model, price, location, store, mileage, vehicle_year, original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
-    ('b0000000-0000-0000-0000-000000000020', 'WM-ONX-01', 'Webmotors', 'CHEVROLET ONIX', 69500.00, 'SP', 'Carrera Chevrolet',         47000, 2021, 'https://www.webmotors.com.br/comprar/chevrolet/onix/1', NOW() - INTERVAL '7 days',  NOW(), 'ACTIVE', NULL, FALSE),
-    ('b0000000-0000-0000-0000-000000000021', 'WM-ONX-02', 'Webmotors', 'CHEVROLET ONIX', 74900.00, 'SP', 'Vigorito Santo André',      33000, 2022, 'https://www.webmotors.com.br/comprar/chevrolet/onix/2', NOW() - INTERVAL '10 days', NOW(), 'ACTIVE', NULL, FALSE);
 
--- FIAT STRADA em SP
-INSERT INTO listings (id, external_id, portal, normalized_model, price, location, store, mileage, vehicle_year, original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
-    ('b0000000-0000-0000-0000-000000000030', 'WM-STR-01', 'Webmotors', 'FIAT STRADA', 89900.00, 'SP', 'Sinal Fiat Mooca',             29000, 2022, 'https://www.webmotors.com.br/comprar/fiat/strada/1', NOW() - INTERVAL '6 days', NOW(), 'ACTIVE', NULL, FALSE),
-    ('b0000000-0000-0000-0000-000000000031', 'WM-STR-02', 'Webmotors', 'FIAT STRADA', 96000.00, 'SP', 'Veneza Veículos',              18000, 2023, 'https://www.webmotors.com.br/comprar/fiat/strada/2', NOW() - INTERVAL '4 days', NOW(), 'ACTIVE', NULL, FALSE);
+-- 5. CASOS-LIMITE (devem ficar fora das métricas, exceto o sem cidade)
+INSERT INTO listings (id, portal, external_id, brand, model, normalized_model, raw_model, vehicle_year,
+                      version, engine, transmission, state, city, price, mileage, store,
+                      published_at, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
+    -- Ghost: ativo, não visto há 70 dias
+    ('d0000000-0000-0000-0000-000000000001', 'Seed', 'EDGE-GHOST', 'VOLKSWAGEN', 'GOL', 'VOLKSWAGEN GOL', 'VOLKSWAGEN GOL', 2017,
+     '1.0 12V MPI TOTALFLEX TRENDLINE 4P MANUAL', '1.0', 'MANUAL', 'SP', 'Campinas', 99000.00, 90000, 'Loja Esquecida',
+     NOW() - INTERVAL '120 days', NOW() - INTERVAL '120 days', NOW() - INTERVAL '70 days', 'ACTIVE', NULL, TRUE),
+    -- Não classificado (texto livre sem match no catálogo)
+    ('d0000000-0000-0000-0000-000000000002', 'Seed', 'EDGE-NAO-CLASS', NULL, NULL, 'NAO_CLASSIFICADO', 'carro top completo', 2019,
+     NULL, NULL, NULL, 'SP', 'São Paulo', 45000.00, 70000, 'Particular',
+     NOW() - INTERVAL '5 days', NOW() - INTERVAL '5 days', NOW(), 'ACTIVE', NULL, FALSE),
+    -- Sem ano-modelo
+    ('d0000000-0000-0000-0000-000000000003', 'Seed', 'EDGE-SEM-ANO', 'FIAT', 'STRADA', 'FIAT STRADA', 'FIAT STRADA', NULL,
+     '1.3 FIREFLY FLEX VOLCANO CD MANUAL', '1.3', 'MANUAL', 'SP', 'São Paulo', 88000.00, 30000, 'Loja SP-1',
+     NOW() - INTERVAL '6 days', NOW() - INTERVAL '6 days', NOW(), 'ACTIVE', NULL, FALSE),
+    -- Sem cidade: conta só na linha da UF (city = '')
+    ('d0000000-0000-0000-0000-000000000004', 'Seed', 'EDGE-SEM-CIDADE', 'FIAT', 'STRADA', 'FIAT STRADA', 'FIAT STRADA', 2022,
+     '1.3 FIREFLY FLEX VOLCANO CD MANUAL', '1.3', 'MANUAL', 'SP', NULL, 95000.00, 25000, 'Loja SP-2',
+     NULL, NOW() - INTERVAL '9 days', NOW(), 'ACTIVE', NULL, FALSE);
 
--- JEEP COMPASS em SP
-INSERT INTO listings (id, external_id, portal, normalized_model, price, location, store, mileage, vehicle_year, original_url, first_seen_at, last_seen_at, status, sold_at, is_ghost) VALUES
-    ('b0000000-0000-0000-0000-000000000040', 'WM-COM-01', 'Webmotors', 'JEEP COMPASS', 145000.00, 'SP', 'Dahruj Jeep',               32000, 2021, 'https://www.webmotors.com.br/comprar/jeep/compass/1', NOW() - INTERVAL '11 days', NOW(), 'ACTIVE', NULL, FALSE),
-    ('b0000000-0000-0000-0000-000000000041', 'WM-COM-02', 'Webmotors', 'JEEP COMPASS', 158000.00, 'SP', 'Sinal Jeep Campinas',        21000, 2022, 'https://www.webmotors.com.br/comprar/jeep/compass/2', NOW() - INTERVAL '5 days',  NOW(), 'ACTIVE', NULL, FALSE);
+
+-- 6. EXEMPLOS DETALHADOS (portal Webmotors, para a consulta de detalhe)
+INSERT INTO listings (id, portal, external_id, brand, model, normalized_model, raw_model, vehicle_year,
+                      version, engine, transmission, state, city, price, mileage, store, original_url,
+                      published_at, first_seen_at, last_seen_at, status, sold_at, is_ghost, attributes) VALUES
+    -- HONDA CIVIC 2021 em São Paulo
+    ('b0000000-0000-0000-0000-000000000001', 'webmotors', 'WM-CIV-01', 'HONDA', 'CIVIC', 'HONDA CIVIC', 'HONDA CIVIC', 2021,
+     '2.0 16V FLEXONE EXL 4P CVT', '2.0', 'AUTOMATICO', 'SP', 'São Paulo', 109000.00, 58000, 'Particular - Zona Sul',
+     'https://www.webmotors.com.br/comprar/honda/civic/1', NOW() - INTERVAL '10 days', NOW() - INTERVAL '8 days', NOW(),
+     'ACTIVE', NULL, FALSE, '{"fipePercent": 96, "color": "PRATA"}'),
+    ('b0000000-0000-0000-0000-000000000002', 'webmotors', 'WM-CIV-02', 'HONDA', 'CIVIC', 'HONDA CIVIC', 'HONDA CIVIC', 2021,
+     '2.0 16V FLEXONE EXL 4P CVT', '2.0', 'AUTOMATICO', 'SP', 'São Paulo', 115900.00, 42000, 'Daitan Honda Ibirapuera',
+     'https://www.webmotors.com.br/comprar/honda/civic/2', NOW() - INTERVAL '15 days', NOW() - INTERVAL '15 days', NOW(),
+     'ACTIVE', NULL, FALSE, '{"fipePercent": 101, "color": "PRETO"}'),
+    ('b0000000-0000-0000-0000-000000000003', 'webmotors', 'WM-CIV-03', 'HONDA', 'CIVIC', 'HONDA CIVIC', 'HONDA CIVIC', 2021,
+     '2.0 16V FLEXONE EXL 4P CVT', '2.0', 'AUTOMATICO', 'SP', 'São Paulo', 118500.00, 48000, 'Honda Flora Morumbi',
+     'https://www.webmotors.com.br/comprar/honda/civic/3', NULL, NOW() - INTERVAL '18 days', NOW(),
+     'ACTIVE', NULL, FALSE, '{"fipePercent": 104, "color": "BRANCO"}'),
+    -- TOYOTA COROLLA 2022 em São Paulo
+    ('b0000000-0000-0000-0000-000000000010', 'webmotors', 'WM-COR-01', 'TOYOTA', 'COROLLA', 'TOYOTA COROLLA', 'TOYOTA COROLLA', 2022,
+     '2.0 VVT-IE FLEX XEI DIRECT SHIFT', '2.0', 'AUTOMATICO', 'SP', 'São Paulo', 121500.00, 50000, 'Collection Motors',
+     'https://www.webmotors.com.br/comprar/toyota/corolla/1', NOW() - INTERVAL '9 days', NOW() - INTERVAL '9 days', NOW(),
+     'ACTIVE', NULL, FALSE, '{"fipePercent": 94, "color": "CINZA"}'),
+    ('b0000000-0000-0000-0000-000000000011', 'webmotors', 'WM-COR-02', 'TOYOTA', 'COROLLA', 'TOYOTA COROLLA', 'TOYOTA COROLLA', 2022,
+     '2.0 VVT-IE FLEX XEI DIRECT SHIFT', '2.0', 'AUTOMATICO', 'SP', 'São Paulo', 128000.00, 38000, 'Tsusho Toyota',
+     'https://www.webmotors.com.br/comprar/toyota/corolla/2', NOW() - INTERVAL '14 days', NOW() - INTERVAL '14 days', NOW(),
+     'ACTIVE', NULL, FALSE, '{"fipePercent": 99, "color": "BRANCO"}'),
+    -- CHEVROLET ONIX 2021 em Campinas
+    ('b0000000-0000-0000-0000-000000000020', 'webmotors', 'WM-ONX-01', 'CHEVROLET', 'ONIX', 'CHEVROLET ONIX', 'CHEVROLET ONIX', 2021,
+     '1.0 FLEX LT MANUAL', '1.0', 'MANUAL', 'SP', 'Campinas', 69500.00, 47000, 'Carrera Chevrolet',
+     'https://www.webmotors.com.br/comprar/chevrolet/onix/1', NOW() - INTERVAL '7 days', NOW() - INTERVAL '7 days', NOW(),
+     'ACTIVE', NULL, FALSE, '{"fipePercent": 97, "color": "VERMELHO"}'),
+    -- Vendidos recentemente
+    ('c0000000-0000-0000-0000-000000000001', 'webmotors', 'SOLD-CIV-01', 'HONDA', 'CIVIC', 'HONDA CIVIC', 'HONDA CIVIC', 2021,
+     '2.0 16V FLEXONE EXL 4P CVT', '2.0', 'AUTOMATICO', 'SP', 'São Paulo', 118000.00, 55000, 'Collection Motors',
+     NULL, NOW() - INTERVAL '20 days', NOW() - INTERVAL '20 days', NOW() - INTERVAL '9 days',
+     'SOLD', NOW() - INTERVAL '9 days', FALSE, '{"fipePercent": 100, "color": "PRATA"}'),
+    ('c0000000-0000-0000-0000-000000000002', 'webmotors', 'SOLD-ONX-01', 'CHEVROLET', 'ONIX', 'CHEVROLET ONIX', 'CHEVROLET ONIX', 2021,
+     '1.0 FLEX LT MANUAL', '1.0', 'MANUAL', 'SP', 'Campinas', 71000.00, 42000, 'Carrera Chevrolet',
+     NULL, NOW() - INTERVAL '25 days', NOW() - INTERVAL '25 days', NOW() - INTERVAL '14 days',
+     'SOLD', NOW() - INTERVAL '14 days', FALSE, '{"fipePercent": 98, "color": "BRANCO"}');
+
+
+-- 7. HISTÓRICO DE PREÇO
+--    Todo anúncio tem o preço inicial. ~1/3 teve uma redução de 5% na metade do pátio.
+CREATE TEMP TABLE seed_reduced AS
+SELECT id, price, first_seen_at,
+       first_seen_at + (COALESCE(sold_at, NOW()) - first_seen_at) / 2 AS reduced_at
+  FROM listings
+ WHERE abs(hashtext(external_id)) % 3 = 0
+   AND COALESCE(sold_at, NOW()) > first_seen_at;
+
+INSERT INTO listing_price_history (listing_id, price, observed_at)
+SELECT l.id,
+       CASE WHEN r.id IS NULL THEN l.price ELSE ROUND(l.price * 1.05, 2) END,
+       l.first_seen_at
+  FROM listings l
+  LEFT JOIN seed_reduced r ON r.id = l.id;
+
+INSERT INTO listing_price_history (listing_id, price, observed_at)
+SELECT id, price, reduced_at FROM seed_reduced;
+
+
+-- ============================================================
+-- RESUMO DO SEED
+-- ============================================================
+-- Usuários: admin@girorapido.com (ADMIN) / user@girorapido.com (USER) — senha: admin1234
+--
+-- Dados:
+--   - ~3.500 anúncios ACTIVE em 5 UFs (SP, RJ, MG, BA, CE), anos 2017–2023, várias cidades
+--   - ~8.000 anúncios SOLD nos últimos 30 dias + 2 SOLD antigos por modelo/UF (fora da janela)
+--   - 1 em cada 5 sem published_at (início do pátio = first_seen_at)
+--   - Casos-limite: ghost, NAO_CLASSIFICADO, sem ano, sem cidade
+--   - Histórico de preço: preço inicial para todos; ~1/3 com redução de 5%
+--   - Catálogo vehicle_models com os modelos do seed
+--
+-- model_market_metrics é calculado pelo worker (GiroEngineJob) após subir.

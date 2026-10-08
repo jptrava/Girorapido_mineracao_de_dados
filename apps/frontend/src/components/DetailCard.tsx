@@ -1,13 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
-import type { PeriodType, RankingDetail } from '../types';
+import type { PeriodType, RankingDetail, RankingRowKey } from '../types';
 import { getRankingDetail } from '../services/api';
+import { rowLabel } from '../utils/matrixUtils';
 import MetricCards from './MetricCards';
 
 interface DetailModalProps {
   region: string;
+  /** Cidade do filtro atual; vazio = UF inteira. */
+  city: string;
   period: PeriodType;
-  model: string;
+  row: RankingRowKey;
   onClose: () => void;
 }
 
@@ -26,7 +29,11 @@ function formatMileage(km: number | null | undefined): string {
   return km.toLocaleString('pt-BR') + ' km';
 }
 
-export default function DetailModal({ region, period, model, onClose }: DetailModalProps) {
+function formatDays(value: number | null | undefined): string {
+  return value == null ? '—' : `${Math.round(value)} dias`;
+}
+
+export default function DetailModal({ region, city, period, row, onClose }: DetailModalProps) {
   const [detail, setDetail] = useState<RankingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -35,14 +42,14 @@ export default function DetailModal({ region, period, model, onClose }: DetailMo
     setLoading(true);
     setError('');
     try {
-      const data = await getRankingDetail(region, model, period);
+      const data = await getRankingDetail(region, row, city, period);
       setDetail(data);
     } catch {
       setError('Erro ao carregar detalhes do veículo.');
     } finally {
       setLoading(false);
     }
-  }, [region, model, period]);
+  }, [region, row, city, period]);
 
   useEffect(() => {
     void fetchDetail();
@@ -79,7 +86,7 @@ export default function DetailModal({ region, period, model, onClose }: DetailMo
         <div className="modal__header">
           <div className="modal__title-box">
             <div className="modal__pre-title">
-              <span className="modal__tag-region">Região: {region}</span>
+              <span className="modal__tag-region">Região: {region}{city && ` · ${city}`}</span>
               <span className="modal__tag-type">Mercado Concorrente</span>
             </div>
             <h2 className="modal__title">
@@ -100,7 +107,7 @@ export default function DetailModal({ region, period, model, onClose }: DetailMo
                   <circle cx="17" cy="17" r="2" />
                 </svg>
               </span>
-              {model}
+              {rowLabel(row)}
             </h2>
           </div>
           <motion.button
@@ -132,18 +139,55 @@ export default function DetailModal({ region, period, model, onClose }: DetailMo
             <>
               <MetricCards detail={detail} />
 
+              {detail.otherYears.length > 0 && (
+                <>
+                  <div className="modal__section-header">
+                    <h3 className="modal__section-title">Comparativo de Anos</h3>
+                    <p className="modal__section-sub">
+                      {row.vehicleYear ? 'Outros anos' : 'Anos'} de {row.normalizedModel} no mesmo mercado e período
+                    </p>
+                  </div>
+                  <div className="table-container">
+                    <table className="table detail-table">
+                      <thead>
+                        <tr>
+                          <th>Ano</th>
+                          <th>Preço Mediano</th>
+                          <th>Giro (mediana)</th>
+                          <th>Vendas</th>
+                          <th>Estoque</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detail.otherYears.map((y) => (
+                          <tr key={y.vehicleYear} style={{ cursor: 'default' }}>
+                            <td><span className="year-badge">{y.vehicleYear}</span></td>
+                            <td><span className="price-value">{formatCurrency(y.medianPriceActive)}</span></td>
+                            <td>{formatDays(y.medianDaysOnLot)}</td>
+                            <td>{y.soldCount}</td>
+                            <td>{y.activeCount}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
               <div className="modal__section-header">
                 <h3 className="modal__section-title">
-                  Ofertas Concorrentes na Região ({detail.listings?.length ?? 0})
+                  Ofertas Concorrentes ({detail.listings.length < detail.listingsTotal
+                    ? `mostrando ${detail.listings.length} de ${detail.listingsTotal}`
+                    : detail.listingsTotal})
                 </h3>
                 <p className="modal__section-sub">
-                  Veículos semelhantes anunciados por outras lojas e concessionárias
+                  Anúncios ativos de outras lojas e concessionárias, do mais barato ao mais caro
                 </p>
               </div>
 
-              {!detail.listings || detail.listings.length === 0 ? (
+              {detail.listings.length === 0 ? (
                 <div className="empty-state" style={{ padding: '30px 0' }}>
-                  <p className="empty-state__text">Nenhuma oferta concorrente encontrada para este modelo.</p>
+                  <p className="empty-state__text">Nenhum anúncio ativo desta linha no momento.</p>
                 </div>
               ) : (
                 <div className="table-container">
@@ -152,8 +196,10 @@ export default function DetailModal({ region, period, model, onClose }: DetailMo
                       <tr>
                         <th>Loja / Revenda</th>
                         <th>Preço Anunciado</th>
-                        <th>Ano / Modelo</th>
+                        <th>Ano / Versão</th>
                         <th>Quilometragem</th>
+                        <th>Cidade</th>
+                        <th>Anunciado há</th>
                         <th>Anúncio</th>
                       </tr>
                     </thead>
@@ -163,7 +209,7 @@ export default function DetailModal({ region, period, model, onClose }: DetailMo
                           <td>
                             <div className="dealer-name">
                               <span className="dealer-icon">🏪</span>
-                              <span>{listing.store}</span>
+                              <span>{listing.store ?? '—'}</span>
                             </div>
                           </td>
                           <td>
@@ -172,19 +218,28 @@ export default function DetailModal({ region, period, model, onClose }: DetailMo
                             </span>
                           </td>
                           <td>
-                            <span className="year-badge">{listing.vehicleYear}</span>
+                            <span className="year-badge">{listing.vehicleYear ?? '—'}</span>
+                            {listing.version && (
+                              <div className="modal__section-sub" title={listing.transmission ?? undefined}>
+                                {listing.version}
+                              </div>
+                            )}
                           </td>
                           <td>{formatMileage(listing.mileage)}</td>
+                          <td>{listing.city ?? '—'}</td>
+                          <td>{formatDays(listing.daysOnLot)}</td>
                           <td>
-                            <a
-                              href={listing.originalUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="link-btn"
-                              title="Ver anúncio original da loja"
-                            >
-                              Ver oferta ↗
-                            </a>
+                            {listing.originalUrl ? (
+                              <a
+                                href={listing.originalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="link-btn"
+                                title="Ver anúncio original da loja"
+                              >
+                                Ver oferta ↗
+                              </a>
+                            ) : '—'}
                           </td>
                         </tr>
                       ))}
