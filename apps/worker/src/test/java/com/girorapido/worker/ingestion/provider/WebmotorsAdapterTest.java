@@ -42,7 +42,7 @@ class WebmotorsAdapterTest {
         assertThat(c.rawModel()).isEqualTo("JEEP COMPASS");
         assertThat(c.vehicleYear()).isEqualTo(2023);
         assertThat(c.engine()).isEqualTo("1.3");
-        assertThat(c.transmission()).isEqualTo("Automática");
+        assertThat(c.transmission()).isEqualTo("AUTOMATICO");
         assertThat(c.state()).isEqualTo("SP");
         assertThat(c.city()).isEqualTo("São Paulo");
         assertThat(c.price()).isEqualByComparingTo(new BigDecimal("152000"));
@@ -50,6 +50,53 @@ class WebmotorsAdapterTest {
         assertThat(c.store()).isEqualTo("Dahruj Jeep");
         assertThat(c.originalUrl()).isEqualTo("https://www.webmotors.com.br/comprar/jeep/compass/1");
         assertThat(c.publishedAt()).isEqualTo(Instant.parse("2026-09-20T10:00:00Z"));
+    }
+
+    @Test
+    @DisplayName("odometer = 0 ou negativo vira null (placeholder de km ausente)")
+    void odometerZeroOrNegative_isNull() {
+        String payloadZero = PAYLOAD.replace("\"odometer\": 25000", "\"odometer\": 0");
+        String payloadNeg = PAYLOAD.replace("\"odometer\": 25000", "\"odometer\": -50");
+
+        assertThat(adapter.toCanonical(payloadZero, 1).mileage()).isNull();
+        assertThat(adapter.toCanonical(payloadNeg, 1).mileage()).isNull();
+    }
+
+    @Test
+    @DisplayName("transmission: vocabulário fechado (AUTOMATICO/MANUAL); não-reconhecido vai para attributes.transmissionRaw")
+    void transmission_vocabularyAndFallback() {
+        String payloadManual = PAYLOAD.replace("\"transmission\": \"Automática\"", "\"transmission\": \"Manual\"");
+        assertThat(adapter.toCanonical(payloadManual, 1).transmission()).isEqualTo("MANUAL");
+
+        String payloadCvt = PAYLOAD.replace("\"transmission\": \"Automática\"", "\"transmission\": \"CVT\"");
+        assertThat(adapter.toCanonical(payloadCvt, 1).transmission()).isEqualTo("AUTOMATICO");
+
+        String payloadExotic = PAYLOAD.replace("\"transmission\": \"Automática\"", "\"transmission\": \"Sequencial\"");
+        CanonicalListing exotic = adapter.toCanonical(payloadExotic, 1);
+        assertThat(exotic.transmission()).isNull();
+        assertThat(exotic.attributes()).containsEntry("transmissionRaw", "Sequencial");
+    }
+
+    @Test
+    @DisplayName("yearModel fora da faixa [1950, anoAtual + 1] vira null")
+    void invalidYearModel_isNull() {
+        String payloadAntigo = PAYLOAD.replace("\"yearModel\": 2023", "\"yearModel\": 1940");
+        String payloadFuturo = PAYLOAD.replace("\"yearModel\": 2023", "\"yearModel\": 2099");
+
+        assertThat(adapter.toCanonical(payloadAntigo, 1).vehicleYear()).isNull();
+        assertThat(adapter.toCanonical(payloadFuturo, 1).vehicleYear()).isNull();
+    }
+
+    @Test
+    @DisplayName("publishedAt no futuro ou anterior a 2000 vira null")
+    void publishedAtOutOfRange_isNull() {
+        // Visto em 2026-10-06, publicado em 2026-10-10 (> seenAt + 1d)
+        String payloadFuturo = PAYLOAD.replace("2026-09-20T10:00:00.000Z", "2026-10-10T10:00:00.000Z");
+        assertThat(adapter.toCanonical(payloadFuturo, 1).publishedAt()).isNull();
+
+        // Publicado antes do ano 2000
+        String payloadAntigo = PAYLOAD.replace("2026-09-20T10:00:00.000Z", "1999-12-31T23:59:59.000Z");
+        assertThat(adapter.toCanonical(payloadAntigo, 1).publishedAt()).isNull();
     }
 
     @Test
@@ -110,7 +157,7 @@ class WebmotorsAdapterTest {
     }
 
     @Test
-    @DisplayName("publishedAt inválido vira null (não rejeita o anúncio)")
+    @DisplayName("publishedAt com formato inválido vira null (não rejeita o anúncio)")
     void invalidPublishedAt_isNull() {
         String payload = PAYLOAD.replace("2026-09-20T10:00:00.000Z", "ontem");
 

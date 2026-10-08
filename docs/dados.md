@@ -1,14 +1,14 @@
 # Dados — Plano de Reestruturação
 
-> **Status:** Partes 1, 2 e 4 implementadas e verificadas com a stack no ar (06/10/2026); Parte 3 é guia para o dev de dados (adapter Webmotors no escopo mínimo); Parte 5 é banco de ideias.
-> **Data:** 06/10/2026
+> **Status:** Partes 1, 2, 3 e 4 implementadas (08/10/2026); Parte 5 é banco de ideias.
+> **Data:** 06/10/2026 (atualizado em 08/10/2026)
 > **Regra:** nada é implementado antes de todas as partes estarem aprovadas.
 
 | Parte | Tema | Status |
 |---|---|---|
 | [1](#parte-1--migrations-e-modelagem-do-banco) | Migrations e modelagem do banco | Implementada (1.9) |
 | [2](#parte-2--arquitetura-do-worker) | Arquitetura do worker (multi-provedor), regras de ingestão e cálculo de métricas | Implementada (2.15) |
-| [3](#parte-3--limpeza-do-payload-webmotors) | Limpeza do payload Webmotors | Sugestão para o dev de dados |
+| [3](#parte-3--limpeza-do-payload-webmotors) | Limpeza do payload Webmotors | Implementada (3.7) |
 | [4](#parte-4--alinhamento-e-otimização-do-backend) | Alinhamento e otimização do backend e frontend | Implementada (4.8) |
 | [5](#parte-5--brainstorming-dados-em-decisões-do-lojista) | Brainstorming: dados em decisões do lojista | Ideias para o time avaliar |
 
@@ -958,11 +958,14 @@ E no Redis: `XRANGE girorapido:events:dlq - +` — agrupar os motivos de rejeiç
 
 ## 3.7 Resumo das decisões do dev
 
-| Seção | Decisão | Recomendação inicial |
+**Status:** Implementado em 08/10/2026 no `WebmotorsAdapter.java` e coberto por testes em `WebmotorsAdapterTest.java`.
+
+| Seção | Decisão | Implementação Adotada |
 |---|---|---|
-| 3.2 | `odometer = 0` | Tratar como `null` |
-| 3.2 | Câmbio fora do vocabulário | `null` + original em `attributes`; ampliar o vocabulário pelo resultado de 3.6 |
-| 3.2 | Faixas válidas de `vehicleYear` e `publishedAt` | `[1950, ano atual + 1]`; `publishedAt` entre 2000 e `observedAt` + 1 dia |
+| 3.2 | `odometer = 0` ou negativo | Tratado como `null` (placeholder de ausência de km no portal). |
+| 3.2 | Câmbio fora do vocabulário | Vocabulário canônico `AUTOMATICO` / `MANUAL`; valor não-reconhecido vira `null` e é preservado em `attributes.transmissionRaw`. |
+| 3.2 | Faixas válidas de `vehicleYear` | Validado na faixa `[1950, anoAtual + 1]`; valores fora viram `null` com log warn. |
+| 3.2 | Faixas válidas de `publishedAt` | Validado entre o ano 2000 e no máximo `observedAt + 1 dia`; valores fora viram `null` com log warn. |
 
 ---
 
