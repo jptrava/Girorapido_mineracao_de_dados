@@ -1,7 +1,7 @@
 package com.girorapido.api.ranking.dto;
 
+/** Janela móvel das métricas de giro, calculadas pelo Worker a partir de {@code sold_at}. */
 public enum PeriodType {
-    CURRENT,
-    THIS_WEEK,
-    THIS_MONTH
+    LAST_30_DAYS,
+    LAST_7_DAYS
 }

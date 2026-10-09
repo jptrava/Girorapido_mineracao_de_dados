@@ -17,7 +17,7 @@ async function main() {
     console.log("\n══════════════════════════════════════════════════════════════");
     console.log("                    RESUMO DA EXECUÇÃO                        ");
     console.log("══════════════════════════════════════════════════════════════");
-    console.log(` Modo:                   ${summary.dryRun ? "🔍 SIMULAÇÃO (DRY-RUN - sem gravação no banco)" : "💾 PRODUÇÃO (banco atualizado)"}`);
+    console.log(` Modo:                   ${summary.dryRun ? "🔍 SIMULAÇÃO (DRY-RUN - nenhum evento publicado)" : "📨 PRODUÇÃO (eventos publicados no Redis Stream)"}`);
     console.log(` Total Verificados:      ${summary.total}`);
     console.log(` ✅ Confirmados Ativos:   ${summary.active}`);
     console.log(` 🛒 Marcados como SOLD:   ${summary.sold}`);

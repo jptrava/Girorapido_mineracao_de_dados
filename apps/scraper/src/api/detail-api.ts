@@ -109,9 +109,9 @@ export async function fetchPublishedDates(
         log.warn(`Erro ao buscar detalhe do anúncio ${id}`, {
           error: err.message,
         });
-        // Em caso de erro, salvar como null no cache para não retentar
+        // Erro não vai para o cache: a próxima coleta tenta de novo e o worker
+        // preenche published_at quando a data chegar (docs/dados.md, seção 2.8).
         result.set(id, null);
-        cache[id] = null;
         errors++;
         completed++;
       }

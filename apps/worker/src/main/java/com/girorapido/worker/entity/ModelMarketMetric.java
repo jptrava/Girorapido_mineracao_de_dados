@@ -8,6 +8,7 @@ import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+/** Read model do dashboard (definições em docs/dados.md, seção 1.5). Escrito em SQL pelo GiroEngineJob. */
 @Entity
 @Table(name = "model_market_metrics")
 public class ModelMarketMetric {
@@ -15,37 +16,57 @@ public class ModelMarketMetric {
     @EmbeddedId
     private ModelMarketMetricId id;
 
-    @Column(name = "average_days_on_lot", precision = 10, scale = 2)
-    private BigDecimal averageDaysOnLot;
+    @Column(nullable = false, length = 100)
+    private String brand;
 
-    @Column(name = "active_listings_count", nullable = false)
-    private Integer activeListingsCount;
+    @Column(name = "active_count", nullable = false)
+    private Integer activeCount;
 
-    @Column(name = "sold_last_7_days", nullable = false)
-    private Integer soldLast7Days;
+    @Column(name = "new_count", nullable = false)
+    private Integer newCount;
 
-    @Column(name = "sold_last_30_days", nullable = false)
-    private Integer soldLast30Days;
+    @Column(name = "sold_count", nullable = false)
+    private Integer soldCount;
 
-    @Column(name = "ranking_score", precision = 12, scale = 4)
+    @Column(name = "avg_days_on_lot", precision = 10, scale = 2)
+    private BigDecimal avgDaysOnLot;
+
+    @Column(name = "median_days_on_lot", precision = 10, scale = 2)
+    private BigDecimal medianDaysOnLot;
+
+    @Column(name = "median_stock_age_days", precision = 10, scale = 2)
+    private BigDecimal medianStockAgeDays;
+
+    @Column(name = "avg_price_active", precision = 12, scale = 2)
+    private BigDecimal avgPriceActive;
+
+    @Column(name = "median_price_active", precision = 12, scale = 2)
+    private BigDecimal medianPriceActive;
+
+    @Column(name = "avg_price_sold", precision = 12, scale = 2)
+    private BigDecimal avgPriceSold;
+
+    @Column(name = "median_price_sold", precision = 12, scale = 2)
+    private BigDecimal medianPriceSold;
+
+    @Column(name = "ranking_score", nullable = false, precision = 12, scale = 4)
     private BigDecimal rankingScore;
-
-    @Column(name = "sample_size")
-    private Integer sampleSize;
-
-    @Column(name = "avg_price", precision = 12, scale = 2)
-    private BigDecimal avgPrice;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
     public ModelMarketMetricId getId()        { return id; }
-    public BigDecimal getAverageDaysOnLot()   { return averageDaysOnLot; }
-    public Integer getActiveListingsCount()   { return activeListingsCount; }
-    public Integer getSoldLast7Days()         { return soldLast7Days; }
-    public Integer getSoldLast30Days()        { return soldLast30Days; }
+    public String getBrand()                  { return brand; }
+    public Integer getActiveCount()           { return activeCount; }
+    public Integer getNewCount()              { return newCount; }
+    public Integer getSoldCount()             { return soldCount; }
+    public BigDecimal getAvgDaysOnLot()       { return avgDaysOnLot; }
+    public BigDecimal getMedianDaysOnLot()    { return medianDaysOnLot; }
+    public BigDecimal getMedianStockAgeDays() { return medianStockAgeDays; }
+    public BigDecimal getAvgPriceActive()     { return avgPriceActive; }
+    public BigDecimal getMedianPriceActive()  { return medianPriceActive; }
+    public BigDecimal getAvgPriceSold()       { return avgPriceSold; }
+    public BigDecimal getMedianPriceSold()    { return medianPriceSold; }
     public BigDecimal getRankingScore()       { return rankingScore; }
-    public Integer getSampleSize()            { return sampleSize; }
-    public BigDecimal getAvgPrice()           { return avgPrice; }
     public Instant getUpdatedAt()             { return updatedAt; }
 }

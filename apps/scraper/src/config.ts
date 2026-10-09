@@ -16,7 +16,6 @@ const DEFAULTS: ScraperInput = {
   fetchDetailForPublishedAt: true,
   detailConcurrency: 3,
   detailDelayMs: 500,
-  backendUrl: null,
   redisUrl: null,
   redisStreamKey: "girorapido:events",
   proxyUrls: [],
@@ -50,9 +49,6 @@ export async function loadConfig(
   };
 
   // Sobrescrever com variáveis de ambiente se definidas
-  if (process.env.BACKEND_URL) {
-    config.backendUrl = process.env.BACKEND_URL;
-  }
   if (process.env.REDIS_URL) {
     config.redisUrl = process.env.REDIS_URL;
   }

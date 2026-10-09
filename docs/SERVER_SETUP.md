@@ -1,0 +1,256 @@
+# 🚀 GiroRápido — Guia Completo de Execução e Deploy no Servidor
+
+Este documento é o guia definitivo passo a passo para inicializar, operar e monitorar o **GiroRápido** em um servidor Linux (ex: Ubuntu, Debian).
+
+O sistema é construído de forma desacoplada e conteinerizada. Cada serviço possui seu ciclo de vida independente e pode ser inicializado, validado e reiniciado individualmente.
+
+---
+
+## 📑 Sumário
+
+1. [Visão Geral dos Componentes e Portas](#1-visão-geral-dos-componentes-e-portas)
+2. [Pré-requisitos do Servidor](#2-pré-requisitos-do-servidor)
+3. [Instalação e Configuração Inicial](#3-instalação-e-configuração-inicial)
+4. [Subindo a Stack](#4-subindo-a-stack)
+5. [Rotinas de Coleta e Verificação de Anúncios](#5-rotinas-de-coleta-e-verificação-de-anúncios)
+6. [Agendamento Automático via Cron](#6-agendamento-automático-via-cron)
+7. [Verificação de Saúde e Diagnóstico](#7-verificação-de-saúde-e-diagnóstico)
+8. [Configuração de Domínio e HTTPS (Opcional)](#8-configuração-de-domínio-e-https-opcional)
+9. [Resolução de Problemas (Troubleshooting)](#9-resolução-de-problemas-troubleshooting)
+
+---
+
+## 1. Visão Geral dos Componentes e Portas
+
+O sistema roda em containers Docker isolados comunicando-se através da rede interna `giro-internal`:
+
+Serviços do `infrastructure/docker-compose.prod.yml` (cada app tem `Dockerfile` e `.env` na própria pasta em `apps/`):
+
+| Componente | Serviço no compose | Tecnologia | Porta Exposta | Descrição |
+| :--- | :--- | :--- | :--- | :--- |
+| **Infra: Banco** | `postgres` | PostgreSQL 16 | Interna (5432) | Banco relacional onde residem os anúncios e métricas. |
+| **Infra: Fila** | `redis` | Redis 7 | Interna (6379) | Buffer de eventos via Redis Stream (`girorapido:events`). |
+| **Backend API** | `backend` | Java 21 + Spring Boot 3 | `127.0.0.1:8080` (só no host; público via Nginx do frontend) | API REST (Auth JWT, métricas e ranking) + Migrations Flyway. |
+| **Worker** | `worker` | Java 21 + Spring Boot 3 | Nenhuma (background) | Consome a fila Redis, normaliza veículos e roda jobs de liquidez. |
+| **Frontend** | `frontend` | React 19 + Vite + Nginx | `80` (host) | Landing page (`/`), cadastro (`/criar-conta`) e dashboard do lojista (`/dashboard`). |
+| **Scraper** | `scraper` | Node.js 20 + TypeScript | Sob demanda / Cron | Coleta anúncios da Webmotors e publica no Redis. |
+| **Verificador**| `scraper` | Node.js 20 + TypeScript | Sob demanda / Cron | Checa se anúncios ativos continuam no ar ou se foram vendidos. |
+
+---
+
+## 2. Pré-requisitos do Servidor
+
+Para rodar a stack no servidor, são necessários apenas **Docker** e **Docker Compose (v2)**.
+
+### Se o Docker ainda não estiver instalado no seu servidor:
+
+```bash
+# 1. Instalar Docker Engine
+curl -fsSL https://get.docker.com | sudo sh
+
+# 2. Permitir que seu usuário execute o docker sem 'sudo'
+sudo usermod -aG docker $USER
+
+# 3. Aplicar o novo grupo (ou faça logout e login novamente no SSH)
+newgrp docker
+
+# 4. Validar se o Docker e o Compose estão funcionando:
+docker --version
+docker compose version
+```
+
+---
+
+## 3. Instalação e Configuração Inicial
+
+### Passo 3.1: Acessar a pasta do repositório
+No seu servidor, navegue até o diretório onde o projeto está clonado:
+```bash
+cd /caminho/para/GiroRapido
+```
+
+### Passo 3.2: Configurar o `.env` de cada app
+Não existe `.env` na raiz nem em `infrastructure/`: cada app lê o próprio arquivo via `env_file`.
+```bash
+for app in backend worker scraper; do cp apps/$app/.env.example apps/$app/.env; done
+```
+
+> ⚠️ **IMPORTANTE: troque os valores de dev:**
+> - `SPRING_DATASOURCE_URL` (backend e worker) e `DATABASE_URL` (scraper): use a senha real do Postgres na connection string.
+> - Hosts dentro da rede do compose: `postgres` e `redis` (não `localhost`) em `SPRING_DATASOURCE_URL`, `DATABASE_URL` e `REDIS_URL` (worker e scraper).
+> - `SPRING_JWT_SECRET` (backend): chave aleatória de pelo menos 32 caracteres.
+> - O frontend de produção não usa `.env`: o Nginx faz o proxy para o backend.
+
+---
+
+## 4. Subindo a Stack
+
+```bash
+# Primeira subida: a senha inicializa o volume do Postgres (mesma das connection strings).
+POSTGRES_PASSWORD='...' docker compose -f infrastructure/docker-compose.prod.yml up -d --build
+```
+- Com o volume já criado, a variável não é mais lida; os demais comandos rodam sem ela.
+- O compose garante a ordem: Postgres/Redis healthy → Backend (aplica as migrations do Flyway) healthy → Worker e Frontend.
+- **Acesso Web:** `http://IP_DO_SERVIDOR`. Swagger em `http://IP_DO_SERVIDOR/swagger-ui.html` (proxy do Nginx).
+- Atualizar um serviço após `git pull`: `docker compose -f infrastructure/docker-compose.prod.yml up -d --build backend` (ou `worker`, `frontend`).
+- Parar: `docker compose -f infrastructure/docker-compose.prod.yml stop` (ou `stop <serviço>`). `down -v` **apaga os dados do banco**.
+
+---
+
+## 5. Rotinas de Coleta e Verificação de Anúncios
+
+Diferente do Backend e do Worker (que ficam ligados 24 horas por dia), o **Scraper** e o **Verificador de Status** são processos sob demanda: executam a tarefa e terminam. Por isso o serviço `scraper` fica no profile `scraper` e não sobe no `up`.
+
+```bash
+# Coleta (publica no Redis Stream):
+docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
+# Simulação (não publica):
+docker compose -f infrastructure/docker-compose.prod.yml run --rm -e DRY_RUN=true scraper
+
+# Verificador de status (lê os ativos no banco e publica listing.alive / listing.removed no Redis Stream;
+# quem marca SOLD é o worker):
+docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
+# Simulação (não publica eventos):
+docker compose -f infrastructure/docker-compose.prod.yml run --rm -e DRY_RUN=true scraper dist/checker/index.js
+```
+
+---
+
+## 6. Agendamento Automático via Cron
+
+```bash
+crontab -e
+```
+
+Substitua `/caminho/para/GiroRapido` pelo caminho real:
+
+```cron
+# ── GiroRápido: Rotinas Periódicas de Mercado ─────────────────
+
+# 1. Coletar novos anúncios a cada 6 horas
+0 */6 * * * cd /caminho/para/GiroRapido && docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper >> scraper.log 2>&1
+
+# 2. Verificar anúncios vendidos diariamente às 03:00
+0 3 * * * cd /caminho/para/GiroRapido && docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js >> checker.log 2>&1
+```
+
+
+---
+
+## 7. Verificação de Saúde e Diagnóstico
+
+```bash
+# Status e saúde dos containers
+docker compose -f infrastructure/docker-compose.prod.yml ps
+
+# Logs
+docker compose -f infrastructure/docker-compose.prod.yml logs -f --tail 100 backend
+docker compose -f infrastructure/docker-compose.prod.yml logs -f --tail 100 worker
+
+# Saúde da API
+curl -i http://localhost:8080/auth/health
+
+# Mensagens na fila
+docker compose -f infrastructure/docker-compose.prod.yml exec redis redis-cli XLEN girorapido:events
+
+# Últimos anúncios
+docker compose -f infrastructure/docker-compose.prod.yml exec postgres psql -U postgres -d girorapido_db -c "
+SELECT external_id, portal, normalized_model, price, status, first_seen_at, last_seen_at
+FROM listings
+ORDER BY first_seen_at DESC LIMIT 5;
+"
+```
+
+---
+
+## 8. Configuração de Domínio e HTTPS (Opcional)
+
+Se você já possui um domínio apontado para o IP do seu servidor (ex: `app.seudominio.com.br`), recomendamos utilizar o **Nginx** no host como Proxy Reverso com certificado SSL gratuito via **Certbot (Let's Encrypt)**.
+
+O Nginx do host vai ocupar as portas 80/443, então o container do frontend precisa sair da 80. Em `infrastructure/docker-compose.prod.yml`, troque o mapeamento do serviço `frontend` e recrie o container:
+
+```yaml
+  frontend:
+    ports:
+      - "127.0.0.1:8081:80"
+```
+```bash
+docker compose -f infrastructure/docker-compose.prod.yml up -d frontend
+```
+
+O Nginx do container já faz o proxy de `/auth`, `/ranking` e `/swagger-ui` para o backend; o do host só precisa repassar tudo para ele.
+
+### Instalar Nginx e Certbot no Host:
+```bash
+sudo apt update
+sudo apt install -y nginx certbot python3-certbot-nginx
+```
+
+### Criar configuração do domínio (`/etc/nginx/sites-available/girorapido`):
+```nginx
+server {
+    server_name app.seudominio.com.br;
+
+    # Frontend + API (o Nginx do container roteia /auth, /ranking e /swagger-ui para o backend)
+    location / {
+        proxy_pass http://127.0.0.1:8081;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+### Ativar o site e gerar o certificado SSL:
+```bash
+sudo ln -s /etc/nginx/sites-available/girorapido /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl reload nginx
+sudo certbot --nginx -d app.seudominio.com.br
+```
+
+---
+
+## 9. Resolução de Problemas (Troubleshooting)
+
+### 1. Erro: `permission denied while trying to connect to the Docker daemon socket`
+- **Causa:** O usuário do Linux não tem permissão para rodar Docker sem `sudo`.
+- **Solução:**
+  ```bash
+  sudo usermod -aG docker $USER
+  newgrp docker
+  ```
+
+### 2. Erro: Porta 80 ou 8080 já em uso (`bind: address already in use`)
+- **Causa:** Outro serviço (ex: Apache ou Nginx do host) está ouvindo na mesma porta.
+- **Solução:**
+  Descubra o processo que está usando a porta:
+  ```bash
+  sudo ss -tulpn | grep ':80 '
+  ```
+  Se for o Apache do sistema: `sudo systemctl stop apache2 && sudo systemctl disable apache2`
+  Ou altere o mapeamento de porta do serviço em `infrastructure/docker-compose.prod.yml`.
+
+### 3. O Worker não processa anúncios
+- **Verificação:** Verifique se o Redis está online e se o consumer group foi registrado:
+  ```bash
+  docker compose -f infrastructure/docker-compose.prod.yml logs --tail 50 worker
+  docker compose -f infrastructure/docker-compose.prod.yml exec redis redis-cli XINFO GROUPS girorapido:events
+  ```
+
+### 4. Backend não fica `healthy` (worker e frontend não sobem)
+- **Verificação:** `docker compose -f infrastructure/docker-compose.prod.yml logs --tail 100 backend`
+- `Validate failed: Migrations have failed validation` / `checksum mismatch`: uma migration já aplicada foi editada. Restaure o arquivo original e coloque a mudança numa nova `V{n}__*.sql`.
+- `Schema-validation: missing column/table`: migration nova não foi aplicada ou a entidade JPA diverge do schema.
+
+### 5. Anúncios não são salvos como vendidos
+- **Verificação:** Rode o verificador de status e confira os logs:
+  ```bash
+  docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
+  ```
+  Certifique-se de que há anúncios com status `ACTIVE` no banco de dados para serem testados.
+
+---
+
+**GiroRápido — Inteligência de Liquidez Automotiva**

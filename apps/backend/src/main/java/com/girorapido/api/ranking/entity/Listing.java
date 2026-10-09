@@ -25,11 +25,37 @@ public class Listing {
     @Column(nullable = false, precision = 12, scale = 2)
     private BigDecimal price;
 
-    @Column(nullable = false, length = 255)
-    private String location;
+    /** UF do anunciante (ex: "SP"). */
+    @Column(nullable = false, length = 2)
+    private String state;
 
     @Column(length = 100)
     private String city;
+
+    /** Marca canônica do catálogo; null se não classificado. */
+    @Column(length = 100)
+    private String brand;
+
+    /** Modelo canônico do catálogo; null se não classificado. */
+    @Column(length = 255)
+    private String model;
+
+    @Column(name = "raw_model", length = 255)
+    private String rawModel;
+
+    @Column(length = 255)
+    private String version;
+
+    /** Cilindrada extraída da versão (ex: "1.0") ou "ELETRICO"; null se desconhecida. */
+    @Column(length = 20)
+    private String engine;
+
+    /** Data de publicação no portal; pode faltar. Início do pátio = COALESCE(publishedAt, firstSeenAt). */
+    @Column(name = "published_at")
+    private Instant publishedAt;
+
+    @Column(length = 30)
+    private String transmission;
 
     @Column(length = 255)
     private String store;
@@ -81,12 +107,40 @@ public class Listing {
         return price;
     }
 
-    public String getLocation() {
-        return location;
+    public String getState() {
+        return state;
     }
 
     public String getCity() {
         return city;
+    }
+
+    public String getBrand() {
+        return brand;
+    }
+
+    public String getModel() {
+        return model;
+    }
+
+    public String getRawModel() {
+        return rawModel;
+    }
+
+    public String getVersion() {
+        return version;
+    }
+
+    public String getEngine() {
+        return engine;
+    }
+
+    public Instant getPublishedAt() {
+        return publishedAt;
+    }
+
+    public String getTransmission() {
+        return transmission;
     }
 
     public String getStore() {

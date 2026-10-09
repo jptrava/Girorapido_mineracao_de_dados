@@ -1,27 +1,33 @@
 # ============================================================
-# docker-compose.prod.yml — Stack de Produção Completa
-# Sobe: Postgres 16, Redis 7, Backend API, Worker, Scraper,
-#        Frontend (Nginx).
+# docker-compose.prod.yml — Produção
+# Sobe: Postgres, Redis, Backend, Worker e Frontend (Nginx).
+# Cada app lê o próprio apps/<app>/.env — preencha com os valores de produção
+# (hosts `postgres`/`redis`, senha real na connection string, JWT forte).
 #
-# Uso:
-#   cp infrastructure/.env.example .env   # preencher segredos
-#   docker compose -f infrastructure/docker-compose.prod.yml up -d --build
+# A senha do container Postgres vem do ambiente do shell (não há .env aqui) e
+# precisa ser a mesma das connection strings dos apps. Só é lida na primeira
+# subida (volume vazio); sem ela, essa subida falha no próprio Postgres.
+#   POSTGRES_PASSWORD='...' docker compose -f infrastructure/docker-compose.prod.yml up -d --build
+#
+# Scraper / verificador (execução única, agende via cron):
+#   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
+#   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
 # ============================================================
 
-services:
+# Sem `name:` de propósito: o projeto continua "infrastructure" e os volumes
+# já existentes no servidor (infrastructure_postgres_data) são preservados.
 
-  # ── Infraestrutura ───────────────────────────────────────────
+services:
   postgres:
     image: postgres:16-alpine
-    container_name: girorapido-postgres
     environment:
-      POSTGRES_DB:       "${POSTGRES_DB:-girorapido_db}"
-      POSTGRES_USER:     "${POSTGRES_USER:-postgres}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD obrigatorio}"
+      POSTGRES_DB: girorapido_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-}"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-girorapido_db}"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d girorapido_db"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -31,12 +37,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: girorapido-redis
-    command: >
-      redis-server
-        --appendonly yes
-        --maxmemory ${REDIS_MAX_MEMORY:-256mb}
-        --maxmemory-policy allkeys-lru
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
     volumes:
       - redis_data:/data
     healthcheck:
@@ -48,72 +49,26 @@ services:
     networks:
       - giro-internal
 
-  # ── Backend API (Java / Spring Boot) ─────────────────────────
-  api:
-    build:
-      context: ..
-      dockerfile: infrastructure/Dockerfile.backend
-    image: girorapido-api:latest
-    container_name: girorapido-api
+  # Aplica as migrations (Flyway) — por isso o worker espera ele ficar healthy.
+  # Porta só no loopback do host: o acesso público passa pelo Nginx do frontend.
+  backend:
+    build: ../apps/backend
+    env_file: ../apps/backend/.env
     ports:
-      - "${API_PORT:-8080}:8080"
-    environment:
-      SPRING_PROFILES_ACTIVE: production
-      # Datasource
-      SPRING_DATASOURCE_URL:      "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-girorapido_db}"
-      SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:-postgres}"
-      SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD}"
-      # Redis
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: "6379"
-      # Segurança
-      SPRING_JWT_SECRET:   "${API_SECRET_KEY:?API_SECRET_KEY obrigatorio}"
-      GIRO_API_SECRET_KEY: "${API_SECRET_KEY:?API_SECRET_KEY obrigatorio}"
-      # CORS
-      GIRO_CORS_ALLOWED_ORIGINS: "${FRONTEND_URL:-https://app.girorapido.com.br}"
+      - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8080/auth/health || curl -f http://localhost:8080/actuator/health/liveness || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
     restart: unless-stopped
     networks:
       - giro-internal
       - giro-public
 
-  # ── Worker Unificado (Java / Spring Boot) ─────────────────────
   worker:
-    build:
-      context: ..
-      dockerfile: infrastructure/Dockerfile.worker
-    image: girorapido-worker:latest
-    container_name: girorapido-worker
-    environment:
-      SPRING_PROFILES_ACTIVE: production
-      # Datasource (Worker usa POSTGRES_URL / POSTGRES_USERNAME / POSTGRES_PASSWORD)
-      POSTGRES_URL:               "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-girorapido_db}"
-      POSTGRES_USERNAME:          "${POSTGRES_USER:-postgres}"
-      POSTGRES_PASSWORD:          "${POSTGRES_PASSWORD}"
-      SPRING_DATASOURCE_URL:      "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-girorapido_db}"
-      SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:-postgres}"
-      SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD}"
-      # Redis Stream (consumer group) — nomes batem com apps/worker/src/main/resources/application.properties
-      REDIS_URL:            "redis://redis:6379"
-      REDIS_STREAM_KEY:     "${REDIS_STREAM_KEY:-girorapido:events}"
-      REDIS_CONSUMER_GROUP: "${REDIS_CONSUMER_GROUP:-worker-group}"
-      REDIS_CONSUMER_NAME:  "${REDIS_CONSUMER_NAME:-worker-1}"
-      # Jobs agendados — só GIRO_REMOVAL_INTERVAL_HOURS é lido pelo worker hoje
-      # (app.scraping.removing-interval-hours); o intervalo do GiroEngineJob é
-      # fixo via @Scheduled(cron) no código, não configurável por env var ainda.
-      GIRO_REMOVAL_INTERVAL_HOURS: "${GIRO_REMOVAL_INTERVAL_HOURS:-6}"
+    build: ../apps/worker
+    env_file: ../apps/worker/.env
     depends_on:
-      postgres:
+      backend:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -121,68 +76,39 @@ services:
     networks:
       - giro-internal
 
-  # ── Scraper (Node.js + TypeScript) ───────────────────────────
-  # Publica direto no Redis Stream — não fala com a API (não existe rota de
-  # ingestão HTTP no backend). Nomes de env var batem com apps/scraper/src/config.ts.
-  #
-  # Execução única (não é um daemon): o scraper.ts roda uma raspagem e termina.
-  # Sem um scheduler interno (apps/scraper/src/scheduler.ts ainda não implementado),
-  # portanto NÃO usar "restart: unless-stopped" aqui — isso criaria um loop de
-  # restart infinito martelando a Webmotors sem controle de intervalo. Dispare
-  # este serviço via cron do host, Kubernetes CronJob, ou similar:
-  #   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
+  frontend:
+    build: ../apps/frontend
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - giro-public
+
+  # Execução única — sem restart (evita loop martelando a Webmotors).
   scraper:
-    build:
-      context: ..
-      dockerfile: infrastructure/Dockerfile.scraper
-    image: girorapido-scraper:latest
-    container_name: girorapido-scraper
-    environment:
-      NODE_ENV: production
-      REDIS_URL:        "redis://redis:6379"
-      REDIS_STREAM_KEY: "${REDIS_STREAM_KEY:-girorapido:events}"
-      PROXY_URLS:       "${SCRAPER_PROXY_URLS:-}"
-      # Conexão com PostgreSQL (necessário para o Verificador de Status)
-      DATABASE_URL:     "postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-girorapido_db}"
-      POSTGRES_HOST:    postgres
-      POSTGRES_PORT:    "5432"
-      POSTGRES_DB:      "${POSTGRES_DB:-girorapido_db}"
-      POSTGRES_USER:    "${POSTGRES_USER:-postgres}"
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+    build: ../apps/scraper
+    env_file: ../apps/scraper/.env
+    profiles: ["scraper"]
     volumes:
       - ../apps/scraper/input.json:/app/input.json:ro
     depends_on:
-      redis:
-        condition: service_healthy
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     restart: "no"
     networks:
       - giro-internal
-
-  # ── Frontend (React / Vite → Nginx) ──────────────────────────
-  frontend:
-    build:
-      context: ..
-      dockerfile: infrastructure/Dockerfile.frontend
-    image: girorapido-frontend:latest
-    container_name: girorapido-frontend
-    ports:
-      - "${FRONTEND_PORT:-80}:80"
-    depends_on:
-      - api
-    restart: unless-stopped
-    networks:
-      - giro-public
 
 volumes:
   postgres_data:
   redis_data:
 
 networks:
-  # Rede interna: só os serviços back-end conversam entre si
+  # Só os serviços de back-end conversam entre si
   giro-internal:
-    driver: bridge
-  # Rede pública: apenas api e frontend são expostos
+  # Apenas backend e frontend
   giro-public:
-    driver: bridge
