@@ -967,6 +967,45 @@ E no Redis: `XRANGE girorapido:events:dlq - +` — agrupar os motivos de rejeiç
 | 3.2 | Faixas válidas de `vehicleYear` | Validado na faixa `[1950, anoAtual + 1]`; valores fora viram `null` com log warn. |
 | 3.2 | Faixas válidas de `publishedAt` | Validado entre o ano 2000 e no máximo `observedAt + 1 dia`; valores fora viram `null` com log warn. |
 
+## 3.8 Code review da implementação (commit `7a3468e`)
+
+> Revisão do `WebmotorsAdapter` contra as seções 3.1–3.5 e contra as definições de métrica (1.5, 2.10). Os testes não foram executados na revisão.
+
+**Conformidade com a 3.2:**
+
+| Regra | Implementação | Situação |
+|---|---|---|
+| `odometer` 0/negativo → `null` | `rawMileage <= 0 → null` | OK |
+| Câmbio em vocabulário fechado + `transmissionRaw` | `normalizeTransmission` | OK, mas amplia o vocabulário (A3) |
+| `yearModel` em `[1950, anoAtual + 1]` | `sanitizeVehicleYear` | OK |
+| `publishedAt` entre 2000 e `observedAt + 1d` | `sanitizePublishedAt` | Cumpre a letra; o piso é frouxo (A1) |
+| Preço ≤ 0, UF inválida, sem marca e modelo → DLQ | já existiam | OK, testado |
+| Campo opcional ruim → `null` + log, sem rejeitar | idem | OK |
+
+**Achados:**
+
+| # | Gravidade | Achado | Ação sugerida |
+|---|---|---|---|
+| A1 | Alto | O piso de `publishedAt` em 2000 deixa passar datas irreais (ex.: 2008 em seminovo). `published_at` define `lot_start`, então `days_on_lot`/`stock_age` chegam a milhares de dias. O cap `days_on_lot ≤ 365` e os limites de preço de 1.5 (R$ 3 mil a R$ 2 milhões) **não entraram** no CTE `base` do `GiroEngineJob`. `avg_days_on_lot` e `ranking_score` usam média e não resistem a outlier | Piso realista no adapter (ex.: `observedAt − 2 anos`, ou o que o perfilamento indicar) **e** cap de 365 dias + limites de preço no `base`, com caso no golden dataset |
+| A2 | Médio | Regras escolhidas sem o perfilamento exigido em 3.1 (sem fixtures reais, sem notas de perfil). Os limites de 1950/2000 são os pontos de partida, sem ajuste. A amostra em `apps/scraper/data` é pequena e só tem câmbio "Automática" | Rodar as consultas de 3.6 numa coleta real e registrar os números aqui |
+| A3 | Médio | Vocabulário de câmbio além da doc: `CVT`, `AUT`, `MEC`, `Mecânica` e `*AUTOMATIZAD*`. "Automatizada" é câmbio robotizado; mapeá-lo para `AUTOMATICO` mistura categorias | Mandar `AUTOMATIZAD*` para `transmissionRaw`, ou registrar a decisão em 3.7 |
+| A4 | Baixo | `apply()` faz `putAll` nos `attributes` e só troca `transmission` se o novo valor for não nulo: `transmission` e `transmissionRaw` podem divergir ou ficar velhos entre observações. Sem efeito nas métricas hoje | Limpar `transmissionRaw` quando o câmbio passar a ser reconhecido |
+| A5 | Baixo | `observedAt` vem de `seenAt` do payload, com fallback em `Instant.now()`, porque o adapter não recebe o `observedAt` do envelope (2.4). Em reprocesso o fallback usa um `now()` mais tardio. `Year.now()` e `Instant.now()` dificultam testes de borda | Passar `observedAt` do envelope ao adapter, ou injetar `Clock` |
+| A6 | Baixo | Um `warn` por mensagem: o anúncio com ano ou data inválida loga a cada coleta (~20 mil por rodada) | Nível `debug` ou contador agregado |
+| A7 | Baixo | Sem teto de preço: valor ≥ 10¹⁰ estoura `NUMERIC(12,2)` e vira erro transitório, reprocessado até 5 vezes antes da DLQ | Validar o teto no adapter e rejeitar direto |
+
+**Cobertura de testes:**
+
+- **Cobertos:** `odometer` 0/negativo, câmbio (Manual, CVT, exótico), ano fora da faixa, `publishedAt` futuro/antigo e `extractEngine`.
+- **Faltam:**
+  - Bordas exatas (1950, `anoAtual + 1`, `observedAt + 1d`, 2000-01-01).
+  - `odometer` ausente.
+  - Cidade vazia (3.5).
+  - `Mecânica` e `Automatizado`.
+  - Fixtures reais (3.1, passos 1 e 4).
+
+**Pendências antes de tratar a Parte 3 como fechada:** A1 (único achado que muda o resultado do dashboard), perfilamento de A2 e decisão de A3.
+
 ---
 
 # Parte 4 — Alinhamento e otimização do backend
