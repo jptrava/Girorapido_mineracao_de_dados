@@ -38,12 +38,6 @@ export default function LoginForm({ onSwap }: { onSwap: () => void }) {
       setIsSuccess(true);
       setTimeout(() => navigate('/dashboard', { replace: true }), 300);
     } catch {
-      if (import.meta.env.DEV) {
-        localStorage.setItem('girorapido_token', 'dev-demo-token');
-        setIsSuccess(true);
-        setTimeout(() => navigate('/dashboard', { replace: true }), 300);
-        return;
-      }
       setError('Credenciais inválidas. Verifique seu e-mail e senha.');
     } finally {
       setLoading(false);

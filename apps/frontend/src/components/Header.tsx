@@ -1,7 +1,19 @@
-import { logout } from '../services/api';
+import { useState } from 'react';
+import { createPortalSession, logout } from '../services/api';
 import BrandMark from './BrandMark';
 
 export default function Header() {
+  const [portalFailed, setPortalFailed] = useState(false);
+
+  const manageSubscription = async () => {
+    setPortalFailed(false);
+    try {
+      window.location.assign(await createPortalSession());
+    } catch {
+      setPortalFailed(true);
+    }
+  };
+
   return (
     <header className="header">
       <div className="header__brand">
@@ -17,6 +29,13 @@ export default function Header() {
           <span className="dot dot--green" />
           <span className="header__status-text">Mercado Regional Ativo</span>
         </div>
+        <button
+          className="btn btn--ghost btn--sm"
+          onClick={manageSubscription}
+          title="Gerenciar cartão e cancelamento no portal do Stripe"
+        >
+          {portalFailed ? 'Assinatura indisponível' : 'Assinatura'}
+        </button>
         <button
           className="btn btn--ghost btn--sm"
           onClick={logout}

@@ -1926,6 +1926,10 @@ a:hover {
   color: var(--accent-bright);
 }
 
+.login-card > .login-card__subtitle {
+  margin-bottom: 20px;
+}
+
 .auth-link {
   padding: 0;
   background: none;

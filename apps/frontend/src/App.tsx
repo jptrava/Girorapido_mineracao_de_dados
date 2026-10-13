@@ -5,6 +5,8 @@ import LandingPage from './landing/LandingPage';
 
 // Landing é a entrada pública; as demais páginas ficam fora do bundle inicial.
 const AuthPage = lazy(() => import('./pages/AuthPage'));
+const CheckoutSuccessPage = lazy(() => import('./pages/CheckoutSuccessPage'));
+const SubscriptionPage = lazy(() => import('./pages/SubscriptionPage'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -27,6 +29,15 @@ export default function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/criar-conta" element={<AuthPage />} />
           <Route path="/login" element={<AuthPage />} />
+          <Route path="/checkout/sucesso" element={<CheckoutSuccessPage />} />
+          <Route
+            path="/assinatura"
+            element={
+              <ProtectedRoute>
+                <SubscriptionPage />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/dashboard"
             element={

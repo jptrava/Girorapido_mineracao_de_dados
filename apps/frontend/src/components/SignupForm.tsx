@@ -1,10 +1,8 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import axios from 'axios';
-import { login, register } from '../services/api';
 import { startCheckout } from '../services/checkout';
 import { PLAN, formatMonthlyPrice } from '../landing/content';
-import { Link } from 'react-router-dom';
 
 type Field = 'email' | 'password' | 'confirm';
 type FieldErrors = Partial<Record<Field, string>>;
@@ -28,15 +26,16 @@ function validate(email: string, password: string, confirm: string): FieldErrors
 
 /** Converte a resposta do backend numa mensagem útil, sem esconder o motivo real. */
 function describeError(error: unknown): { message: string; emailTaken?: boolean } {
-  if (!axios.isAxiosError(error)) return { message: 'Erro inesperado ao criar a conta. Tente novamente.' };
+  if (!axios.isAxiosError(error)) return { message: 'Erro inesperado ao iniciar o pagamento. Tente novamente.' };
   if (!error.response) {
     return { message: 'Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.' };
   }
   const status = error.response.status;
   const serverMessage = (error.response.data as { message?: string } | undefined)?.message;
   if (status === 400 && serverMessage === 'Email already registered') {
-    return { message: 'Já existe uma conta com este e-mail.', emailTaken: true };
+    return { message: 'Já existe uma conta com este e-mail. Se a assinatura acabou, entre para assinar de novo.', emailTaken: true };
   }
+  if (status === 503) return { message: 'O pagamento está indisponível no momento. Tente novamente em instantes.' };
   if (status === 400) return { message: `Dados recusados pelo servidor: ${serverMessage ?? 'verifique os campos.'}` };
   return { message: `O servidor respondeu com erro ${status}. Tente novamente em instantes.` };
 }
@@ -49,8 +48,6 @@ export default function SignupForm({ onSwap }: { onSwap: () => void }) {
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [serverError, setServerError] = useState<{ message: string; emailTaken?: boolean } | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [created, setCreated] = useState(false);
-  const [loginFailed, setLoginFailed] = useState(false);
   const submittingRef = useRef(false);
   const fieldRefs = {
     email: useRef<HTMLInputElement>(null),
@@ -89,29 +86,13 @@ export default function SignupForm({ onSwap }: { onSwap: () => void }) {
     const credentials = { email: email.trim(), password };
 
     try {
-      await register(credentials);
+      // Cria só o cadastro pendente: a conta nasce quando o Stripe confirmar o pagamento.
+      window.location.assign(await startCheckout(credentials));
     } catch (error) {
       setServerError(describeError(error));
       submittingRef.current = false;
       setSubmitting(false);
-      return;
     }
-
-    // Conta criada. O backend não devolve token no cadastro, então autentica em seguida.
-    try {
-      await login(credentials);
-    } catch {
-      setLoginFailed(true);
-    }
-
-    const checkout = await startCheckout();
-    if (checkout.kind === 'redirect') {
-      window.location.assign(checkout.url);
-      return;
-    }
-    setCreated(true);
-    setSubmitting(false);
-    submittingRef.current = false;
   };
 
   const fieldProps = (field: Field) => ({
@@ -127,35 +108,6 @@ export default function SignupForm({ onSwap }: { onSwap: () => void }) {
     ) : (
       <p id={`${field}-hint`} className="auth-msg">{hint}</p>
     );
-
-  if (created) {
-    return (
-      <section aria-labelledby="su-done-title">
-        <div className="login-card__header">
-          <h1 id="su-done-title" className="login-card__title" tabIndex={-1} ref={(node) => node?.focus()}>
-            Conta criada.
-          </h1>
-          <p className="login-card__subtitle">
-            O pagamento online ainda não está disponível. Nenhuma cobrança foi feita e a assinatura não foi contratada.
-          </p>
-          <p className="login-card__subtitle">
-            {loginFailed
-              ? 'Sua conta existe, mas não conseguimos entrar automaticamente. Use seu e-mail e senha na tela de login.'
-              : 'Você já pode acessar o dashboard com a sua conta.'}
-          </p>
-        </div>
-        {loginFailed ? (
-          <button type="button" className="btn btn--primary login-form__submit" onClick={onSwap}>
-            Ir para o login
-          </button>
-        ) : (
-          <Link to="/dashboard" className="btn btn--primary login-form__submit">
-            Acessar dashboard
-          </Link>
-        )}
-      </section>
-    );
-  }
 
   return (
     <div>
@@ -244,10 +196,10 @@ export default function SignupForm({ onSwap }: { onSwap: () => void }) {
           {submitting ? (
             <>
               <span className="spinner" aria-hidden="true" />
-              Criando conta…
+              Indo para o pagamento…
             </>
           ) : (
-            'Criar conta'
+            'Criar conta e assinar'
           )}
         </button>
       </form>
