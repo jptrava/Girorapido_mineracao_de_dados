@@ -83,7 +83,7 @@ function LandingHeader({ solid }: { solid: boolean }) {
           <Link to={loggedIn ? '/dashboard' : '/login'} className="lp-header__signin">
             {loggedIn ? 'Dashboard' : 'Entrar'}
           </Link>
-          <Link to="/criar-conta" className="lp-btn lp-btn--go lp-btn--sm">
+          <Link to="/create-account" className="lp-btn lp-btn--go lp-btn--sm">
             Criar conta
           </Link>
           <button
@@ -151,7 +151,7 @@ export default function LandingPage() {
             rápido e quais encalham.
           </p>
           <div className="hero__actions">
-            <Link to="/criar-conta" className="lp-btn lp-btn--go">
+            <Link to="/create-account" className="lp-btn lp-btn--go">
               Criar conta
             </Link>
             <Link to="/dashboard" className="lp-btn lp-btn--line">
@@ -270,7 +270,7 @@ export default function LandingPage() {
                     </li>
                   ))}
                 </ul>
-                <Link to="/criar-conta" className="lp-btn lp-btn--go lp-plan__cta">
+                <Link to="/create-account" className="lp-btn lp-btn--go lp-plan__cta">
                   Criar conta
                 </Link>
               </article>
@@ -318,7 +318,7 @@ export default function LandingPage() {
               Compre o que sai do pátio primeiro.
             </h2>
             <p className="lp-lead">Crie sua conta e veja o giro da sua região hoje.</p>
-            <Link to="/criar-conta" className="lp-btn lp-btn--go">
+            <Link to="/create-account" className="lp-btn lp-btn--go">
               Criar conta
               <ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" />
             </Link>

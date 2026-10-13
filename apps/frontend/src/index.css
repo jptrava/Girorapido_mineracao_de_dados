@@ -1874,6 +1874,7 @@ a:hover {
 }
 
 .login-page__form-side {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
@@ -1913,17 +1914,29 @@ a:hover {
   border-radius: 8px;
 }
 
-.login-card__back {
-  display: inline-block;
-  margin-bottom: 20px;
+.login-page__back {
+  position: absolute;
+  top: 32px;
+  left: 40px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--raio-botao);
+  color: var(--text-secondary);
   font-size: 13px;
-  color: var(--text-tertiary);
+  font-weight: 500;
   text-decoration: none;
-  transition: color var(--transition-fast);
+  transition: color var(--transition-fast), border-color var(--transition-fast);
 }
 
-.login-card__back:hover {
+.login-page__back:hover,
+.login-page__back:focus-visible {
   color: var(--accent-bright);
+  border-color: var(--accent);
+  outline: none;
 }
 
 .login-card > .login-card__subtitle {

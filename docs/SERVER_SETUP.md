@@ -32,7 +32,7 @@ Serviços do `infrastructure/docker-compose.prod.yml` (cada app tem `Dockerfile`
 | **Infra: Fila** | `redis` | Redis 7 | Interna (6379) | Buffer de eventos via Redis Stream (`girorapido:events`). |
 | **Backend API** | `backend` | Java 21 + Spring Boot 3 | `127.0.0.1:8080` (só no host; público via Nginx do frontend) | API REST (Auth JWT, métricas e ranking) + Migrations Flyway. |
 | **Worker** | `worker` | Java 21 + Spring Boot 3 | Nenhuma (background) | Consome a fila Redis, normaliza veículos e roda jobs de liquidez. |
-| **Frontend** | `frontend` | React 19 + Vite + Nginx | `80` (host) | Landing page (`/`), cadastro (`/criar-conta`) e dashboard do lojista (`/dashboard`). |
+| **Frontend** | `frontend` | React 19 + Vite + Nginx | `80` (host) | Landing page (`/`), cadastro (`/create-account`) e dashboard do lojista (`/dashboard`). |
 | **Scraper** | `scraper` | Node.js 20 + TypeScript | Sob demanda / Cron | Coleta anúncios da Webmotors e publica no Redis. |
 | **Verificador**| `scraper` | Node.js 20 + TypeScript | Sob demanda / Cron | Checa se anúncios ativos continuam no ar ou se foram vendidos. |
 

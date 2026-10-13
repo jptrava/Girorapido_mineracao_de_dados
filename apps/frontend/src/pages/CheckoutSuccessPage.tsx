@@ -49,7 +49,7 @@ export default function CheckoutSuccessPage() {
             <>
               <h1 className="login-card__title">Link inválido</h1>
               <p className="login-card__subtitle">Não encontramos o pagamento. Volte e tente de novo.</p>
-              <Link to="/criar-conta" className="btn btn--primary login-form__submit">Criar conta</Link>
+              <Link to="/create-account" className="btn btn--primary login-form__submit">Criar conta</Link>
             </>
           ) : state === 'ready' ? (
             <>

@@ -27,7 +27,7 @@ export default function App() {
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/criar-conta" element={<AuthPage />} />
+          <Route path="/create-account" element={<AuthPage />} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/checkout/sucesso" element={<CheckoutSuccessPage />} />
           <Route

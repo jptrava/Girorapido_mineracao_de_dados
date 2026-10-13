@@ -55,7 +55,7 @@ public class BillingService {
             pending.refresh(hash);
         }
         pending = pendingRepository.save(pending);
-        return stripe.createCheckoutSession(pending.getId().toString(), email, null, "/criar-conta");
+        return stripe.createCheckoutSession(pending.getId().toString(), email, null, "/create-account");
     }
 
     /** Referência dos checkouts de reassinatura; os de cadastro novo usam o id do cadastro pendente. */

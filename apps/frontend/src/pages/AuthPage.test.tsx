@@ -13,7 +13,7 @@ function renderAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/login" element={<AuthPage />} />
-        <Route path="/criar-conta" element={<AuthPage />} />
+        <Route path="/create-account" element={<AuthPage />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -38,7 +38,7 @@ describe('AuthPage', () => {
     startCheckout.mockResolvedValue('https://checkout.stripe.test/x');
     const assign = vi.fn();
     vi.stubGlobal('location', { ...window.location, assign });
-    renderAt('/criar-conta');
+    renderAt('/create-account');
 
     fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'novo@loja.com.br' } });
     fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'senha1234' } });
@@ -51,7 +51,7 @@ describe('AuthPage', () => {
   });
 
   it('senhas diferentes não chamam o checkout', async () => {
-    renderAt('/criar-conta');
+    renderAt('/create-account');
 
     fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'novo@loja.com.br' } });
     fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'senha1234' } });

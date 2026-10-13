@@ -52,7 +52,7 @@ class BillingServiceTest {
             id.set(p, pendingId);
             return p;
         });
-        when(stripe.createCheckoutSession(pendingId.toString(), "novo@example.com", null, "/criar-conta")).thenReturn("https://checkout.stripe.com/x");
+        when(stripe.createCheckoutSession(pendingId.toString(), "novo@example.com", null, "/create-account")).thenReturn("https://checkout.stripe.com/x");
 
         String url = service.startCheckout(new RegisterRequest(" Novo@Example.com ", "senha1234"));
 

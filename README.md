@@ -54,7 +54,7 @@ flowchart TD
 3.  **Worker (`apps/worker`, Java 21 + Spring Boot):** único escritor de `listings`. Consome o stream via consumer group (mensagem processada sai do stream; inválida vai para `girorapido:events:dlq`), traduz o payload com o adapter do portal (`WebmotorsAdapter`) e aplica um pipeline comum: catálogo aberto de modelos, regras de status (vendido, reativação, heartbeat) e histórico de preço. Jobs agendados: `GiroEngineJob` reconstrói `model_market_metrics` com um único SQL; `GhostDetectionJob` marca anúncios abandonados.
 4.  **PostgreSQL:** fonte única de dados — as migrations (Flyway) vivem em `apps/backend`; o Worker só valida o schema (`ddl-auto=validate`), não o gerencia.
 5.  **Backend (`apps/backend`, Java 21 + Spring Boot):** expõe a API REST de leitura (autenticação JWT; ranking, overview, detalhe, cidades e marcas, todos autenticados) que alimenta o Dashboard. Não recebe anúncios via HTTP — a ingestão é 100% via Redis Stream.
-6.  **Frontend (`apps/frontend`, React 19 + Vite):** landing page pública (`/`), cadastro (`/criar-conta`), login (`/login`) e dashboard do lojista (`/dashboard`, protegido por JWT), consumindo a API do Backend. Veja [Frontend: rotas e landing page](#frontend-rotas-e-landing-page).
+6.  **Frontend (`apps/frontend`, React 19 + Vite):** landing page pública (`/`), cadastro (`/create-account`), login (`/login`) e dashboard do lojista (`/dashboard`, protegido por JWT), consumindo a API do Backend. Veja [Frontend: rotas e landing page](#frontend-rotas-e-landing-page).
 
 ---
 
@@ -84,7 +84,7 @@ flowchart TD
 | Rota | Página | Acesso |
 | --- | --- | --- |
 | `/` | Landing page comercial (`src/landing/`) | Pública |
-| `/criar-conta` | Cadastro (`src/pages/SignupPage.tsx`), aceita `?plano=essencial\|revenda\|rede` | Pública |
+| `/create-account` | Cadastro (`src/pages/SignupPage.tsx`), aceita `?plano=essencial\|revenda\|rede` | Pública |
 | `/login` | Login | Pública |
 | `/dashboard` | Dashboard do lojista | Autenticada (JWT) |
 
@@ -193,7 +193,7 @@ apps/backend/scripts/seed.sh   # usuário de teste: admin@girorapido.com / admin
 ```
 Sobe Postgres, Redis, Backend, Worker e Frontend. A ordem é garantida pelo compose: o Worker só sobe depois do Backend ficar healthy (é o Backend que aplica as migrations do Flyway).
 
-*   Landing em `http://localhost:5173/`, cadastro em `/criar-conta`, dashboard em `/dashboard`. Vite com hot-reload: o código de `apps/frontend` é montado no container. Mudou o `package.json`? Rode `docker compose -f infrastructure/docker-compose.yml up -d --build -V frontend`.
+*   Landing em `http://localhost:5173/`, cadastro em `/create-account`, dashboard em `/dashboard`. Vite com hot-reload: o código de `apps/frontend` é montado no container. Mudou o `package.json`? Rode `docker compose -f infrastructure/docker-compose.yml up -d --build -V frontend`.
 *   Backend em `http://localhost:8080`, Swagger UI em `/swagger-ui.html`.
 *   PostgreSQL em `localhost:5432` (banco `girorapido_db`, user/pass `postgres`), Redis em `localhost:6379`.
 *   Backend e Worker rodam a partir da imagem: depois de mudar código Java, `docker compose -f infrastructure/docker-compose.yml up -d --build backend worker`.

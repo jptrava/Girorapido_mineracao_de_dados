@@ -1,10 +1,11 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import BrandMark from '../components/BrandMark';
 import LoginForm from '../components/LoginForm';
 import SignupForm from '../components/SignupForm';
 
-const PATHS = { login: '/login', signup: '/criar-conta' } as const;
+const PATHS = { login: '/login', signup: '/create-account' } as const;
 const SPRING = { type: 'spring', damping: 30, stiffness: 220 } as const;
 
 /** Login e cadastro na mesma tela: os painéis trocam de lado conforme a rota. */
@@ -48,8 +49,11 @@ export default function AuthPage() {
         className="login-page__form-side"
         style={{ order: mode === 'login' ? 1 : 0 }}
       >
+        <Link to="/" className="login-page__back">
+          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
+          Voltar ao início
+        </Link>
         <div className="login-card">
-          <Link to="/" className="login-card__back">← Voltar ao início</Link>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={mode}
