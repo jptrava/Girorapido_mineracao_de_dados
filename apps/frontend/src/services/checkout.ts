@@ -1,5 +1,3 @@
-import type { PlanId } from '../landing/content';
-
 /**
  * Fronteira de pagamento.
  *
@@ -10,13 +8,13 @@ import type { PlanId } from '../landing/content';
  * Ponto de integração futuro (único lugar a mudar no frontend):
  *   1. Backend expõe um endpoint autenticado que cria a Checkout Session no
  *      Stripe com a secret key do servidor e devolve a URL da sessão.
- *   2. Esta função chama esse endpoint com o `planId` e retorna
+ *   2. Esta função chama esse endpoint e retorna
  *      `{ kind: 'redirect', url }`; a página de cadastro já redireciona.
  *   3. A confirmação do pagamento vem do webhook do Stripe no backend,
  *      nunca do frontend. Nenhuma chave do Stripe fica no frontend.
  */
 export type CheckoutResult = { kind: 'redirect'; url: string } | { kind: 'unavailable' };
 
-export async function startCheckout(_planId: PlanId): Promise<CheckoutResult> {
+export async function startCheckout(): Promise<CheckoutResult> {
   return { kind: 'unavailable' };
 }

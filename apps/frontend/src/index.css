@@ -1705,13 +1705,15 @@ a:hover {
 
 /* ── Login Page — Split layout with 3D Automotive Showroom Hero ─── */
 .login-page {
+  position: relative;
+  overflow: hidden;
   min-height: 100vh;
   display: flex;
   background: var(--bg-base);
 }
 
 .login-page__image-side {
-  flex: 1.25;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1720,7 +1722,6 @@ a:hover {
   overflow: hidden;
   padding: 44px 40px;
   background: radial-gradient(circle at 50% 45%, rgba(90, 57, 86, 0.22) 0%, rgba(18, 11, 18, 0.98) 75%), var(--bg-deepest);
-  border-right: 1px solid rgba(225, 217, 222, 0.08);
   perspective: 1200px;
   user-select: none;
 }
@@ -1822,7 +1823,7 @@ a:hover {
   border-radius: 50%;
   pointer-events: none;
   z-index: 3;
-  transition: transform 0.12s ease-out;
+  transform: translateX(-50%);
 }
 
 /* 3D Car wrapper with perspective tilt */
@@ -1923,6 +1924,54 @@ a:hover {
 
 .login-card__back:hover {
   color: var(--accent-bright);
+}
+
+.auth-link {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent-bright);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-msg {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-tertiary);
+}
+
+.auth-msg--error {
+  color: #f5a3a3;
+}
+
+.auth-swap {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  z-index: 20;
+  width: 96px;
+  height: 96px;
+  padding: 12px;
+  border: 4px solid var(--bg-base);
+  border-radius: 50%;
+  background: var(--accent);
+  color: #0e140c;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: var(--shadow-lg);
+}
+
+.auth-swap:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 3px;
 }
 
 .login-card__title {
@@ -2602,6 +2651,10 @@ a:hover {
 
 /* ── Responsive ───────────────────────────────────────────── */
 @media (max-width: 900px) {
+  .auth-swap {
+    display: none;
+  }
+
   .login-page__image-side {
     display: none;
   }

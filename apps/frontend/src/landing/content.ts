@@ -1,69 +1,34 @@
 /**
  * Conteúdo comercial da landing page.
  *
- * PLANOS e DEPOIMENTOS são MOCKS: valores, limites e falas ilustrativos.
- * Para alterar preços ou benefícios, edite apenas este arquivo; landing e
+ * DEPOIMENTOS são MOCKS: pessoas e falas ilustrativas.
+ * Para alterar preço ou benefícios do plano, edite apenas este arquivo; landing e
  * cadastro leem daqui. Nada aqui vem do backend.
  */
 
-export type PlanId = 'essencial' | 'revenda' | 'rede';
-
 export interface Plan {
-  id: PlanId;
   name: string;
-  /** Preço mensal em reais (mock). */
+  /** Preço mensal em reais. */
   monthlyPrice: number;
   summary: string;
   benefits: string[];
-  featured?: boolean;
 }
 
-export const PLANS: Plan[] = [
-  {
-    id: 'essencial',
-    name: 'Essencial',
-    monthlyPrice: 149,
-    summary: 'Para quem compra numa única praça.',
-    benefits: [
-      'Ranking de giro em 1 estado',
-      'Filtros de preço, marca e giro',
-      'Detalhe por modelo com anúncios ativos',
-    ],
-  },
-  {
-    id: 'revenda',
-    name: 'Revenda',
-    monthlyPrice: 299,
-    summary: 'Para revendas que compram fora da cidade.',
-    benefits: [
-      'Ranking de giro em até 3 estados',
-      'Recorte por cidade',
-      'Matriz preço × dias de pátio',
-      'Tudo do Essencial',
-    ],
-    featured: true,
-  },
-  {
-    id: 'rede',
-    name: 'Rede',
-    monthlyPrice: 549,
-    summary: 'Para grupos com lojas em vários estados.',
-    benefits: ['Todos os estados', 'Recorte por cidade', 'Tudo do plano Revenda'],
-  },
-];
-
-export const DEFAULT_PLAN: PlanId = 'revenda';
-
-export function findPlan(id: string | null | undefined): Plan | undefined {
-  return PLANS.find((plan) => plan.id === id);
-}
+/** Plano único: sem limite de estados ou cidades. */
+export const PLAN: Plan = {
+  name: 'GiroRápido',
+  monthlyPrice: 99.9,
+  summary: 'Acesso completo ao ranking de giro do mercado.',
+  benefits: [
+    'Ranking de giro por estado e cidade',
+    'Filtros de preço, marca e giro',
+    'Matriz preço × dias de pátio',
+    'Detalhe por modelo com anúncios ativos',
+  ],
+};
 
 export function formatMonthlyPrice(value: number): string {
-  return value.toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-    maximumFractionDigits: 0,
-  });
+  return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 }
 
 export interface Review {
