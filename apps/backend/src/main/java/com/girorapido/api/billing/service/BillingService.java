@@ -13,15 +13,10 @@ import com.girorapido.api.billing.repository.SubscriptionRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.NoSuchElementException;
 
 @Service
 public class BillingService {
-
-    /** Cadastro pendente mais velho que isso é lixo: a Checkout Session do Stripe já expirou (24 h). */
-    private static final Duration PENDING_TTL = Duration.ofDays(2);
 
     private final UserRepository userRepository;
     private final PendingSignupRepository pendingRepository;
@@ -45,7 +40,6 @@ public class BillingService {
         if (userRepository.findByEmail(email).isPresent()) {
             throw new IllegalArgumentException("Email already registered");
         }
-        pendingRepository.deleteByCreatedAtBefore(Instant.now().minus(PENDING_TTL));
 
         String hash = passwordEncoder.encode(request.password());
         PendingSignup pending = pendingRepository.findByEmail(email).orElse(null);
@@ -74,8 +68,8 @@ public class BillingService {
 
     public SubscriptionResponse subscriptionOf(User user) {
         return subscriptionRepository.findByUserId(user.getId())
-                .map(s -> new SubscriptionResponse(s.getStatus(), s.hasEnded()))
-                .orElse(new SubscriptionResponse(null, true));
+                .map(s -> new SubscriptionResponse(s.getStatus(), s.hasEnded(), s.getCurrentPeriodEnd()))
+                .orElse(new SubscriptionResponse(null, true, null));
     }
 
     /**

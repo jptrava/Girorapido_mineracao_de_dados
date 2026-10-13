@@ -10,5 +10,5 @@ import java.util.UUID;
 public interface PendingSignupRepository extends JpaRepository<PendingSignup, UUID> {
     Optional<PendingSignup> findByEmail(String email);
 
-    void deleteByCreatedAtBefore(Instant limit);
+    long deleteByCreatedAtBefore(Instant limit);
 }

@@ -128,8 +128,15 @@ export async function getCheckoutReady(sessionId: string): Promise<boolean> {
 }
 
 /** Situação da assinatura do usuário logado; `canResubscribe` = precisa de uma nova assinatura. */
-export async function getSubscription(): Promise<{ status: string | null; canResubscribe: boolean }> {
-  const { data } = await api.get<{ status: string | null; canResubscribe: boolean }>('/billing/subscription');
+export interface SubscriptionInfo {
+  status: string | null;
+  canResubscribe: boolean;
+  /** Fim do período já pago (ISO); null se desconhecido. */
+  currentPeriodEnd: string | null;
+}
+
+export async function getSubscription(): Promise<SubscriptionInfo> {
+  const { data } = await api.get<SubscriptionInfo>('/billing/subscription');
   return data;
 }
 

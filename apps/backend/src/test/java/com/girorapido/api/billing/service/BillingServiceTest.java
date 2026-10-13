@@ -140,7 +140,7 @@ class BillingServiceTest {
     void subscriptionOf_flagsResubscribe() throws Exception {
         UUID id = UUID.randomUUID();
         when(subscriptionRepository.findByUserId(id)).thenReturn(Optional.empty());
-        assertThat(service.subscriptionOf(userWithId(id))).isEqualTo(new SubscriptionResponse(null, true));
+        assertThat(service.subscriptionOf(userWithId(id))).isEqualTo(new SubscriptionResponse(null, true, null));
 
         when(subscriptionRepository.findByUserId(id))
                 .thenReturn(Optional.of(new Subscription(id, "c", "s", "canceled", null)));
