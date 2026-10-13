@@ -1839,11 +1839,8 @@ a:hover {
 
 /* Car Model Image */
 .login-page__car-img {
-  width: 100%;
-  max-width: 520px;
-  height: auto;
-  object-fit: contain;
   display: block;
+  color: var(--text-primary);
   filter: drop-shadow(0 20px 30px rgba(0, 0, 0, 0.65));
   animation: carFloat3D 6s ease-in-out infinite alternate;
 }
@@ -1913,6 +1910,19 @@ a:hover {
   width: auto;
   margin-bottom: 20px;
   border-radius: 8px;
+}
+
+.login-card__back {
+  display: inline-block;
+  margin-bottom: 20px;
+  font-size: 13px;
+  color: var(--text-tertiary);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.login-card__back:hover {
+  color: var(--accent-bright);
 }
 
 .login-card__title {

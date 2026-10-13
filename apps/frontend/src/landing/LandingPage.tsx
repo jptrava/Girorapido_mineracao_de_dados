@@ -10,7 +10,7 @@ import {
 } from './content';
 import { GIRO_FILTER_LABELS } from '../types';
 import { isAuthenticated } from '../services/api';
-import isotipoLogo from '../assets/logos/Isotipo_GR-96.webp';
+import BrandMark from '../components/BrandMark';
 import './landing.css';
 
 const NAV_LINKS = [
@@ -49,7 +49,7 @@ const currency = (value: number) =>
 function Brand() {
   return (
     <Link to="/" className="lp-brand" aria-label="GiroRápido, página inicial">
-      <img src={isotipoLogo} alt="" className="lp-brand__mark" width={28} height={28} />
+      <BrandMark size={28} className="lp-brand__mark" />
       <span className="lp-brand__name">GiroRápido</span>
     </Link>
   );

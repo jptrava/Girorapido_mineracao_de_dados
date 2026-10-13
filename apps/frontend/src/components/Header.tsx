@@ -1,16 +1,12 @@
 import { logout } from '../services/api';
-import isotipoLogo from '../assets/logos/Isotipo_GR.png';
+import BrandMark from './BrandMark';
 
 export default function Header() {
   return (
     <header className="header">
       <div className="header__brand">
         <div className="header__logo">
-          <img
-            src={isotipoLogo}
-            alt="GiroRápido"
-            className="header__logo-img"
-          />
+          <BrandMark size={32} />
           <span className="header__brand-name">GiroRápido</span>
         </div>
         <span className="header__badge">Painel do Lojista</span>

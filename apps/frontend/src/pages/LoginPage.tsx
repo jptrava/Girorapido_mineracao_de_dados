@@ -3,8 +3,7 @@ import type { FormEvent, MouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { login } from '../services/api';
-import isotipoLogo from '../assets/logos/Isotipo_GR.png';
-import g63Img from '../assets/images/g63_ofra.png';
+import BrandMark from '../components/BrandMark';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -73,7 +72,7 @@ export default function LoginPage() {
         onMouseLeave={handleMouseLeave}
       >
         <div className="login-page__brand-top">
-          <img src={isotipoLogo} alt="GiroRápido" className="login-page__top-logo" />
+          <BrandMark size={38} className="login-page__top-logo" />
           <span className="login-page__top-title">GiroRápido</span>
         </div>
 
@@ -99,11 +98,7 @@ export default function LoginPage() {
               transform: `perspective(1000px) rotateX(${tilt.y}deg) rotateY(${tilt.x}deg) translateZ(12px)`,
             }}
           >
-            <img
-              src={g63Img}
-              alt="Mercedes-AMG G63 Ofra"
-              className="login-page__car-img"
-            />
+            <BrandMark size={260} className="login-page__car-img" />
           </div>
         </div>
 
@@ -124,6 +119,7 @@ export default function LoginPage() {
           }}
           transition={{ type: 'spring', damping: 24, stiffness: 280 }}
         >
+          <Link to="/" className="login-card__back">← Voltar ao início</Link>
           <div className="login-card__header">
             <div className="login-card__store-tag">Portal do Lojista</div>
             <h1 className="login-card__title">Acessar Painel</h1>

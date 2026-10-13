@@ -7,7 +7,7 @@ import { login, register } from '../services/api';
 import { startCheckout } from '../services/checkout';
 import { DEFAULT_PLAN, PLANS, findPlan, formatMonthlyPrice } from '../landing/content';
 import type { PlanId } from '../landing/content';
-import isotipoLogo from '../assets/logos/Isotipo_GR-96.webp';
+import BrandMark from '../components/BrandMark';
 import '../landing/landing.css';
 
 type Field = 'email' | 'password' | 'confirm';
@@ -134,7 +134,7 @@ export default function SignupPage() {
     <div className="su">
       <aside className="su-side" aria-label="Resumo do plano">
         <Link to="/" className="lp-brand" aria-label="GiroRápido, página inicial">
-          <img src={isotipoLogo} alt="" className="lp-brand__mark" width={28} height={28} />
+          <BrandMark size={28} className="lp-brand__mark" />
           <span className="lp-brand__name">GiroRápido</span>
         </Link>
 
