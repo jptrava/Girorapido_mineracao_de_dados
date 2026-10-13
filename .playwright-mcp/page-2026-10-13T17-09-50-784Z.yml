@@ -1,0 +1,22 @@
+- generic [ref=f5e5]:
+  - generic [ref=f5e6]:
+    - generic [ref=f5e7]: Portal do Lojista
+    - heading "Acessar Painel" [level=1] [ref=f5e8]
+    - paragraph [ref=f5e9]: Velocidade de venda e preços reais do mercado para acelerar o giro do seu pátio.
+  - generic [ref=f5e10]:
+    - generic [ref=f5e11]:
+      - generic [ref=f5e12]: E-mail de acesso
+      - textbox "E-mail de acesso" [ref=f5e13]:
+        - /placeholder: lojista@revenda.com.br
+        - text: admin@girorapido.com
+    - generic [ref=f5e14]:
+      - generic [ref=f5e15]: Senha
+      - textbox "Senha" [ref=f5e16]:
+        - /placeholder: ••••••••
+        - text: admin1234
+    - button "Entrar no Painel" [ref=f5e17] [cursor=pointer]
+  - generic [ref=f5e18]: Ambiente exclusivo para concessionárias, revendas multimarcas e lojistas de veículos.
+  - paragraph [ref=f5e19]:
+    - text: Ainda não tem conta?
+    - link "Criar conta" [ref=f5e20] [cursor=pointer]:
+      - /url: /criar-conta

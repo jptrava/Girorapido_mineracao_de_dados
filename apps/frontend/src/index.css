@@ -2298,6 +2298,17 @@ a:hover {
   color: var(--text-primary);
 }
 
+/* Tabela larga: rola na horizontal em vez de quebrar */
+.table-container--scroll {
+  overflow-x: auto;
+  scroll-behavior: smooth;
+}
+
+.table-container--scroll .detail-table td,
+.table-container--scroll .detail-table th {
+  white-space: nowrap;
+}
+
 /* Detail listings table */
 .detail-table td {
   font-size: 14px;
