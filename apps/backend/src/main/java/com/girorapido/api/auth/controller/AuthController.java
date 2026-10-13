@@ -2,17 +2,14 @@ package com.girorapido.api.auth.controller;
 
 import com.girorapido.api.auth.dto.AuthResponse;
 import com.girorapido.api.auth.dto.LoginRequest;
-import com.girorapido.api.auth.dto.RegisterRequest;
-import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.auth.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-@Tag(name = "Autenticação", description = "Endpoints de cadastro e login de usuários")
+@Tag(name = "Autenticação", description = "Login de usuários (o cadastro é feito pelo checkout em /billing)")
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
@@ -21,20 +18,6 @@ public class AuthController {
 
     public AuthController(AuthService authService) {
         this.authService = authService;
-    }
-
-    @Operation(summary = "Registrar usuário", description = "Cria uma nova conta de usuário")
-    @PostMapping("/register")
-    public ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
-        User user = authService.register(request);
-
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(new UserResponse(
-                        user.getId(),
-                        user.getEmail(),
-                        user.getRole().name()
-                ));
     }
 
     @Operation(summary = "Autenticar usuário", description = "Realiza login com email e senha e retorna token JWT")
@@ -48,10 +31,4 @@ public class AuthController {
     public ResponseEntity<String> health() {
         return ResponseEntity.ok("UP");
     }
-
-    public record UserResponse (
-            java.util.UUID id,
-            String email,
-            String role
-    ) {}
 }

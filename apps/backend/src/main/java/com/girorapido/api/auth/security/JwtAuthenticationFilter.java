@@ -2,28 +2,37 @@ package com.girorapido.api.auth.security;
 
 import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.auth.repository.UserRepository;
+import com.girorapido.api.billing.entity.Subscription;
+import com.girorapido.api.billing.repository.SubscriptionRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.List;
+import java.util.ArrayList;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /** Authority de quem tem assinatura ativa; exigida em /ranking/**. */
+    public static final String SUBSCRIBED = "SUBSCRIBED";
+
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final SubscriptionRepository subscriptionRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository,
+                                   SubscriptionRepository subscriptionRepository) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
+        this.subscriptionRepository = subscriptionRepository;
     }
 
     @Override
@@ -45,7 +54,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 User user = userRepository.findByEmail(username).orElse(null);
 
                 if (user != null && jwtService.isTokenValid(token, user)) {
-                    var authorities = List.of( new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
+                    var authorities = new ArrayList<GrantedAuthority>();
+                    authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
+                    // ponytail: uma consulta por requisição; cachear por alguns segundos se pesar.
+                    if (subscriptionRepository.findByUserId(user.getId()).filter(Subscription::isActive).isPresent()) {
+                        authorities.add(new SimpleGrantedAuthority(SUBSCRIBED));
+                    }
                     var authentication = new UsernamePasswordAuthenticationToken(user,null, authorities);
 
                     SecurityContextHolder.getContext().setAuthentication(authentication);

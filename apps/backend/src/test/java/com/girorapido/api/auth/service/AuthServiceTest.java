@@ -2,7 +2,6 @@ package com.girorapido.api.auth.service;
 
 import com.girorapido.api.auth.dto.AuthResponse;
 import com.girorapido.api.auth.dto.LoginRequest;
-import com.girorapido.api.auth.dto.RegisterRequest;
 import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.auth.entity.UserRole;
 import com.girorapido.api.auth.repository.UserRepository;
@@ -35,51 +34,6 @@ class AuthServiceTest {
     @InjectMocks AuthService authService;
 
     // ------------------------------------------------------------------ //
-    //  register()                                                          //
-    // ------------------------------------------------------------------ //
-
-    @Test
-    @DisplayName("register(): cria e salva usuário com role USER para e-mail novo")
-    void register_createsUserWithRoleUser() {
-        when(userRepository.findByEmail("novo@example.com")).thenReturn(Optional.empty());
-        when(passwordEncoder.encode("senha123")).thenReturn("hashed");
-        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        User result = authService.register(new RegisterRequest("novo@example.com", "senha123"));
-
-        assertThat(result.getEmail()).isEqualTo("novo@example.com");
-        assertThat(result.getPasswordHash()).isEqualTo("hashed");
-        assertThat(result.getRole()).isEqualTo(UserRole.USER);
-        verify(userRepository).save(any(User.class));
-    }
-
-    @Test
-    @DisplayName("register(): lança IllegalArgumentException quando e-mail já existe")
-    void register_throwsWhenEmailAlreadyExists() {
-        when(userRepository.findByEmail("existe@example.com"))
-                .thenReturn(Optional.of(new User("existe@example.com", "h", UserRole.USER)));
-
-        assertThatThrownBy(() -> authService.register(
-                new RegisterRequest("existe@example.com", "senha123")))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("already registered");
-
-        verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("register(): codifica a senha antes de salvar")
-    void register_encodesPassword() {
-        when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
-        when(passwordEncoder.encode("minhasenha")).thenReturn("encoded");
-        when(userRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-        authService.register(new RegisterRequest("user@example.com", "minhasenha"));
-
-        verify(passwordEncoder).encode("minhasenha");
-    }
-
-    // ------------------------------------------------------------------ //
     //  login()                                                             //
     // ------------------------------------------------------------------ //
 
@@ -94,6 +48,17 @@ class AuthServiceTest {
         AuthResponse response = authService.login(new LoginRequest("user@example.com", "senha123"));
 
         assertThat(response.token()).isEqualTo("jwt.token.here");
+    }
+
+    @Test
+    @DisplayName("login(): e-mail é normalizado (espaços e maiúsculas) antes da busca")
+    void login_normalizesEmail() {
+        User user = new User("user@example.com", "hashed", UserRole.USER);
+        when(userRepository.findByEmail("user@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("senha123", "hashed")).thenReturn(true);
+        when(jwtService.generateToken(user)).thenReturn("jwt");
+
+        assertThat(authService.login(new LoginRequest("  User@Example.COM ", "senha123")).token()).isEqualTo("jwt");
     }
 
     @Test

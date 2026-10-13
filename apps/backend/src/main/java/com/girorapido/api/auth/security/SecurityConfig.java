@@ -23,11 +23,17 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Sem token (ou token inválido) → 401: o frontend usa esse status para levar ao login.
-                .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                        // Autenticado, mas sem assinatura ativa → 402: o frontend leva à tela de assinatura.
+                        .accessDeniedHandler((req, res, ex) -> res.setStatus(HttpStatus.PAYMENT_REQUIRED.value())))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers(
                                 "/auth/**",
+                                "/billing/checkout",
+                                "/billing/checkout-status",
+                                "/billing/webhook",
                                 "/error",
                                 "/actuator/**",
                                 "/health",
@@ -35,6 +41,8 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
+                        .requestMatchers("/ranking/**")
+                        .hasAnyAuthority(JwtAuthenticationFilter.SUBSCRIBED, "ROLE_ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
