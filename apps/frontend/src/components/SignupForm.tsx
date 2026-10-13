@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import axios from 'axios';
+import { removeToken } from '../services/api';
 import { startCheckout } from '../services/checkout';
 import { PLAN, formatMonthlyPrice } from '../landing/content';
 
@@ -87,7 +88,10 @@ export default function SignupForm({ onSwap }: { onSwap: () => void }) {
 
     try {
       // Cria só o cadastro pendente: a conta nasce quando o Stripe confirmar o pagamento.
-      window.location.assign(await startCheckout(credentials));
+      const checkoutUrl = await startCheckout(credentials);
+      // Conta nova: descarta qualquer sessão anterior, para o retorno do Stripe levar ao login.
+      removeToken();
+      window.location.assign(checkoutUrl);
     } catch (error) {
       setServerError(describeError(error));
       submittingRef.current = false;

@@ -70,6 +70,7 @@ public class StripeGateway {
         var builder = SessionCreateParams.builder()
                 .setMode(SessionCreateParams.Mode.SUBSCRIPTION)
                 .setClientReferenceId(clientReference)
+                .setLocale(SessionCreateParams.Locale.PT_BR)
                 .addLineItem(item.build())
                 .setSuccessUrl(frontendUrl + "/checkout/sucesso?session_id={CHECKOUT_SESSION_ID}")
                 .setCancelUrl(frontendUrl + cancelPath);
@@ -89,6 +90,7 @@ public class StripeGateway {
     public String createPortalSession(String customerId) {
         var params = com.stripe.param.billingportal.SessionCreateParams.builder()
                 .setCustomer(customerId)
+                .setLocale(com.stripe.param.billingportal.SessionCreateParams.Locale.PT_BR)
                 .setReturnUrl(frontendUrl + "/dashboard")
                 .build();
         try {

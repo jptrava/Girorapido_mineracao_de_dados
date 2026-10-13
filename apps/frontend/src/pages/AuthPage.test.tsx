@@ -6,7 +6,7 @@ import AuthPage from './AuthPage';
 
 const startCheckout = vi.fn();
 vi.mock('../services/checkout', () => ({ startCheckout: (c: unknown) => startCheckout(c) }));
-vi.mock('../services/api', () => ({ login: vi.fn() }));
+vi.mock('../services/api', () => ({ login: vi.fn(), removeToken: vi.fn() }));
 
 function renderAt(path: string) {
   return render(

@@ -79,6 +79,7 @@ for app in backend worker scraper; do cp apps/$app/.env.example apps/$app/.env; 
 > - `SPRING_DATASOURCE_URL` (backend e worker) e `DATABASE_URL` (scraper): use a senha real do Postgres na connection string.
 > - Hosts dentro da rede do compose: `postgres` e `redis` (não `localhost`) em `SPRING_DATASOURCE_URL`, `DATABASE_URL` e `REDIS_URL` (worker e scraper).
 > - `SPRING_JWT_SECRET` (backend): chave aleatória de pelo menos 32 caracteres.
+> - Stripe (backend): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` (chaves **live**) e `FRONTEND_URL=https://seu-dominio`. Sem a chave secreta o cadastro responde 503. Passo a passo em [stripe.md](stripe.md).
 > - O frontend de produção não usa `.env`: o Nginx faz o proxy para o backend.
 
 ---
@@ -178,7 +179,7 @@ O Nginx do host vai ocupar as portas 80/443, então o container do frontend prec
 docker compose -f infrastructure/docker-compose.prod.yml up -d frontend
 ```
 
-O Nginx do container já faz o proxy de `/auth`, `/ranking` e `/swagger-ui` para o backend; o do host só precisa repassar tudo para ele.
+O Nginx do container já faz o proxy de `/auth`, `/billing`, `/ranking` e `/swagger-ui` para o backend; o do host só precisa repassar tudo para ele. Mantenha o `X-Forwarded-For` na configuração abaixo: o backend usa esse cabeçalho para limitar o início de checkout por IP. Se houver outro proxy na frente (Cloudflare, load balancer), configure `real_ip_header` no Nginx do host, senão todos os usuários caem na mesma cota.
 
 ### Instalar Nginx e Certbot no Host:
 ```bash
@@ -191,7 +192,7 @@ sudo apt install -y nginx certbot python3-certbot-nginx
 server {
     server_name app.seudominio.com.br;
 
-    # Frontend + API (o Nginx do container roteia /auth, /ranking e /swagger-ui para o backend)
+    # Frontend + API (o Nginx do container roteia /auth, /billing, /ranking e /swagger-ui para o backend)
     location / {
         proxy_pass http://127.0.0.1:8081;
         proxy_set_header Host $host;

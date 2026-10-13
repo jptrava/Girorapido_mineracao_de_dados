@@ -84,14 +84,16 @@ flowchart TD
 | Rota | Página | Acesso |
 | --- | --- | --- |
 | `/` | Landing page comercial (`src/landing/`) | Pública |
-| `/create-account` | Cadastro (`src/pages/SignupPage.tsx`), aceita `?plano=essencial\|revenda\|rede` | Pública |
+| `/create-account` | Cadastro (mesma `src/pages/AuthPage.tsx` do login, com troca de lado) | Pública |
 | `/login` | Login | Pública |
+| `/checkout/sucesso` | Retorno do Stripe: aguarda o webhook liberar o acesso | Pública |
+| `/assinatura` | Assinatura inativa: assinar de novo ou gerenciar no portal do Stripe | Autenticada (JWT) |
 | `/dashboard` | Dashboard do lojista | Autenticada (JWT) |
 
 *   **Hero com sequência de frames:** os frames ficam em `apps/frontend/assets/car-frames/` (`frame-0001.webp` …). A quantidade é descoberta no build (`import.meta.glob`); basta trocar os arquivos. O carregador (`src/landing/frameSequence.ts`) baixa os arquivos comprimidos progressivamente e mantém só uma janela pequena de frames decodificados (16 no desktop, 10 no celular, 6 em aparelhos com pouca memória ou economia de dados, que também pulam um frame a cada dois). Com `prefers-reduced-motion`, a sequência nem é baixada: aparece o primeiro frame parado. Verificação rápida da lógica: `node --experimental-transform-types src/landing/frameSequence.check.ts`.
-*   **Planos, preços e depoimentos são mock**, centralizados em `src/landing/content.ts`. Landing e cadastro leem desse arquivo.
-*   **Cadastro:** usa `POST /auth/register` e, em seguida, `POST /auth/login` (o cadastro não devolve token).
-*   **Pagamento:** ainda **não existe** no backend. `src/services/checkout.ts` sempre responde "indisponível" e documenta o ponto de integração futuro com Stripe (sessão criada no backend, redirect no frontend, confirmação via webhook). Nenhuma chave do Stripe fica no frontend. Billing está fora do escopo atual (decisão 28 em [docs/dados.md](docs/dados.md)).
+*   **Plano único (R$ 99,90/mês) e depoimentos**, centralizados em `src/landing/content.ts` (depoimentos são mock). O valor cobrado vem do preço no Stripe (`STRIPE_PRICE_ID`); o do arquivo é só exibição.
+*   **Cadastro com pagamento:** `POST /billing/checkout` guarda o cadastro pendente e devolve a URL do Stripe Checkout. A conta só é criada pelo webhook `checkout.session.completed`, depois do pagamento. Não existe `POST /auth/register`.
+*   **Acesso:** `/ranking/**` exige assinatura ativa (402 sem ela). `/billing/resubscribe` e `/billing/portal` permitem reassinar e gerenciar a assinatura. Nenhuma chave do Stripe fica no frontend. Passo a passo de configuração (teste e produção): [docs/stripe.md](docs/stripe.md).
 
 ### Infraestrutura
 *   **Contêineres:** `Docker` e `Docker Compose` (`infrastructure/docker-compose.yml` para dev, `infrastructure/docker-compose.prod.yml` para produção; cada app tem seu `Dockerfile` e seu `.env`)
