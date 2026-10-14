@@ -1,0 +1,569 @@
+- generic [ref=f5e2]:
+  - banner [ref=f5e21]:
+    - generic [ref=f5e22]:
+      - generic [ref=f5e23]:
+        - img "GiroRápido" [ref=f5e24]
+        - generic [ref=f5e25]: GiroRápido
+      - generic [ref=f5e26]: Painel do Lojista
+    - generic [ref=f5e27]:
+      - generic "Base de dados do mercado automotivo" [ref=f5e28]: Mercado Regional Ativo
+      - button "Sair" [ref=f5e31] [cursor=pointer]
+  - main [ref=f5e32]:
+    - generic [ref=f5e33]:
+      - generic [ref=f5e34]:
+        - heading "Giro de Pátio no Mercado" [level=1] [ref=f5e35]
+        - paragraph [ref=f5e36]:
+          - text: Modelos mais rápidos de venda na região de
+          - strong [ref=f5e37]: SP
+          - text: · São Paulo · Últimos 30 Dias · 270 modelos/ano
+      - generic [ref=f5e38]:
+        - generic "Veículos com alta saída do pátio" [ref=f5e39]:
+          - generic [ref=f5e40]: Até 15 dias
+          - generic [ref=f5e41]: Alta liquidez
+        - generic "Prazo padrão de venda de estoque" [ref=f5e42]:
+          - generic [ref=f5e43]: 16 a 30 dias
+          - generic [ref=f5e44]: Giro regular
+        - generic "Atenção para capital travado em estoque" [ref=f5e45]:
+          - generic [ref=f5e46]: "> 30 dias"
+          - generic [ref=f5e47]: Giro lento
+    - generic [ref=f5e48]:
+      - generic [ref=f5e49]:
+        - generic [ref=f5e50]: Modelos/Ano Monitorados
+        - generic [ref=f5e57]: 270 linhas
+        - generic [ref=f5e59]: 328 anúncios ativos em São Paulo
+      - generic [ref=f5e60]:
+        - generic [ref=f5e61]: Giro Médio Regional
+        - generic [ref=f5e67]: 26 dias
+        - generic [ref=f5e69]: Média ponderada por 838 vendas
+      - generic [ref=f5e70]:
+        - generic [ref=f5e71]: Líder de Giro (#1)
+        - generic [ref=f5e76]: FIAT STRADA 2023
+        - generic [ref=f5e77]: Saída em 9 dias (mediana)
+      - generic [ref=f5e78]:
+        - generic [ref=f5e79]: Preço Médio de Estoque
+        - generic [ref=f5e84]: R$ 107.140
+        - generic [ref=f5e86]: Média anunciada, ponderada pelo estoque
+    - generic [ref=f5e88]:
+      - generic [ref=f5e89]:
+        - button "Selecionar Região" [ref=f5e94] [cursor=pointer]:
+          - generic [ref=f5e95]: São Paulo
+        - generic [ref=f5e98]: SP
+      - button "Selecionar Cidade" [ref=f5e103] [cursor=pointer]:
+        - generic [ref=f5e104]: São Paulo
+      - tablist "Filtro de Período" [ref=f5e124]:
+        - tab "Últimos 30 Dias" [selected] [ref=f5e125] [cursor=pointer]
+        - tab "Últimos 7 Dias" [ref=f5e128] [cursor=pointer]
+      - tablist "Nível do ranking" [ref=f5e130]:
+        - tab "Por ano" [selected] [ref=f5e131] [cursor=pointer]
+        - tab "Por modelo" [ref=f5e134] [cursor=pointer]
+    - generic [ref=f5e137]:
+      - region "Matriz de Oportunidades do Pátio" [ref=f5e138]:
+        - generic [ref=f5e139]:
+          - generic [ref=f5e140]:
+            - heading "Matriz de Oportunidades" [level=2] [ref=f5e141]
+            - paragraph [ref=f5e142]: Velocidade de venda versus tíquete médio em SP
+          - tablist [ref=f5e143]:
+            - button "Todos (50)" [ref=f5e144] [cursor=pointer]
+            - button "Alto valor / Rápido (7)" [ref=f5e650] [cursor=pointer]
+            - button "Barato / Rápido (15)" [ref=f5e651] [cursor=pointer]
+            - button "Alto valor / Lento (11)" [ref=f5e652] [cursor=pointer]
+            - button "Barato / Lento (17)" [ref=f5e653] [cursor=pointer]
+        - img [ref=f5e150]:
+          - generic [ref=f5e153]: ALTO VALOR · SAÍDA RÁPIDA
+          - generic [ref=f5e154]: BARATO · SAÍDA RÁPIDA
+          - generic [ref=f5e155]: ALTO VALOR · SAÍDA LENTA
+          - generic [ref=f5e156]: BARATO · SAÍDA LENTA
+          - generic [ref=f5e157]: "Giro: 17d"
+          - generic [ref=f5e160]: R$ 76k
+          - generic [ref=f5e167] [cursor=pointer]: "#1 STRADA 2023"
+          - generic [ref=f5e163] [cursor=pointer]: "#2 ONIX 2022"
+          - generic [ref=f5e169] [cursor=pointer]: "#3 ONIX 2023"
+          - generic [ref=f5e165] [cursor=pointer]
+          - generic [ref=f5e173] [cursor=pointer]
+          - generic [ref=f5e171] [cursor=pointer]
+          - generic [ref=f5e175] [cursor=pointer]
+          - generic [ref=f5e191] [cursor=pointer]
+          - generic [ref=f5e179] [cursor=pointer]
+          - generic [ref=f5e183] [cursor=pointer]
+          - generic [ref=f5e181] [cursor=pointer]
+          - generic [ref=f5e177] [cursor=pointer]
+          - generic [ref=f5e185] [cursor=pointer]
+          - generic [ref=f5e189] [cursor=pointer]
+          - generic [ref=f5e187] [cursor=pointer]
+          - generic [ref=f5e197] [cursor=pointer]
+          - generic [ref=f5e193] [cursor=pointer]
+          - generic [ref=f5e195] [cursor=pointer]
+          - generic [ref=f5e207] [cursor=pointer]
+          - generic [ref=f5e201] [cursor=pointer]
+          - generic [ref=f5e199] [cursor=pointer]
+          - generic [ref=f5e205] [cursor=pointer]
+          - generic [ref=f5e203] [cursor=pointer]
+          - generic [ref=f5e211] [cursor=pointer]
+          - generic [ref=f5e215] [cursor=pointer]
+          - generic [ref=f5e209] [cursor=pointer]
+          - generic [ref=f5e217] [cursor=pointer]
+          - generic [ref=f5e213] [cursor=pointer]
+          - generic [ref=f5e219] [cursor=pointer]
+          - generic [ref=f5e245] [cursor=pointer]
+          - generic [ref=f5e247] [cursor=pointer]
+          - generic [ref=f5e221] [cursor=pointer]
+          - generic [ref=f5e237] [cursor=pointer]
+          - generic [ref=f5e223] [cursor=pointer]
+          - generic [ref=f5e227] [cursor=pointer]
+          - generic [ref=f5e243] [cursor=pointer]
+          - generic [ref=f5e229] [cursor=pointer]
+          - generic [ref=f5e231] [cursor=pointer]
+          - generic [ref=f5e225] [cursor=pointer]
+          - generic [ref=f5e233] [cursor=pointer]
+          - generic [ref=f5e235] [cursor=pointer]
+          - generic [ref=f5e239] [cursor=pointer]
+          - generic [ref=f5e253] [cursor=pointer]
+          - generic [ref=f5e261] [cursor=pointer]
+          - generic [ref=f5e241] [cursor=pointer]
+          - generic [ref=f5e654] [cursor=pointer]
+          - generic [ref=f5e249] [cursor=pointer]
+          - generic [ref=f5e656] [cursor=pointer]
+          - generic [ref=f5e658] [cursor=pointer]
+          - generic [ref=f5e660] [cursor=pointer]
+        - generic [ref=f5e263]:
+          - generic [ref=f5e264]:
+            - generic [ref=f5e265]: "Faixas:"
+            - generic [ref=f5e266]: Até 15 dias (rápida)
+            - generic [ref=f5e268]: 16 a 30 dias (média)
+            - generic [ref=f5e270]: Acima de 30 dias (lenta)
+          - generic [ref=f5e272]: "Médias: 17 dias · R$ 76.398"
+      - generic [ref=f5e273]:
+        - generic [ref=f5e274]:
+          - generic [ref=f5e276]:
+            - heading "Lista de Veículos" [level=2] [ref=f5e277]
+            - paragraph [ref=f5e278]: 20 linhas exibidas · Últimos 30 Dias de 270 no total
+          - generic [ref=f5e279]:
+            - generic [ref=f5e280]:
+              - textbox "Buscar modelo" [ref=f5e282]:
+                - /placeholder: Buscar modelo...
+              - generic [ref=f5e283]:
+                - button "Marca" [ref=f5e285] [cursor=pointer]:
+                  - generic [ref=f5e286]: Todas as marcas
+                - button "Preço" [ref=f5e290] [cursor=pointer]
+                - button "Giro" [ref=f5e295] [cursor=pointer]
+                - button "Ano" [ref=f5e300] [cursor=pointer]
+                - button "Vendas" [ref=f5e305] [cursor=pointer]
+            - generic [ref=f5e662]:
+              - generic [ref=f5e663]: "Filtros ativos:"
+              - generic [ref=f5e664]:
+                - generic [ref=f5e665]: "Cidade: São Paulo"
+                - 'button "Remover filtro Cidade: São Paulo" [ref=f5e666] [cursor=pointer]': ✕
+              - button "Limpar todos os filtros" [ref=f5e667] [cursor=pointer]: Limpar filtros
+        - table [ref=f5e310]:
+          - rowgroup [ref=f5e311]:
+            - row [ref=f5e312]:
+              - columnheader "#" [ref=f5e313]
+              - columnheader "Modelo" [ref=f5e314] [cursor=pointer]:
+                - text: Modelo
+                - generic [aria-hidden] [ref=f5e315]: ⇅
+              - columnheader "Giro" [ref=f5e316] [cursor=pointer]:
+                - text: Giro
+                - generic [aria-hidden] [ref=f5e317]: ⇅
+              - columnheader "Preço Mediano" [ref=f5e318] [cursor=pointer]:
+                - text: Preço Mediano
+                - generic [aria-hidden] [ref=f5e319]: ⇅
+              - columnheader "Vendas × Entradas" [ref=f5e320] [cursor=pointer]:
+                - text: Vendas × Entradas
+                - generic [aria-hidden] [ref=f5e321]: ⇅
+              - columnheader "Estoque" [ref=f5e322] [cursor=pointer]:
+                - text: Estoque
+                - generic [aria-hidden] [ref=f5e323]: ⇅
+          - rowgroup [ref=f5e324]:
+            - row [ref=f5e671] [cursor=pointer]:
+              - cell "1" [ref=f5e672]
+              - cell "FIAT STRADA 2023" [ref=f5e360]:
+                - generic [ref=f5e361]:
+                  - generic [ref=f5e362]: FIAT STRADA
+                  - generic [ref=f5e363]: "2023"
+              - cell "9 dias Alta Saída" [ref=f5e673]:
+                - generic [ref=f5e365]:
+                  - generic [ref=f5e366]: 9 dias
+                  - generic [ref=f5e367]: Alta Saída
+              - cell "R$ 97.272" [ref=f5e674]
+              - cell "8 vendas × 9 entradas" [ref=f5e675]
+              - cell "3 ativos · 11d" [ref=f5e676]
+            - row [ref=f5e677] [cursor=pointer]:
+              - cell "2" [ref=f5e678]
+              - cell "CHEVROLET ONIX 2022" [ref=f5e328]:
+                - generic [ref=f5e329]:
+                  - generic [ref=f5e330]: CHEVROLET ONIX
+                  - generic [ref=f5e331]: "2022"
+              - cell "12 dias Alta Saída" [ref=f5e332]:
+                - generic [ref=f5e333]:
+                  - generic [ref=f5e334]: 12 dias
+                  - generic [ref=f5e335]: Alta Saída
+              - cell "R$ 73.008" [ref=f5e336]
+              - cell "9 vendas × 12 entradas" [ref=f5e679]
+              - cell "3 ativos · 7d" [ref=f5e680]
+            - row [ref=f5e681] [cursor=pointer]:
+              - cell "3" [ref=f5e682]
+              - cell "CHEVROLET ONIX 2023" [ref=f5e376]:
+                - generic [ref=f5e377]:
+                  - generic [ref=f5e378]: CHEVROLET ONIX
+                  - generic [ref=f5e379]: "2023"
+              - cell "14 dias Alta Saída" [ref=f5e380]:
+                - generic [ref=f5e381]:
+                  - generic [ref=f5e382]: 14 dias
+                  - generic [ref=f5e383]: Alta Saída
+              - cell "R$ 68.919" [ref=f5e683]
+              - cell "10 vendas × 9 entradas" [ref=f5e684]
+              - cell "3 ativos · 17d" [ref=f5e685]
+            - row [ref=f5e686] [cursor=pointer]:
+              - cell "4" [ref=f5e687]
+              - cell "CHEVROLET ONIX 2021" [ref=f5e344]:
+                - generic [ref=f5e345]:
+                  - generic [ref=f5e346]: CHEVROLET ONIX
+                  - generic [ref=f5e347]: "2021"
+              - cell "14 dias Alta Saída" [ref=f5e688]:
+                - generic [ref=f5e349]:
+                  - generic [ref=f5e350]: 14 dias
+                  - generic [ref=f5e351]: Alta Saída
+              - cell "R$ 64.598" [ref=f5e352]
+              - cell "9 vendas × 8 entradas" [ref=f5e689]
+              - cell "3 ativos · 11d" [ref=f5e690]
+            - row [ref=f5e691] [cursor=pointer]:
+              - cell "5" [ref=f5e692]
+              - cell "CHEVROLET ONIX 2019" [ref=f5e408]:
+                - generic [ref=f5e409]:
+                  - generic [ref=f5e410]: CHEVROLET ONIX
+                  - generic [ref=f5e411]: "2019"
+              - cell "15 dias Alta Saída" [ref=f5e412]:
+                - generic [ref=f5e413]:
+                  - generic [ref=f5e414]: 15 dias
+                  - generic [ref=f5e415]: Alta Saída
+              - cell "R$ 62.640" [ref=f5e416]
+              - cell "9 vendas × 8 entradas" [ref=f5e693]
+              - cell "3 ativos · 9d" [ref=f5e694]
+            - row [ref=f5e695] [cursor=pointer]:
+              - cell "6" [ref=f5e696]
+              - cell "CHEVROLET ONIX 2020" [ref=f5e392]:
+                - generic [ref=f5e393]:
+                  - generic [ref=f5e394]: CHEVROLET ONIX
+                  - generic [ref=f5e395]: "2020"
+              - cell "16 dias Giro Normal" [ref=f5e697]:
+                - generic [ref=f5e397]:
+                  - generic [ref=f5e398]: 16 dias
+                  - generic [ref=f5e399]: Giro Normal
+              - cell "R$ 57.126" [ref=f5e698]
+              - cell "9 vendas × 7 entradas" [ref=f5e699]
+              - cell "3 ativos · 10d" [ref=f5e700]
+            - row [ref=f5e701] [cursor=pointer]:
+              - cell "7" [ref=f5e422]
+              - cell "FIAT STRADA 2022" [ref=f5e424]:
+                - generic [ref=f5e425]:
+                  - generic [ref=f5e426]: FIAT STRADA
+                  - generic [ref=f5e427]: "2022"
+              - cell "12 dias Alta Saída" [ref=f5e702]:
+                - generic [ref=f5e429]:
+                  - generic [ref=f5e430]: 12 dias
+                  - generic [ref=f5e431]: Alta Saída
+              - cell "R$ 98.124" [ref=f5e703]
+              - cell "8 vendas × 9 entradas" [ref=f5e704]
+              - cell "2 ativos · 12d" [ref=f5e705]
+            - row [ref=f5e706] [cursor=pointer]:
+              - cell "8" [ref=f5e707]
+              - cell "HYUNDAI HB20 2023" [ref=f5e552]:
+                - generic [ref=f5e553]:
+                  - generic [ref=f5e554]: HYUNDAI HB20
+                  - generic [ref=f5e555]: "2023"
+              - cell "14 dias Alta Saída" [ref=f5e708]:
+                - generic [ref=f5e557]:
+                  - generic [ref=f5e558]: 14 dias
+                  - generic [ref=f5e559]: Alta Saída
+              - cell "R$ 78.240" [ref=f5e709]
+              - cell "8 vendas × 7 entradas" [ref=f5e710]
+              - cell "3 ativos · 16d" [ref=f5e711]
+            - row [ref=f5e712] [cursor=pointer]:
+              - cell "9" [ref=f5e454]
+              - cell "HYUNDAI HB20 2022" [ref=f5e456]:
+                - generic [ref=f5e457]:
+                  - generic [ref=f5e458]: HYUNDAI HB20
+                  - generic [ref=f5e459]: "2022"
+              - cell "13 dias Alta Saída" [ref=f5e460]:
+                - generic [ref=f5e461]:
+                  - generic [ref=f5e462]: 13 dias
+                  - generic [ref=f5e463]: Alta Saída
+              - cell "R$ 66.082" [ref=f5e464]
+              - cell "7 vendas × 8 entradas" [ref=f5e713]
+              - cell "3 ativos · 7d" [ref=f5e714]
+            - row [ref=f5e715] [cursor=pointer]:
+              - cell "10" [ref=f5e716]
+              - cell "CHEVROLET ONIX 2018" [ref=f5e488]:
+                - generic [ref=f5e489]:
+                  - generic [ref=f5e490]: CHEVROLET ONIX
+                  - generic [ref=f5e491]: "2018"
+              - cell "18 dias Giro Normal" [ref=f5e717]:
+                - generic [ref=f5e493]:
+                  - generic [ref=f5e494]: 18 dias
+                  - generic [ref=f5e495]: Giro Normal
+              - cell "R$ 57.638" [ref=f5e496]
+              - cell "9 vendas × 6 entradas" [ref=f5e718]
+              - cell "2 ativos · 7d" [ref=f5e719]
+            - row [ref=f5e720] [cursor=pointer]:
+              - cell "11" [ref=f5e721]
+              - cell "CHEVROLET ONIX 2017" [ref=f5e472]:
+                - generic [ref=f5e473]:
+                  - generic [ref=f5e474]: CHEVROLET ONIX
+                  - generic [ref=f5e475]: "2017"
+              - cell "18 dias Giro Normal" [ref=f5e476]:
+                - generic [ref=f5e477]:
+                  - generic [ref=f5e478]: 18 dias
+                  - generic [ref=f5e479]: Giro Normal
+              - cell "R$ 52.273" [ref=f5e722]
+              - cell "9 vendas × 4 entradas" [ref=f5e723]
+              - cell "2 ativos · 20d" [ref=f5e724]
+            - row [ref=f5e725] [cursor=pointer]:
+              - cell "12" [ref=f5e726]
+              - cell "FIAT STRADA 2017" [ref=f5e440]:
+                - generic [ref=f5e441]:
+                  - generic [ref=f5e442]: FIAT STRADA
+                  - generic [ref=f5e443]: "2017"
+              - cell "14 dias Alta Saída" [ref=f5e727]:
+                - generic [ref=f5e445]:
+                  - generic [ref=f5e446]: 14 dias
+                  - generic [ref=f5e447]: Alta Saída
+              - cell "R$ 66.995" [ref=f5e728]
+              - cell "7 vendas × 4 entradas" [ref=f5e729]
+              - cell "2 ativos · 10d" [ref=f5e730]
+            - row [ref=f5e731] [cursor=pointer]:
+              - cell "13" [ref=f5e732]
+              - cell "FIAT STRADA 2021" [ref=f5e504]:
+                - generic [ref=f5e505]:
+                  - generic [ref=f5e506]: FIAT STRADA
+                  - generic [ref=f5e507]: "2021"
+              - cell "15 dias Giro Normal" [ref=f5e733]:
+                - generic [ref=f5e509]:
+                  - generic [ref=f5e510]: 15 dias
+                  - generic [ref=f5e511]: Giro Normal
+              - cell "R$ 75.033" [ref=f5e734]
+              - cell "7 vendas × 5 entradas" [ref=f5e735]
+              - cell "2 ativos · 13d" [ref=f5e736]
+            - row [ref=f5e737] [cursor=pointer]:
+              - cell "14" [ref=f5e534]
+              - cell "FIAT STRADA 2020" [ref=f5e536]:
+                - generic [ref=f5e537]:
+                  - generic [ref=f5e538]: FIAT STRADA
+                  - generic [ref=f5e539]: "2020"
+              - cell "14 dias Alta Saída" [ref=f5e738]:
+                - generic [ref=f5e541]:
+                  - generic [ref=f5e542]: 14 dias
+                  - generic [ref=f5e543]: Alta Saída
+              - cell "R$ 73.817" [ref=f5e739]
+              - cell "7 vendas × 5 entradas" [ref=f5e740]
+              - cell "2 ativos · 8d" [ref=f5e741]
+            - row [ref=f5e742] [cursor=pointer]:
+              - cell "15" [ref=f5e743]
+              - cell "FIAT STRADA 2019" [ref=f5e520]:
+                - generic [ref=f5e521]:
+                  - generic [ref=f5e522]: FIAT STRADA
+                  - generic [ref=f5e523]: "2019"
+              - cell "15 dias Giro Normal" [ref=f5e524]:
+                - generic [ref=f5e525]:
+                  - generic [ref=f5e526]: 15 dias
+                  - generic [ref=f5e527]: Giro Normal
+              - cell "R$ 69.964" [ref=f5e744]
+              - cell "7 vendas × 7 entradas" [ref=f5e745]
+              - cell "2 ativos · 18d" [ref=f5e746]
+            - row [ref=f5e747] [cursor=pointer]:
+              - cell "16" [ref=f5e748]
+              - cell "VOLKSWAGEN POLO 2023" [ref=f5e600]:
+                - generic [ref=f5e601]:
+                  - generic [ref=f5e602]: VOLKSWAGEN POLO
+                  - generic [ref=f5e603]: "2023"
+              - cell "13 dias Alta Saída" [ref=f5e749]:
+                - generic [ref=f5e605]:
+                  - generic [ref=f5e606]: 13 dias
+                  - generic [ref=f5e607]: Alta Saída
+              - cell "R$ 86.860" [ref=f5e608]
+              - cell "6 vendas × 4 entradas" [ref=f5e750]
+              - cell "2 ativos · 19d" [ref=f5e751]
+            - row [ref=f5e752] [cursor=pointer]:
+              - cell "17" [ref=f5e753]
+              - cell "FIAT STRADA 2018" [ref=f5e568]:
+                - generic [ref=f5e569]:
+                  - generic [ref=f5e570]: FIAT STRADA
+                  - generic [ref=f5e571]: "2018"
+              - cell "17 dias Giro Normal" [ref=f5e572]:
+                - generic [ref=f5e573]:
+                  - generic [ref=f5e574]: 17 dias
+                  - generic [ref=f5e575]: Giro Normal
+              - cell "R$ 74.520" [ref=f5e576]
+              - cell "7 vendas × 5 entradas" [ref=f5e754]
+              - cell "2 ativos · 4d" [ref=f5e755]
+            - row [ref=f5e756] [cursor=pointer]:
+              - cell "18" [ref=f5e757]
+              - cell "HYUNDAI HB20 2019" [ref=f5e584]:
+                - generic [ref=f5e585]:
+                  - generic [ref=f5e586]: HYUNDAI HB20
+                  - generic [ref=f5e587]: "2019"
+              - cell "18 dias Giro Normal" [ref=f5e588]:
+                - generic [ref=f5e589]:
+                  - generic [ref=f5e590]: 18 dias
+                  - generic [ref=f5e591]: Giro Normal
+              - cell "R$ 59.721" [ref=f5e758]
+              - cell "7 vendas × 6 entradas" [ref=f5e759]
+              - cell "2 ativos · 29d" [ref=f5e760]
+            - row [ref=f5e761] [cursor=pointer]:
+              - cell "19" [ref=f5e762]
+              - cell "HYUNDAI HB20 2020" [ref=f5e764]:
+                - generic [ref=f5e765]:
+                  - generic [ref=f5e766]: HYUNDAI HB20
+                  - generic [ref=f5e767]: "2020"
+              - cell "18 dias Giro Normal" [ref=f5e768]:
+                - generic [ref=f5e769]:
+                  - generic [ref=f5e770]: 18 dias
+                  - generic [ref=f5e771]: Giro Normal
+              - cell "R$ 65.435" [ref=f5e772]
+              - cell "7 vendas × 6 entradas" [ref=f5e773]
+              - cell "3 ativos · 29d" [ref=f5e775]
+            - row [ref=f5e777] [cursor=pointer]:
+              - cell "20" [ref=f5e630]
+              - cell "VOLKSWAGEN POLO 2022" [ref=f5e632]:
+                - generic [ref=f5e633]:
+                  - generic [ref=f5e634]: VOLKSWAGEN POLO
+                  - generic [ref=f5e635]: "2022"
+              - cell "15 dias Giro Normal" [ref=f5e778]:
+                - generic [ref=f5e637]:
+                  - generic [ref=f5e638]: 15 dias
+                  - generic [ref=f5e639]: Giro Normal
+              - cell "R$ 83.309" [ref=f5e779]
+              - cell "6 vendas × 6 entradas" [ref=f5e780]
+              - cell "2 ativos · 12d" [ref=f5e781]
+        - generic [ref=f5e646]:
+          - button "← Anterior" [disabled] [ref=f5e647]
+          - generic [ref=f5e648]: Página 1 de 14
+          - button "Próxima →" [ref=f5e649] [cursor=pointer]
+  - dialog [ref=f5e783]:
+    - generic [ref=f5e784]:
+      - generic [ref=f5e785]:
+        - generic [ref=f5e786]:
+          - generic [ref=f5e787]: "Região: SP · São Paulo"
+          - generic [ref=f5e788]: Mercado Concorrente
+        - heading [level=2] [ref=f5e789]
+      - button "Fechar" [ref=f5e795] [cursor=pointer]: ✕
+    - generic [ref=f5e796]:
+      - generic [ref=f5e797]:
+        - generic [ref=f5e798]:
+          - generic [ref=f5e799]: Giro (mediana)
+          - generic [ref=f5e804]: 9 dias
+          - generic [ref=f5e805]: Média 9 dias · 8 vendas
+        - generic [ref=f5e806]:
+          - generic [ref=f5e807]: Preço Mediano Anunciado
+          - generic [ref=f5e812]: R$ 97.272
+          - generic [ref=f5e813]: Média R$ 98.274
+        - generic [ref=f5e814]:
+          - generic [ref=f5e815]: Preço Mediano de Saída
+          - generic [ref=f5e821]: R$ 98.776
+          - generic [ref=f5e822]: Último preço dos vendidos
+        - generic [ref=f5e823]:
+          - generic [ref=f5e824]: Faixa Anunciada
+          - generic [ref=f5e830]: R$ 94.263 – R$ 103.288
+          - generic [ref=f5e831]: Menor e maior oferta ativa
+        - generic [ref=f5e832]:
+          - generic [ref=f5e833]: Estoque × Entradas
+          - generic [ref=f5e839]: 3 ativos
+          - generic [ref=f5e840]: 9 entradas no período · idade 11 dias
+      - generic [ref=f5e841]:
+        - heading "Comparativo de Anos" [level=3] [ref=f5e842]
+        - paragraph [ref=f5e843]: Outros anos de FIAT STRADA no mesmo mercado e período
+      - table [ref=f5e845]:
+        - rowgroup [ref=f5e846]:
+          - row [ref=f5e847]:
+            - columnheader "Ano" [ref=f5e848]
+            - columnheader "Preço Mediano" [ref=f5e849]
+            - columnheader "Giro (mediana)" [ref=f5e850]
+            - columnheader "Vendas" [ref=f5e851]
+            - columnheader "Estoque" [ref=f5e852]
+        - rowgroup [ref=f5e853]:
+          - row [ref=f5e854]:
+            - cell "2017" [ref=f5e855]
+            - cell "R$ 66.995" [ref=f5e857]
+            - cell "14 dias" [ref=f5e858]
+            - cell "7" [ref=f5e859]
+            - cell "2" [ref=f5e860]
+          - row [ref=f5e861]:
+            - cell "2018" [ref=f5e862]
+            - cell "R$ 74.520" [ref=f5e864]
+            - cell "17 dias" [ref=f5e865]
+            - cell "7" [ref=f5e866]
+            - cell "2" [ref=f5e867]
+          - row [ref=f5e868]:
+            - cell "2019" [ref=f5e869]
+            - cell "R$ 69.964" [ref=f5e871]
+            - cell "15 dias" [ref=f5e872]
+            - cell "7" [ref=f5e873]
+            - cell "2" [ref=f5e874]
+          - row [ref=f5e875]:
+            - cell "2020" [ref=f5e876]
+            - cell "R$ 73.817" [ref=f5e878]
+            - cell "14 dias" [ref=f5e879]
+            - cell "7" [ref=f5e880]
+            - cell "2" [ref=f5e881]
+          - row [ref=f5e882]:
+            - cell "2021" [ref=f5e883]
+            - cell "R$ 75.033" [ref=f5e885]
+            - cell "15 dias" [ref=f5e886]
+            - cell "7" [ref=f5e887]
+            - cell "2" [ref=f5e888]
+          - row [ref=f5e889]:
+            - cell "2022" [ref=f5e890]
+            - cell "R$ 98.124" [ref=f5e892]
+            - cell "12 dias" [ref=f5e893]
+            - cell "8" [ref=f5e894]
+            - cell "2" [ref=f5e895]
+      - generic [ref=f5e896]:
+        - heading "Ofertas Concorrentes (3)" [level=3] [ref=f5e897]
+        - paragraph [ref=f5e898]: Anúncios ativos de outras lojas e concessionárias, do mais barato ao mais caro
+      - table [ref=f5e900]:
+        - rowgroup [ref=f5e901]:
+          - row [ref=f5e902]:
+            - columnheader "Loja / Revenda" [ref=f5e903]
+            - columnheader "Preço Anunciado" [ref=f5e904]
+            - columnheader "Ano" [ref=f5e905]
+            - columnheader "Versão / Motorização" [ref=f5e906]
+            - columnheader "Quilometragem" [ref=f5e907]
+            - columnheader "Cidade" [ref=f5e908]
+            - columnheader "Anunciado há" [ref=f5e909]
+            - columnheader "Anúncio" [ref=f5e910]
+        - rowgroup [ref=f5e911]:
+          - row [ref=f5e912]:
+            - cell "🏪 Loja SP-6" [ref=f5e913]:
+              - generic [ref=f5e914]:
+                - generic [ref=f5e915]: 🏪
+                - generic [ref=f5e916]: Loja SP-6
+            - cell "R$ 94.263" [ref=f5e917]
+            - cell "2023" [ref=f5e918]
+            - cell "1.3 · 1.3 FIREFLY FLEX VOLCANO CD MANUAL" [ref=f5e920]
+            - cell "36.000 km" [ref=f5e921]
+            - cell "São Paulo" [ref=f5e922]
+            - cell "11 dias" [ref=f5e923]
+            - cell "—" [ref=f5e924]
+          - row [ref=f5e925]:
+            - cell "🏪 Loja SP-6" [ref=f5e926]:
+              - generic [ref=f5e927]:
+                - generic [ref=f5e928]: 🏪
+                - generic [ref=f5e929]: Loja SP-6
+            - cell "R$ 97.272" [ref=f5e930]
+            - cell "2023" [ref=f5e931]
+            - cell "1.3 · 1.3 FIREFLY FLEX VOLCANO CD MANUAL" [ref=f5e933]
+            - cell "39.000 km" [ref=f5e934]
+            - cell "São Paulo" [ref=f5e935]
+            - cell "19 dias" [ref=f5e936]
+            - cell "—" [ref=f5e937]
+          - row [ref=f5e938]:
+            - cell "🏪 Loja SP-0" [ref=f5e939]:
+              - generic [ref=f5e940]:
+                - generic [ref=f5e941]: 🏪
+                - generic [ref=f5e942]: Loja SP-0
+            - cell "R$ 103.288" [ref=f5e943]
+            - cell "2023" [ref=f5e944]
+            - cell "1.3 · 1.3 FIREFLY FLEX VOLCANO CD MANUAL" [ref=f5e946]
+            - cell "45.000 km" [ref=f5e947]
+            - cell "São Paulo" [ref=f5e948]
+            - cell "5 dias" [ref=f5e949]
+            - cell "—" [ref=f5e950]

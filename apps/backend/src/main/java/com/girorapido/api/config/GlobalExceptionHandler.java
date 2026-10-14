@@ -1,5 +1,6 @@
 package com.girorapido.api.config;
 
+import com.girorapido.api.billing.service.BillingUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -52,6 +53,14 @@ public class GlobalExceptionHandler {
                         "error", "Not Found",
                         "message", ex.getMessage() != null ? ex.getMessage() : "Resource not found"
                 ));
+    }
+
+    /** Stripe sem configuração ou fora do ar. */
+    @ExceptionHandler(BillingUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleBillingUnavailable(BillingUnavailableException ex) {
+        log.error("Billing indisponível: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", "Service Unavailable", "message", "Payment unavailable"));
     }
 
     private ResponseEntity<Map<String, Object>> badRequest(String message) {

@@ -3,14 +3,14 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Menu, X } from 'lucide-react';
 import HeroSequence, { FINAL_FRAME } from './HeroSequence';
 import {
-  PLANS,
+  PLAN,
   PREVIEW_ROWS,
   REVIEWS,
   formatMonthlyPrice,
 } from './content';
 import { GIRO_FILTER_LABELS } from '../types';
 import { isAuthenticated } from '../services/api';
-import isotipoLogo from '../assets/logos/Isotipo_GR-96.webp';
+import BrandMark from '../components/BrandMark';
 import './landing.css';
 
 const NAV_LINKS = [
@@ -49,7 +49,7 @@ const currency = (value: number) =>
 function Brand() {
   return (
     <Link to="/" className="lp-brand" aria-label="GiroRápido, página inicial">
-      <img src={isotipoLogo} alt="" className="lp-brand__mark" width={28} height={28} />
+      <BrandMark size={28} className="lp-brand__mark" />
       <span className="lp-brand__name">GiroRápido</span>
     </Link>
   );
@@ -83,7 +83,7 @@ function LandingHeader({ solid }: { solid: boolean }) {
           <Link to={loggedIn ? '/dashboard' : '/login'} className="lp-header__signin">
             {loggedIn ? 'Dashboard' : 'Entrar'}
           </Link>
-          <Link to="/criar-conta" className="lp-btn lp-btn--go lp-btn--sm">
+          <Link to="/create-account" className="lp-btn lp-btn--go lp-btn--sm">
             Criar conta
           </Link>
           <button
@@ -151,7 +151,7 @@ export default function LandingPage() {
             rápido e quais encalham.
           </p>
           <div className="hero__actions">
-            <Link to="/criar-conta" className="lp-btn lp-btn--go">
+            <Link to="/create-account" className="lp-btn lp-btn--go">
               Criar conta
             </Link>
             <Link to="/dashboard" className="lp-btn lp-btn--line">
@@ -248,44 +248,32 @@ export default function LandingPage() {
         <section id="planos" className="lp-section lp-pricing" aria-labelledby="pricing-title">
           <div className="lp-wrap">
             <h2 id="pricing-title" className="lp-h2">
-              Um plano para cada tamanho de operação.
+              Um plano, tudo incluído.
             </h2>
-            <p className="lp-note">Valores provisórios. Preços e limites finais ainda serão definidos.</p>
+            <p className="lp-note">Valor provisório. O preço final ainda será confirmado.</p>
 
             <div className="lp-plans">
-              {PLANS.map((plan) => (
-                <article
-                  key={plan.id}
-                  className="lp-plan"
-                  data-featured={plan.featured ? 'true' : undefined}
-                  aria-labelledby={`plan-${plan.id}`}
-                >
-                  {plan.featured && <span className="lp-plan__flag">Mais escolhido</span>}
-                  <h3 id={`plan-${plan.id}`} className="lp-plan__name">
-                    {plan.name}
-                  </h3>
-                  <p className="lp-plan__summary">{plan.summary}</p>
-                  <p className="lp-plan__price">
-                    <span className="lp-plan__amount">{formatMonthlyPrice(plan.monthlyPrice)}</span>
-                    <span className="lp-plan__period">/mês</span>
-                  </p>
-                  <ul className="lp-plan__benefits">
-                    {plan.benefits.map((benefit) => (
-                      <li key={benefit}>
-                        <Check size={16} strokeWidth={2} aria-hidden="true" />
-                        {benefit}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link
-                    to={`/criar-conta?plano=${plan.id}`}
-                    className={`lp-btn ${plan.featured ? 'lp-btn--go' : 'lp-btn--line'} lp-plan__cta`}
-                    aria-label={`Criar conta no plano ${plan.name}`}
-                  >
-                    Criar conta
-                  </Link>
-                </article>
-              ))}
+              <article className="lp-plan" aria-labelledby="plan-title">
+                <h3 id="plan-title" className="lp-plan__name">
+                  {PLAN.name}
+                </h3>
+                <p className="lp-plan__summary">{PLAN.summary}</p>
+                <p className="lp-plan__price">
+                  <span className="lp-plan__amount">{formatMonthlyPrice(PLAN.monthlyPrice)}</span>
+                  <span className="lp-plan__period">/mês</span>
+                </p>
+                <ul className="lp-plan__benefits">
+                  {PLAN.benefits.map((benefit) => (
+                    <li key={benefit}>
+                      <Check size={16} strokeWidth={2} aria-hidden="true" />
+                      {benefit}
+                    </li>
+                  ))}
+                </ul>
+                <Link to="/create-account" className="lp-btn lp-btn--go lp-plan__cta">
+                  Criar conta
+                </Link>
+              </article>
             </div>
           </div>
         </section>
@@ -330,7 +318,7 @@ export default function LandingPage() {
               Compre o que sai do pátio primeiro.
             </h2>
             <p className="lp-lead">Crie sua conta e veja o giro da sua região hoje.</p>
-            <Link to="/criar-conta" className="lp-btn lp-btn--go">
+            <Link to="/create-account" className="lp-btn lp-btn--go">
               Criar conta
               <ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" />
             </Link>

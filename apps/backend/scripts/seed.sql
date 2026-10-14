@@ -25,6 +25,10 @@ INSERT INTO users (id, email, password_hash, role) VALUES
     ('a0000000-0000-0000-0000-000000000001', 'admin@girorapido.com', '$2a$10$7ke8QENVmFNiLIGn0FQ.weI3A3yUCW.oH3colxuuffyQIcR91nzza', 'ADMIN'),
     ('a0000000-0000-0000-0000-000000000002', 'user@girorapido.com',  '$2a$10$7ke8QENVmFNiLIGn0FQ.weI3A3yUCW.oH3colxuuffyQIcR91nzza', 'USER');
 
+-- Assinatura ativa fictícia do user@ (o admin acessa sem assinatura). Não existe no Stripe.
+INSERT INTO subscriptions (id, user_id, stripe_customer_id, stripe_subscription_id, status, current_period_end) VALUES
+    ('b0000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000002', 'cus_seed', 'sub_seed', 'active', now() + interval '30 days');
+
 
 -- 3. MODELOS DE REFERÊNCIA
 --    Por modelo/UF:

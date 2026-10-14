@@ -19,6 +19,10 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
       },
+      '/billing': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
       '/ranking': {
         target: apiTarget,
         changeOrigin: true,

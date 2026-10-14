@@ -1,9 +1,8 @@
 import axios from 'axios';
 import type {
   LoginRequest,
-  AuthResponse,
   RegisterRequest,
-  RegisterResponse,
+  AuthResponse,
   RankingResponse,
   RankingDetail,
   RankingOverview,
@@ -34,7 +33,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-/* ── Response Interceptor — Handle 401 ────────────────────── */
+/* ── Response Interceptor — Handle 401 e 402 ──────────────── */
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -49,6 +48,14 @@ api.interceptors.response.use(
       if (!window.location.pathname.includes('/login')) {
         window.location.href = '/login?expired=true';
       }
+    }
+    // 402: logado, mas sem assinatura ativa. Só a tela de assinatura é útil nesse estado.
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 402 &&
+      !window.location.pathname.startsWith('/assinatura')
+    ) {
+      window.location.href = '/assinatura';
     }
     return Promise.reject(error);
   }
@@ -106,10 +113,43 @@ export async function login(credentials: LoginRequest): Promise<AuthResponse> {
   return data;
 }
 
-/** Cria a conta (201). O backend não devolve token; é preciso chamar `login` em seguida. */
-export async function register(request: RegisterRequest): Promise<RegisterResponse> {
-  const { data } = await api.post<RegisterResponse>('/auth/register', request);
+/** Cria a sessão de pagamento do Stripe. A conta só passa a existir depois que o pagamento é confirmado. */
+export async function createCheckout(request: RegisterRequest): Promise<string> {
+  const { data } = await api.post<{ url: string }>('/billing/checkout', request);
+  return data.url;
+}
+
+/** true quando o pagamento foi confirmado pelo webhook e a conta já existe. */
+export async function getCheckoutReady(sessionId: string): Promise<boolean> {
+  const { data } = await api.get<{ ready: boolean }>('/billing/checkout-status', {
+    params: { session_id: sessionId },
+  });
+  return data.ready;
+}
+
+/** Situação da assinatura do usuário logado; `canResubscribe` = precisa de uma nova assinatura. */
+export interface SubscriptionInfo {
+  status: string | null;
+  canResubscribe: boolean;
+  /** Fim do período já pago (ISO); null se desconhecido. */
+  currentPeriodEnd: string | null;
+}
+
+export async function getSubscription(): Promise<SubscriptionInfo> {
+  const { data } = await api.get<SubscriptionInfo>('/billing/subscription');
   return data;
+}
+
+/** Checkout para quem já tem conta e cuja assinatura acabou. */
+export async function createResubscribeCheckout(): Promise<string> {
+  const { data } = await api.post<{ url: string }>('/billing/resubscribe');
+  return data.url;
+}
+
+/** URL do portal do Stripe para gerenciar a assinatura. */
+export async function createPortalSession(): Promise<string> {
+  const { data } = await api.post<{ url: string }>('/billing/portal');
+  return data.url;
 }
 
 export function logout(): void {

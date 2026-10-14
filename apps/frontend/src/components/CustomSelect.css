@@ -55,9 +55,7 @@
   min-width: 100%;
   max-height: 280px;
   overflow-y: auto;
-  margin: 0;
   padding: 4px;
-  list-style: none;
   background: var(--bg-elevated);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
@@ -91,4 +89,35 @@
   background: rgba(102, 156, 89, 0.14);
   color: #a3e69d;
   font-weight: 600;
+}
+
+.custom-select__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.custom-select__search {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 8px 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.custom-select__search:focus {
+  border-color: var(--accent);
+}
+
+.custom-select__empty {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text-tertiary);
 }

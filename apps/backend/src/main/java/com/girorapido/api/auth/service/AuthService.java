@@ -23,20 +23,13 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
-    public User register(RegisterRequest request) {
-        if (userRepository.findByEmail(request.email()).isPresent()) {
-            throw new IllegalArgumentException("Email already registered");
-        }
-
-        String passwordHash = passwordEncoder.encode(request.password());
-
-        User user = new User(request.email(), passwordHash, UserRole.USER);
-
-        return userRepository.save(user);
+    /** E-mail é case-insensitive: guardamos e buscamos sempre em minúsculas. */
+    public static String normalizeEmail(String email) {
+        return email.trim().toLowerCase();
     }
 
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.email())
+        User user = userRepository.findByEmail(normalizeEmail(request.email()))
                 .orElseThrow(() -> new IllegalArgumentException("Invalid credentials"));
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {

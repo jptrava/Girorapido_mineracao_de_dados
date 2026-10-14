@@ -1,0 +1,29 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img "GiroRápido" [ref=e6]
+      - generic [ref=e11]: GiroRápido
+    - img "GiroRápido" [ref=e14]
+    - generic [ref=e19]: Plataforma de Giro & Inteligência de Mercado
+  - generic [ref=e22]:
+    - link "← Voltar ao início" [ref=e23] [cursor=pointer]:
+      - /url: /
+    - generic [ref=e48]:
+      - generic [ref=e49]:
+        - generic [ref=e50]: Portal do Lojista
+        - heading "Acessar Painel" [level=1] [ref=e51]
+        - paragraph [ref=e52]: Velocidade de venda e preços reais do mercado para acelerar o giro do seu pátio.
+      - generic [ref=e53]:
+        - generic [ref=e54]:
+          - generic [ref=e55]: E-mail de acesso
+          - textbox "E-mail de acesso" [active] [ref=e56]:
+            - /placeholder: lojista@revenda.com.br
+        - generic [ref=e57]:
+          - generic [ref=e58]: Senha
+          - textbox "Senha" [ref=e59]:
+            - /placeholder: ••••••••
+        - button "Entrar no Painel" [ref=e60] [cursor=pointer]
+      - paragraph [ref=e61]:
+        - text: Ainda não tem conta?
+        - button "Criar conta" [ref=e62] [cursor=pointer]
+  - button "Criar conta" [ref=e63] [cursor=pointer]

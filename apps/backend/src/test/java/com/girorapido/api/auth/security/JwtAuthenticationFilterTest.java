@@ -3,6 +3,7 @@ package com.girorapido.api.auth.security;
 import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.auth.entity.UserRole;
 import com.girorapido.api.auth.repository.UserRepository;
+import com.girorapido.api.billing.repository.SubscriptionRepository;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -34,6 +35,9 @@ class JwtAuthenticationFilterTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private SubscriptionRepository subscriptionRepository;
 
     @Mock
     private HttpServletRequest request;

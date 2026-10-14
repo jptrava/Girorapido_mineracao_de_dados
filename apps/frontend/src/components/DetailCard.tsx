@@ -190,13 +190,14 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
                   <p className="empty-state__text">Nenhum anúncio ativo desta linha no momento.</p>
                 </div>
               ) : (
-                <div className="table-container">
+                <div className="table-container table-container--scroll">
                   <table className="table detail-table">
                     <thead>
                       <tr>
                         <th>Loja / Revenda</th>
                         <th>Preço Anunciado</th>
-                        <th>Ano / Versão</th>
+                        <th>Ano</th>
+                        <th>Versão / Motorização</th>
                         <th>Quilometragem</th>
                         <th>Cidade</th>
                         <th>Anunciado há</th>
@@ -219,11 +220,11 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
                           </td>
                           <td>
                             <span className="year-badge">{listing.vehicleYear ?? '—'}</span>
-                            {listing.version && (
-                              <div className="modal__section-sub" title={listing.transmission ?? undefined}>
-                                {listing.version}
-                              </div>
-                            )}
+                          </td>
+                          <td title={listing.transmission ?? undefined}>
+                            {[listing.engine && !listing.version?.includes(listing.engine) ? listing.engine : null, listing.version]
+                              .filter(Boolean)
+                              .join(' · ') || '—'}
                           </td>
                           <td>{formatMileage(listing.mileage)}</td>
                           <td>{listing.city ?? '—'}</td>

@@ -19,7 +19,11 @@ interface CustomSelectProps {
   badge?: string;
   /** pill = filtro de região/cidade; toolbar = mesmo visual dos dropdowns da lista. */
   variant?: 'pill' | 'toolbar';
+  /** Mostra um campo de busca no topo do menu, filtrando as opções localmente. */
+  searchable?: boolean;
 }
+
+const normalize = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function CustomSelect({
   value,
@@ -32,8 +36,10 @@ export default function CustomSelect({
   icon,
   badge,
   variant = 'pill',
+  searchable = false,
 }: CustomSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,9 +62,13 @@ export default function CustomSelect({
   const current = allOptions.find((o) => o.value === value);
   const isActive = value !== '';
 
+  const query = normalize(searchQuery.trim());
+  const visible = query ? allOptions.filter((o) => o.value && normalize(o.label).includes(query)) : allOptions;
+
   const pick = (v: string) => {
     onChange(v);
     setIsOpen(false);
+    setSearchQuery('');
   };
 
   const wrapperClass =
@@ -76,7 +86,10 @@ export default function CustomSelect({
       <button
         type="button"
         className={triggerClass}
-        onClick={() => setIsOpen((o) => !o)}
+        onClick={() => {
+          setIsOpen((o) => !o);
+          setSearchQuery('');
+        }}
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -101,8 +114,20 @@ export default function CustomSelect({
       {badge && <span className="region-badge-pill">{badge}</span>}
 
       {isOpen && (
-        <ul className="custom-select__menu" role="listbox" aria-label={ariaLabel}>
-          {allOptions.map((o) => (
+        <div className="custom-select__menu">
+          {searchable && (
+            <input
+              type="text"
+              autoFocus
+              className="custom-select__search"
+              placeholder="Buscar..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label={`Buscar em ${ariaLabel}`}
+            />
+          )}
+          <ul className="custom-select__list" role="listbox" aria-label={ariaLabel}>
+          {visible.map((o) => (
             <li key={o.value || '__all'}>
               <button
                 type="button"
@@ -115,7 +140,9 @@ export default function CustomSelect({
               </button>
             </li>
           ))}
-        </ul>
+          {visible.length === 0 && <li className="custom-select__empty">Nenhum resultado</li>}
+          </ul>
+        </div>
       )}
     </div>
   );

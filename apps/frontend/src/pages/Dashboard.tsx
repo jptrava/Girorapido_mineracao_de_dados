@@ -224,6 +224,7 @@ export default function Dashboard() {
               allLabel={availableCities.length === 0 ? 'Sem cidades com dados' : 'Todas as cidades'}
               disabled={availableCities.length === 0}
               ariaLabel="Selecionar Cidade"
+              searchable
               title={availableCities.length === 0 ? `Sem anúncios com cidade informada em ${region}` : undefined}
               icon={
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

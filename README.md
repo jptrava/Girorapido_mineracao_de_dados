@@ -54,7 +54,7 @@ flowchart TD
 3.  **Worker (`apps/worker`, Java 21 + Spring Boot):** único escritor de `listings`. Consome o stream via consumer group (mensagem processada sai do stream; inválida vai para `girorapido:events:dlq`), traduz o payload com o adapter do portal (`WebmotorsAdapter`) e aplica um pipeline comum: catálogo aberto de modelos, regras de status (vendido, reativação, heartbeat) e histórico de preço. Jobs agendados: `GiroEngineJob` reconstrói `model_market_metrics` com um único SQL; `GhostDetectionJob` marca anúncios abandonados.
 4.  **PostgreSQL:** fonte única de dados — as migrations (Flyway) vivem em `apps/backend`; o Worker só valida o schema (`ddl-auto=validate`), não o gerencia.
 5.  **Backend (`apps/backend`, Java 21 + Spring Boot):** expõe a API REST de leitura (autenticação JWT; ranking, overview, detalhe, cidades e marcas, todos autenticados) que alimenta o Dashboard. Não recebe anúncios via HTTP — a ingestão é 100% via Redis Stream.
-6.  **Frontend (`apps/frontend`, React 19 + Vite):** landing page pública (`/`), cadastro (`/criar-conta`), login (`/login`) e dashboard do lojista (`/dashboard`, protegido por JWT), consumindo a API do Backend. Veja [Frontend: rotas e landing page](#frontend-rotas-e-landing-page).
+6.  **Frontend (`apps/frontend`, React 19 + Vite):** landing page pública (`/`), cadastro (`/create-account`), login (`/login`) e dashboard do lojista (`/dashboard`, protegido por JWT), consumindo a API do Backend. Veja [Frontend: rotas e landing page](#frontend-rotas-e-landing-page).
 
 ---
 
@@ -84,14 +84,16 @@ flowchart TD
 | Rota | Página | Acesso |
 | --- | --- | --- |
 | `/` | Landing page comercial (`src/landing/`) | Pública |
-| `/criar-conta` | Cadastro (`src/pages/SignupPage.tsx`), aceita `?plano=essencial\|revenda\|rede` | Pública |
+| `/create-account` | Cadastro (mesma `src/pages/AuthPage.tsx` do login, com troca de lado) | Pública |
 | `/login` | Login | Pública |
+| `/checkout/sucesso` | Retorno do Stripe: aguarda o webhook liberar o acesso | Pública |
+| `/assinatura` | Assinatura inativa: assinar de novo ou gerenciar no portal do Stripe | Autenticada (JWT) |
 | `/dashboard` | Dashboard do lojista | Autenticada (JWT) |
 
 *   **Hero com sequência de frames:** os frames ficam em `apps/frontend/assets/car-frames/` (`frame-0001.webp` …). A quantidade é descoberta no build (`import.meta.glob`); basta trocar os arquivos. O carregador (`src/landing/frameSequence.ts`) baixa os arquivos comprimidos progressivamente e mantém só uma janela pequena de frames decodificados (16 no desktop, 10 no celular, 6 em aparelhos com pouca memória ou economia de dados, que também pulam um frame a cada dois). Com `prefers-reduced-motion`, a sequência nem é baixada: aparece o primeiro frame parado. Verificação rápida da lógica: `node --experimental-transform-types src/landing/frameSequence.check.ts`.
-*   **Planos, preços e depoimentos são mock**, centralizados em `src/landing/content.ts`. Landing e cadastro leem desse arquivo.
-*   **Cadastro:** usa `POST /auth/register` e, em seguida, `POST /auth/login` (o cadastro não devolve token).
-*   **Pagamento:** ainda **não existe** no backend. `src/services/checkout.ts` sempre responde "indisponível" e documenta o ponto de integração futuro com Stripe (sessão criada no backend, redirect no frontend, confirmação via webhook). Nenhuma chave do Stripe fica no frontend. Billing está fora do escopo atual (decisão 28 em [docs/dados.md](docs/dados.md)).
+*   **Plano único (R$ 99,90/mês) e depoimentos**, centralizados em `src/landing/content.ts` (depoimentos são mock). O valor cobrado vem do preço no Stripe (`STRIPE_PRICE_ID`); o do arquivo é só exibição.
+*   **Cadastro com pagamento:** `POST /billing/checkout` guarda o cadastro pendente e devolve a URL do Stripe Checkout. A conta só é criada pelo webhook `checkout.session.completed`, depois do pagamento. Não existe `POST /auth/register`.
+*   **Acesso:** `/ranking/**` exige assinatura ativa (402 sem ela). `/billing/resubscribe` e `/billing/portal` permitem reassinar e gerenciar a assinatura. Nenhuma chave do Stripe fica no frontend. Passo a passo de configuração (teste e produção): [docs/stripe.md](docs/stripe.md).
 
 ### Infraestrutura
 *   **Contêineres:** `Docker` e `Docker Compose` (`infrastructure/docker-compose.yml` para dev, `infrastructure/docker-compose.prod.yml` para produção; cada app tem seu `Dockerfile` e seu `.env`)
@@ -193,7 +195,7 @@ apps/backend/scripts/seed.sh   # usuário de teste: admin@girorapido.com / admin
 ```
 Sobe Postgres, Redis, Backend, Worker e Frontend. A ordem é garantida pelo compose: o Worker só sobe depois do Backend ficar healthy (é o Backend que aplica as migrations do Flyway).
 
-*   Landing em `http://localhost:5173/`, cadastro em `/criar-conta`, dashboard em `/dashboard`. Vite com hot-reload: o código de `apps/frontend` é montado no container. Mudou o `package.json`? Rode `docker compose -f infrastructure/docker-compose.yml up -d --build -V frontend`.
+*   Landing em `http://localhost:5173/`, cadastro em `/create-account`, dashboard em `/dashboard`. Vite com hot-reload: o código de `apps/frontend` é montado no container. Mudou o `package.json`? Rode `docker compose -f infrastructure/docker-compose.yml up -d --build -V frontend`.
 *   Backend em `http://localhost:8080`, Swagger UI em `/swagger-ui.html`.
 *   PostgreSQL em `localhost:5432` (banco `girorapido_db`, user/pass `postgres`), Redis em `localhost:6379`.
 *   Backend e Worker rodam a partir da imagem: depois de mudar código Java, `docker compose -f infrastructure/docker-compose.yml up -d --build backend worker`.
