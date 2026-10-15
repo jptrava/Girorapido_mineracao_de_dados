@@ -76,4 +76,48 @@ describe('RankingTable', () => {
     fireEvent.click(row);
     expect(onSelectRow).toHaveBeenCalledWith(expect.objectContaining({ normalizedModel: 'JEEP RENEGADE', vehicleYear: 0 }));
   });
+
+  it('renderiza o botão de expandir e aciona onToggleExpand ao clicar', () => {
+    const onToggleExpand = vi.fn();
+    const { container } = render(
+      <RankingTable
+        items={items}
+        onSelectRow={vi.fn()}
+        filters={DEFAULT_RANKING_FILTERS}
+        onFiltersChange={vi.fn()}
+        page={0}
+        totalPages={1}
+        onPageChange={vi.fn()}
+        onToggleExpand={onToggleExpand}
+        isExpanded={false}
+      />
+    );
+
+    const expandBtn = screen.getByRole('button', { name: 'Maximizar no Dashboard' });
+    expect(expandBtn).toBeTruthy();
+
+    fireEvent.click(expandBtn);
+    expect(onToggleExpand).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.table-card--expanded')).toBeNull();
+  });
+
+  it('exibe o botão "Restaurar visualização" e aplica classe quando expandido', () => {
+    const { container } = render(
+      <RankingTable
+        items={items}
+        onSelectRow={vi.fn()}
+        filters={DEFAULT_RANKING_FILTERS}
+        onFiltersChange={vi.fn()}
+        page={0}
+        totalPages={1}
+        onPageChange={vi.fn()}
+        onToggleExpand={vi.fn()}
+        isExpanded={true}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: 'Restaurar visualização' })).toBeTruthy();
+    expect(container.querySelector('.table-card--expanded')).toBeTruthy();
+  });
 });
+

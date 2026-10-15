@@ -99,4 +99,51 @@ describe('Dashboard – requisições do ranking', () => {
     await waitFor(() => expect(lastArgs(api.getRanking.mock.calls)[5]).toBe('model'));
     await waitFor(() => expect(lastArgs(api.getRankingOverview.mock.calls as unknown[][])[3]).toBe('model'));
   });
+
+  it('permite maximizar o radar, ocultar a lista e restaurar com a tecla Esc', async () => {
+    api.getRanking.mockResolvedValue(response('FIAT STRADA'));
+    render(<Dashboard />);
+    await screen.findAllByText('FIAT STRADA');
+
+    expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
+    expect(screen.getByText('Lista de Veículos')).toBeTruthy();
+
+    const expandButtons = screen.getAllByRole('button', { name: 'Maximizar no Dashboard' });
+    fireEvent.click(expandButtons[0]);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Lista de Veículos')).toBeNull();
+    });
+    expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    await waitFor(() => {
+      expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
+      expect(screen.getByText('Lista de Veículos')).toBeTruthy();
+    });
+  });
+
+  it('permite maximizar a lista, ocultar o radar e restaurar pelo botão X', async () => {
+    api.getRanking.mockResolvedValue(response('FIAT STRADA'));
+    render(<Dashboard />);
+    await screen.findAllByText('FIAT STRADA');
+
+    const expandButtons = screen.getAllByRole('button', { name: 'Maximizar no Dashboard' });
+    fireEvent.click(expandButtons[1]);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Matriz de Oportunidades')).toBeNull();
+    });
+    expect(screen.getByText('Lista de Veículos')).toBeTruthy();
+
+    const restoreBtn = screen.getByRole('button', { name: 'Restaurar visualização' });
+    fireEvent.click(restoreBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
+      expect(screen.getByText('Lista de Veículos')).toBeTruthy();
+    });
+  });
 });
+
