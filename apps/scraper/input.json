@@ -1,13 +1,12 @@
 {
   "state": "SP",
-  "maxPrice": 150000,
+  "maxPrice": 50000,
   "minPrice": null,
-  "maxItems": 20000,
+  "maxItems": 10000,
   "sellerType": "PJ",
   "displayOrder": 1,
   "fetchDetailForPublishedAt": true,
-  "detailConcurrency": 5,
-  "detailDelayMs": 300
+  "detailDelayMs": 300,
   "detailConcurrency": 12,
   "detailDelayMs": 100,
   "redisUrl": "redis://localhost:6379",
