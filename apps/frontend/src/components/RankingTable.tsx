@@ -34,6 +34,8 @@ interface RankingTableProps {
   brands?: string[];
   /** Nível "Por modelo": o filtro de ano não se aplica. */
   yearFilterDisabled?: boolean;
+  isExpanded?: boolean;
+  onToggleExpand?: () => void;
 }
 
 function getPositionClass(position: number): string {
@@ -88,6 +90,8 @@ export default function RankingTable({
   currentPeriod,
   brands = [],
   yearFilterDisabled = false,
+  isExpanded = false,
+  onToggleExpand,
 }: RankingTableProps) {
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -131,7 +135,7 @@ export default function RankingTable({
   const hasAnyFilter = activeFilters || activeFilter !== 'all';
 
   return (
-    <div className="table-card" id="ranking-section">
+    <div className={`table-card ${isExpanded ? 'table-card--expanded' : ''}`} id="ranking-section">
       <div className="table-card__header">
         {/* Título */}
         <div className="table-card__title-row">
@@ -143,6 +147,32 @@ export default function RankingTable({
               {totalElements ? ` de ${totalElements} no total` : ''}
             </p>
           </div>
+
+          {onToggleExpand && (
+            <div className="card-action-group">
+              <button
+                type="button"
+                className={`card-action-btn card-action-btn--hide-mobile ${isExpanded ? 'card-action-btn--active' : ''}`}
+                onClick={onToggleExpand}
+                title={isExpanded ? 'Restaurar visualização (Esc)' : 'Maximizar no Dashboard'}
+                aria-label={isExpanded ? 'Restaurar visualização' : 'Maximizar no Dashboard'}
+              >
+                {isExpanded ? (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                ) : (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="15 3 21 3 21 9" />
+                    <polyline points="9 21 3 21 3 15" />
+                    <line x1="21" y1="3" x2="14" y2="10" />
+                    <line x1="3" y1="21" x2="10" y2="14" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Toolbar de Filtros moderna e compacta */}

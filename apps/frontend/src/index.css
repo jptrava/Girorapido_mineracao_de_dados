@@ -2211,8 +2211,90 @@ a:hover {
   align-items: stretch;
 }
 
+.dashboard__analytics-grid--single {
+  grid-template-columns: 1fr;
+}
+
 .dashboard__analytics-grid > .matrix-panel {
   margin-bottom: 0;
+}
+
+.matrix-panel--expanded,
+.table-card--expanded {
+  height: 700px;
+  transition: height 0.3s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* ── Card Action Buttons (Expand & Fullscreen) ────────────── */
+.card-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.card-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  padding: 0;
+}
+
+.card-action-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: rgba(225, 217, 222, 0.3);
+}
+
+.card-action-btn:active {
+  transform: scale(0.94);
+}
+
+.card-action-btn--active {
+  background: rgba(102, 156, 89, 0.2);
+  color: #a3e69d;
+  border-color: rgba(102, 156, 89, 0.45);
+}
+
+.matrix-panel__header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ── Matrix Panel Fullscreen Mode ────────────────────────── */
+.matrix-panel:fullscreen,
+.matrix-panel:-webkit-full-screen,
+.matrix-panel--fullscreen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background: #110912 !important;
+  padding: 24px 32px !important;
+  box-sizing: border-box !important;
+  z-index: 99999 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+}
+
+.matrix-panel:fullscreen .matrix-panel__canvas,
+.matrix-panel:-webkit-full-screen .matrix-panel__canvas,
+.matrix-panel--fullscreen .matrix-panel__canvas {
+  flex: 1;
+  min-height: 0;
+  max-height: calc(100vh - 130px);
 }
 
 @media (max-width: 1023px) {
@@ -2225,6 +2307,10 @@ a:hover {
   .table-card {
     height: auto !important;
     min-height: 480px;
+  }
+
+  .card-action-btn--hide-mobile {
+    display: none !important;
   }
 }
 

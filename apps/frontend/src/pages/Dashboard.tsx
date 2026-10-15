@@ -51,6 +51,28 @@ export default function Dashboard() {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<QuadrantFilter>('all');
 
+  // Visualização expandida no Dashboard ('split' = padrão lado a lado; 'matrix' = radar focado; 'table' = lista focada)
+  const [expandedView, setExpandedView] = useState<'split' | 'matrix' | 'table'>('split');
+
+  // Tecla Esc restaura a visão dividida se algum painel estiver maximizado
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (document.fullscreenElement) {
+          return;
+        }
+        if (selectedRow) {
+          return;
+        }
+        if (expandedView !== 'split') {
+          setExpandedView('split');
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [expandedView, selectedRow]);
+
   // Filtros de ranking consolidados (cidade, marca, preço, giro, ano, ofertas, busca, ordenação)
   const [filters, setFilters] = useState<RankingFilters>(DEFAULT_RANKING_FILTERS);
 
@@ -264,39 +286,74 @@ export default function Dashboard() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${period}-${region}-${level}`}
-                className="dashboard__analytics-grid"
+                className={`dashboard__analytics-grid ${expandedView !== 'split' ? 'dashboard__analytics-grid--single' : ''}`}
                 initial={{ opacity: 0.45, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0.45, y: -4 }}
                 transition={{ duration: 0.22, ease: [0.25, 1, 0.5, 1] }}
+                layout
               >
-                <OpportunityMatrix
-                  points={overview?.matrix ?? []}
-                  region={region}
-                  onSelectRow={setSelectedRow}
-                  activeFilter={activeQuadrant}
-                  onFilterChange={setActiveQuadrant}
-                  hoveredKey={hoveredKey}
-                  onHoverKey={setHoveredKey}
-                  searchQuery={filters.search}
-                />
-                <RankingTable
-                  items={items}
-                  onSelectRow={setSelectedRow}
-                  hoveredKey={hoveredKey}
-                  onHoverKey={setHoveredKey}
-                  activeFilter={activeQuadrant}
-                  onClearFilter={() => setActiveQuadrant('all')}
-                  filters={filters}
-                  onFiltersChange={handleFiltersChange}
-                  page={page}
-                  totalPages={totalPages}
-                  onPageChange={handlePageChange}
-                  totalElements={totalElements}
-                  currentPeriod={period}
-                  brands={availableBrands}
-                  yearFilterDisabled={level === 'model'}
-                />
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {(expandedView === 'split' || expandedView === 'matrix') && (
+                    <motion.div
+                      key="matrix-wrapper"
+                      layout
+                      initial={{ opacity: 0, scale: 0.98 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      transition={{ duration: 0.28, ease: [0.25, 1, 0.5, 1] }}
+                      style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}
+                    >
+                      <OpportunityMatrix
+                        points={overview?.matrix ?? []}
+                        region={region}
+                        onSelectRow={setSelectedRow}
+                        activeFilter={activeQuadrant}
+                        onFilterChange={setActiveQuadrant}
+                        hoveredKey={hoveredKey}
+                        onHoverKey={setHoveredKey}
+                        searchQuery={filters.search}
+                        isExpanded={expandedView === 'matrix'}
+                        onToggleExpand={() =>
+                          setExpandedView((prev) => (prev === 'matrix' ? 'split' : 'matrix'))
+                        }
+                      />
+                    </motion.div>
+                  )}
+                  {(expandedView === 'split' || expandedView === 'table') && (
+                    <motion.div
+                      key="table-wrapper"
+                      layout
+                      initial={{ opacity: 0, scale: 0.98 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.98 }}
+                      transition={{ duration: 0.28, ease: [0.25, 1, 0.5, 1] }}
+                      style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}
+                    >
+                      <RankingTable
+                        items={items}
+                        onSelectRow={setSelectedRow}
+                        hoveredKey={hoveredKey}
+                        onHoverKey={setHoveredKey}
+                        activeFilter={activeQuadrant}
+                        onClearFilter={() => setActiveQuadrant('all')}
+                        filters={filters}
+                        onFiltersChange={handleFiltersChange}
+                        page={page}
+                        totalPages={totalPages}
+                        onPageChange={handlePageChange}
+                        totalElements={totalElements}
+                        currentPeriod={period}
+                        brands={availableBrands}
+                        yearFilterDisabled={level === 'model'}
+                        isExpanded={expandedView === 'table'}
+                        onToggleExpand={() =>
+                          setExpandedView((prev) => (prev === 'table' ? 'split' : 'table'))
+                        }
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </motion.div>
             </AnimatePresence>
           )}
