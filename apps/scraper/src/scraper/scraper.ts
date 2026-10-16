@@ -1,7 +1,7 @@
 // ============================================================
 // Scraper — Orquestrador de Fatias em Lotes
 // Suporta particionamento dinâmico, checkpoint Redis,
-// parada antecipada inteligente e resiliência a 403
+// parada antecipada inteligente e parada segura em falta de cota
 // ============================================================
 
 import {
@@ -101,71 +101,82 @@ export async function runScraper(
   const itemsNeedingRetry: WebmotorsSearchResult[] = [];
 
   // ─── Loop de Fatias em Ciclo Fechado ────────────────────────
-  for (let i = 0; i < pendingSlices.length; i++) {
-    const slice = pendingSlices[i];
-    const sliceIndexStr = `[${i + 1}/${pendingSlices.length}]`;
+  try {
+    for (let i = 0; i < pendingSlices.length; i++) {
+      const slice = pendingSlices[i];
+      const sliceIndexStr = `[${i + 1}/${pendingSlices.length}]`;
 
-    log.info(`\n────────────────────────────────────────────────────`);
-    log.info(`▶ Executando Fatia ${sliceIndexStr}: ${slice.label} (ID: ${slice.id})`);
-    log.info(`────────────────────────────────────────────────────`);
+      log.info(`\n────────────────────────────────────────────────────`);
+      log.info(`▶ Executando Fatia ${sliceIndexStr}: ${slice.label} (ID: ${slice.id})`);
+      log.info(`────────────────────────────────────────────────────`);
 
-    // Checagem de parada antecipada (Early Exit):
-    // Se não há carros nesta faixa nem em nenhuma faixa superior até o maxPrice
-    if (config.earlyExitOnZeroCount !== false) {
-      const remainingCount = await fetchSliceCount(config, slice.minPrice, config.maxPrice);
-      if (remainingCount === 0) {
-        const skipped = pendingSlices.length - i;
-        log.info(
-          `🏁 Nenhum anúncio restante acima de R$ ${slice.minPrice.toLocaleString("pt-BR")}. ` +
-          `Finalizando varredura com antecedência (economizadas ${skipped} fatias vazias).`
-        );
-        break;
+      // Checagem de parada antecipada (Early Exit):
+      // Se não há carros nesta faixa nem em nenhuma faixa superior até o maxPrice
+      if (config.earlyExitOnZeroCount !== false) {
+        const remainingCount = await fetchSliceCount(config, slice.minPrice, config.maxPrice);
+        if (remainingCount === 0) {
+          const skipped = pendingSlices.length - i;
+          log.info(
+            `🏁 Nenhum anúncio restante acima de R$ ${slice.minPrice.toLocaleString("pt-BR")}. ` +
+            `Finalizando varredura com antecedência (economizadas ${skipped} fatias vazias).`
+          );
+          break;
+        }
       }
-    }
 
-    // Coletar listagem da fatia
-    const searchResults = await fetchAllListingsForSlice(config, slice);
+      // Coletar listagem da fatia
+      const searchResults = await fetchAllListingsForSlice(config, slice);
 
-    if (searchResults.length === 0) {
-      log.info(`Fatia ${slice.id} sem anúncios. Marcando como concluída.`);
-      if (!isDryRun) {
-        await saveSliceCheckpoint(slice.id, 0, config.redisUrl);
+      if (searchResults.length === 0) {
+        log.info(`Fatia ${slice.id} sem anúncios. Marcando como concluída.`);
+        if (!isDryRun) {
+          await saveSliceCheckpoint(slice.id, 0, config.redisUrl);
+        }
+        continue;
       }
-      continue;
-    }
 
-    // Coletar datas de publicação (CreatedDate) para os novos
-    let publishedDates = new Map<string, string | null>();
-    if (config.fetchDetailForPublishedAt) {
-      publishedDates = await fetchPublishedDates(searchResults, config);
-    }
-
-    // Mapear para ScrapedVehicle
-    const sliceVehicles = searchResults.map((item) =>
-      mapToScrapedVehicle(item, scrapedAt, publishedDates)
-    );
-
-    allVehicles.push(...sliceVehicles);
-
-    // Identificar itens que ficaram com publishedAt = null para repescagem posterior
-    for (const item of searchResults) {
-      const id = String(item.UniqueId);
-      if (publishedDates.get(id) === null) {
-        itemsNeedingRetry.push(item);
+      // Coletar datas de publicação (CreatedDate) para os novos
+      let publishedDates = new Map<string, string | null>();
+      if (config.fetchDetailForPublishedAt) {
+        publishedDates = await fetchPublishedDates(searchResults, config);
       }
-    }
 
-    // Despacho no Redis Stream e Checkpoint por fatia
-    if (isDryRun) {
-      log.info(`[DRY RUN] Fatia ${slice.id}: ${sliceVehicles.length} veículos coletados (não enviados ao Redis).`);
-    } else {
-      if (config.redisUrl) {
-        await sendToRedis(sliceVehicles, config.redisUrl, config.redisStreamKey);
+      // Mapear para ScrapedVehicle
+      const sliceVehicles = searchResults.map((item) =>
+        mapToScrapedVehicle(item, scrapedAt, publishedDates)
+      );
+
+      allVehicles.push(...sliceVehicles);
+
+      // Identificar itens que ficaram com publishedAt = null para repescagem posterior
+      for (const item of searchResults) {
+        const id = String(item.UniqueId);
+        if (publishedDates.get(id) === null) {
+          itemsNeedingRetry.push(item);
+        }
       }
-      await saveSliceCheckpoint(slice.id, sliceVehicles.length, config.redisUrl);
-    }
 
-    log.info(`✅ Concluída Fatia ${sliceIndexStr} — ${sliceVehicles.length} veículos processados.`);
+      // Despacho no Redis Stream e Checkpoint por fatia
+      if (isDryRun) {
+        log.info(`[DRY RUN] Fatia ${slice.id}: ${sliceVehicles.length} veículos coletados (não enviados ao Redis).`);
+      } else {
+        if (config.redisUrl) {
+          await sendToRedis(sliceVehicles, config.redisUrl, config.redisStreamKey);
+        }
+        await saveSliceCheckpoint(slice.id, sliceVehicles.length, config.redisUrl);
+      }
+
+      log.info(`✅ Concluída Fatia ${sliceIndexStr} — ${sliceVehicles.length} veículos processados.`);
+    }
+  } catch (error) {
+    const err = error as Error;
+    log.error(`\n⚠️ Varredura interrompida: ${err.message}`);
+    log.info(`💾 Progresso preservado com segurança no checkpoint! As fatias anteriores já foram salvas.`);
+    log.info(`👉 Para retomar exatamente de onde parou, execute novamente após regularizar o proxy.`);
+    if (!isDryRun && allVehicles.length > 0) {
+      saveToJson(allVehicles, config.state);
+    }
+    return allVehicles;
   }
 
   // ─── Repescagem Automática (se restaram itens sem publishedAt) ──

@@ -1,6 +1,7 @@
 // ============================================================
 // HTTP Client para as APIs da Webmotors
 // Resiliente a bloqueios HTTP 403 / 429 com rotação Tor/Proxy
+// e detecção precoce de esgotamento de cota de megabytes (HTTP 407/402)
 // ============================================================
 
 import { gotScraping } from "got-scraping";
@@ -33,6 +34,7 @@ export class WebmotorsHttpError extends Error {
  * - Headers realistas de navegador (compatíveis com HTTP/2)
  * - Proxy residencial / Tor com rotação por tentativa
  * - Cooldown de 1.5s a 3.0s para garantir novo circuito de saída no Tor
+ * - Detecção explícita de fim de saldo/cota do provedor de proxy (HTTP 407 / 402)
  * - Parse automático de JSON
  */
 export async function fetchWebmotorsApi<T>(
@@ -68,9 +70,22 @@ export async function fetchWebmotorsApi<T>(
           request: 30_000,
         },
         retry: {
-          limit: 0, // Gerenciamos retry manualmente
+          limit: 0,
         },
       });
+
+      // Detecção de cota esgotada no provedor de proxy (ThorData)
+      if (response.statusCode === 407 || response.statusCode === 402) {
+        log.error(
+          `🚨 Falha no provedor de proxy (ThorData) — HTTP ${response.statusCode}. ` +
+          `Provável esgotamento de saldo de megabytes ou credenciais inválidas.`
+        );
+        throw new WebmotorsHttpError(
+          `Cota de dados/saldo do proxy esgotada (HTTP ${response.statusCode})`,
+          response.statusCode,
+          url
+        );
+      }
 
       if (response.statusCode === 429 || response.statusCode === 403) {
         // Delay com jitter para dar tempo ao Tor/proxy de criar novo circuito
@@ -109,6 +124,16 @@ export async function fetchWebmotorsApi<T>(
       return response.body as T;
     } catch (error) {
       lastError = error as Error;
+
+      // Se for erro direto de cota esgotada (HTTP 407/402), não adianta retentar 3x
+      if (
+        lastError.message.includes("407") ||
+        lastError.message.includes("402") ||
+        lastError.message.includes("Cota de dados")
+      ) {
+        throw lastError;
+      }
+
       const isLast = attempt === MAX_RETRIES;
       const delay = hasProxyPool
         ? Math.floor(1500 + Math.random() * 1000)
