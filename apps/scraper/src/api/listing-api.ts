@@ -1,11 +1,13 @@
 // ============================================================
-// API de Listagem — paginação da busca de veículos
+// API de Listagem — paginação e contagem de veículos
+// Suporta fatiamento dinâmico e tratamento elegante de profundidade
 // ============================================================
 
-import { fetchWebmotorsApi, getNextProxy } from "./webmotors-client.js";
+import { fetchWebmotorsApi } from "./webmotors-client.js";
 import { log } from "../utils/logger.js";
 import type {
   ScraperInput,
+  PriceSlice,
   WebmotorsSearchResponse,
   WebmotorsSearchResult,
 } from "../types.js";
@@ -16,22 +18,29 @@ const BASE_URL = "https://www.webmotors.com.br/api/search/car";
 /**
  * Constrói os query params da API de listagem.
  */
-function buildSearchParams(config: ScraperInput, page: number): string {
+export function buildSearchParams(
+  config: ScraperInput,
+  page: number,
+  sliceOverride?: { minPrice?: number | null; maxPrice?: number }
+): string {
   const state = config.state ? config.state.toLowerCase() : "estoque";
+  const minPrice = sliceOverride?.minPrice !== undefined ? sliceOverride.minPrice : config.minPrice;
+  const maxPrice = sliceOverride?.maxPrice !== undefined ? sliceOverride.maxPrice : config.maxPrice;
 
   // Monta a URL interna que a API espera
   let innerUrl = `https://www.webmotors.com.br/carros-usados/${state}?tipoveiculo=carros-usados`;
 
   if (config.state) {
-    // Mapear sigla para nome completo do estado para o param estadocidade
     innerUrl += `&estadocidade=${encodeURIComponent(getStateName(config.state))}`;
   }
 
   innerUrl += `&page=${page}`;
-  innerUrl += `&precoate=${config.maxPrice}`;
+  if (maxPrice !== null && maxPrice !== undefined) {
+    innerUrl += `&precoate=${maxPrice}`;
+  }
 
-  if (config.minPrice) {
-    innerUrl += `&precodesde=${config.minPrice}`;
+  if (minPrice !== null && minPrice !== undefined && minPrice > 0) {
+    innerUrl += `&precodesde=${minPrice}`;
   }
 
   // Filtro de tipo de vendedor
@@ -57,11 +66,35 @@ function buildSearchParams(config: ScraperInput, page: number): string {
 }
 
 /**
- * Coleta todos os veículos da API de listagem, paginando automaticamente.
- * Retorna o array completo de SearchResults.
+ * Consulta rapidamente a contagem total de anúncios para um intervalo de preço.
  */
-export async function fetchAllListings(
-  config: ScraperInput
+export async function fetchSliceCount(
+  config: ScraperInput,
+  minPrice: number,
+  maxPrice: number
+): Promise<number> {
+  const url = buildSearchParams(config, 1, { minPrice, maxPrice });
+  try {
+    const response = await fetchWebmotorsApi<WebmotorsSearchResponse>(url, {
+      proxyUrls: config.proxyUrls,
+    });
+    return response.Count || 0;
+  } catch (error) {
+    log.warn(`Não foi possível obter contagem para faixa R$ ${minPrice} a R$ ${maxPrice}`, {
+      error: (error as Error).message,
+    });
+    return -1; // Desconhecido
+  }
+}
+
+/**
+ * Coleta todos os veículos para uma fatia de preço específica.
+ * Lida graciosamente com o limite de profundidade (max_result_window = 10000)
+ * sem quebrar nem abortar o processo global.
+ */
+export async function fetchAllListingsForSlice(
+  config: ScraperInput,
+  slice: PriceSlice
 ): Promise<WebmotorsSearchResult[]> {
   const allResults: WebmotorsSearchResult[] = [];
   let page = 1;
@@ -73,16 +106,22 @@ export async function fetchAllListings(
   const MAX_CONSECUTIVE_FAILURES = 3;
   const seenIds = new Set<number>();
 
-  log.info("Iniciando coleta da API de listagem", {
-    state: config.state || "Brasil",
-    maxPrice: config.maxPrice,
-    sellerType: config.sellerType,
-  });
+  log.info(`═══ Coletando fatia [${slice.label}] ═══`);
 
   while (page <= totalPages) {
-    const url = buildSearchParams(config, page);
+    // Se estivermos perto do limite de 10k do Elasticsearch (~212 páginas * 47 = 9.964 itens)
+    if (page * ITEMS_PER_PAGE > 10000) {
+      log.warn(
+        `Limite de paginação da Webmotors atingido nesta fatia (~10k itens). ` +
+        `Coletados ${allResults.length} de ${totalCount}. Avançando para o próximo lote.`
+      );
+      break;
+    }
 
-    log.info(`Buscando página ${page}/${totalPages}`, { url: url.substring(0, 120) });
+    const url = buildSearchParams(config, page, {
+      minPrice: slice.minPrice,
+      maxPrice: slice.maxPrice,
+    });
 
     try {
       const response = await fetchWebmotorsApi<WebmotorsSearchResponse>(url, {
@@ -90,15 +129,16 @@ export async function fetchAllListings(
       });
 
       if (page === 1) {
-        totalCount = response.Count;
+        totalCount = response.Count || 0;
+        if (totalCount === 0) {
+          log.info(`Fatia [${slice.label}] sem veículos cadastrados.`);
+          return [];
+        }
         totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
-        log.info(`Total de veículos encontrados: ${totalCount} em ${totalPages} páginas`);
+        log.info(`Fatia [${slice.label}]: ${totalCount} veículos em ${totalPages} páginas.`);
       }
 
       const items = response.SearchResults || [];
-
-      // Dedup in-memory: a Webmotors pode reordenar entre páginas,
-      // fazendo o mesmo anúncio aparecer 2x. Filtramos por UniqueId.
       const newItems = items.filter((item) => {
         if (seenIds.has(item.UniqueId)) {
           duplicatesSkipped++;
@@ -109,68 +149,72 @@ export async function fetchAllListings(
       });
 
       allResults.push(...newItems);
-      consecutiveFailures = 0; // Reset ao ter sucesso
+      consecutiveFailures = 0;
 
-      log.progress(allResults.length, totalCount, "Veículos coletados");
+      log.progress(allResults.length, totalCount, `Fatia [${slice.id}]`);
     } catch (error) {
       const err = error as Error;
       failedPages++;
       consecutiveFailures++;
 
+      // Se falhar a partir da página 200, é quase certamente o limite de profundidade
+      if (page >= 200) {
+        log.warn(
+          `Página ${page} falhou próxima ao limite de 10k da Webmotors. Finalizando fatia [${slice.id}] com ${allResults.length} anúncios.`,
+          { error: err.message }
+        );
+        break;
+      }
+
       if (page === 1) {
-        // Primeira página é obrigatória — sem ela não temos totalPages
-        log.error("Falha na primeira página — impossível continuar", { error: err.message });
+        log.error(`Falha na página 1 da fatia [${slice.id}]`, { error: err.message });
         throw error;
       }
 
-      log.warn(`Página ${page}/${totalPages} falhou, pulando`, {
+      log.warn(`Página ${page}/${totalPages} da fatia [${slice.id}] falhou, pulando`, {
         error: err.message,
         falhasConsecutivas: consecutiveFailures,
-        totalFalhas: failedPages,
       });
 
-      // Abort se muitas páginas consecutivas falharem (provavelmente rate-limited)
       if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-        log.error(
-          `${MAX_CONSECUTIVE_FAILURES} falhas consecutivas — provável rate-limit, abortando paginação`,
-          { paginasColetadas: allResults.length, paginasFalharam: failedPages }
-        );
+        log.error(`${MAX_CONSECUTIVE_FAILURES} falhas consecutivas na fatia [${slice.id}], avançando com os ${allResults.length} veículos coletados.`);
         break;
       }
     }
 
-    // Verificar limite de itens
     if (config.maxItems && allResults.length >= config.maxItems) {
-      log.info(`Limite de ${config.maxItems} itens atingido, parando paginação`);
+      log.info(`Limite de ${config.maxItems} itens atingido na fatia`);
       break;
     }
 
     page++;
-
-    // Pequeno delay entre páginas para não sobrecarregar
     if (page <= totalPages) {
-      await new Promise((r) => setTimeout(r, 300));
+      await new Promise((r) => setTimeout(r, 250));
     }
   }
 
-  if (failedPages > 0) {
-    log.warn(`Coleta concluída com ${failedPages} página(s) que falharam`, {
-      coletados: allResults.length,
-      totalEsperado: totalCount,
-    });
-  }
-
-  // Aplicar limite de itens se definido
-  const results = config.maxItems
-    ? allResults.slice(0, config.maxItems)
-    : allResults;
-
-  log.info(`Coleta de listagem concluída: ${results.length} veículos`, {
+  log.info(`Fatia [${slice.label}] finalizada com ${allResults.length} veículos coletados.`, {
     duplicatasIgnoradas: duplicatesSkipped,
+    paginasComFalha: failedPages,
   });
-  return results;
+
+  return allResults;
 }
 
+/**
+ * Coleta tradicional (retrocompatível) caso chamado sem fatias.
+ */
+export async function fetchAllListings(
+  config: ScraperInput
+): Promise<WebmotorsSearchResult[]> {
+  const dummySlice: PriceSlice = {
+    id: `${config.minPrice ?? 0}-${config.maxPrice}`,
+    minPrice: config.minPrice ?? 0,
+    maxPrice: config.maxPrice,
+    label: `R$ ${config.minPrice ?? 0} a R$ ${config.maxPrice}`,
+  };
+  return fetchAllListingsForSlice(config, dummySlice);
+}
 
 /**
  * Mapeia sigla do estado para nome completo (para o param estadocidade).

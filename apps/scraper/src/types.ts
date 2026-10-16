@@ -29,6 +29,20 @@ export interface ScraperInput {
   redisStreamKey: string;
   /** Lista de proxies residenciais (self-hosted) */
   proxyUrls: string[];
+  /** Tamanho do salto de preço por fatia (padrão: 5000) */
+  priceSliceStep?: number;
+  /** Se deve auto-subdividir fatias com mais de 9.000 resultados */
+  autoSubdivideOverLimit?: boolean;
+  /** Se deve encerrar com antecedência caso Count restante seja 0 (padrão: true) */
+  earlyExitOnZeroCount?: boolean;
+  /** Se deve resetar o checkpoint e recomeçar do zero */
+  resetCheckpoint?: boolean;
+  /** Sobrescrever minPrice via CLI/input */
+  fromPrice?: number;
+  /** Sobrescrever maxPrice via CLI/input */
+  toPrice?: number;
+  /** Executar apenas uma fatia específica (ex: "0-30000") */
+  singleSlice?: string;
 }
 
 // --- Resposta da API de Listagem (/api/search/car) ---
@@ -216,4 +230,28 @@ export interface ScrapedVehicle {
 export interface SeenIdsCache {
   /** Mapa de externalId → publishedAt (ou null se nunca buscou detalhe) */
   [externalId: string]: string | null;
+}
+
+
+// --- Particionamento de Fatias de Preço (Orquestrador em Lotes) ---
+
+export interface PriceSlice {
+  id: string;
+  minPrice: number;
+  maxPrice: number;
+  label: string;
+}
+
+export interface SliceGenerationOptions {
+  minPrice?: number | null;
+  maxPrice: number;
+  defaultStep?: number;
+  autoSubdivide?: boolean;
+}
+
+export interface ScraperCheckpoint {
+  updatedAt: string;
+  completedSlices: string[];
+  totalVehiclesScraped: number;
+  lastSliceId?: string;
 }

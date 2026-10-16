@@ -1,9 +1,27 @@
 // ============================================================
-// Scraper — Orquestrador Principal
+// Scraper — Orquestrador de Fatias em Lotes
+// Suporta particionamento dinâmico, checkpoint Redis,
+// parada antecipada inteligente e resiliência a 403
 // ============================================================
 
-import { fetchAllListings } from "../api/listing-api.js";
-import { fetchPublishedDates } from "../api/detail-api.js";
+import {
+  generateDynamicPriceSlices,
+  subdivideSlice,
+  filterSlices,
+} from "../api/price-partitioner.js";
+import {
+  fetchAllListingsForSlice,
+  fetchSliceCount,
+} from "../api/listing-api.js";
+import {
+  fetchPublishedDates,
+  retryMissingPublishedDates,
+} from "../api/detail-api.js";
+import {
+  loadCheckpoint,
+  saveSliceCheckpoint,
+  resetCheckpoint,
+} from "../output/checkpoint.js";
 import { saveToJson } from "../output/json-output.js";
 import { sendToRedis } from "../output/redis-output.js";
 import { buildPublicUrl } from "../utils/slug.js";
@@ -11,88 +29,181 @@ import { extractStateAbbr } from "../utils/state.js";
 import { log } from "../utils/logger.js";
 import type {
   ScraperInput,
+  PriceSlice,
   WebmotorsSearchResult,
   ScrapedVehicle,
 } from "../types.js";
 
 /**
- * Executa o fluxo completo de scraping:
- * 1. Paginar API de listagem → coletar todos os veículos
- * 2. Para cada veículo novo: buscar API de detalhe → obter CreatedDate
- * 3. Montar ScrapedVehicle[] com todos os campos
- * 4. Salvar JSON local
- * 5. Publicar no Redis Stream (envelope v1)
+ * Executa o fluxo completo do Scraper em Lotes:
+ * 1. Inicializa ou restaura o checkpoint no Redis.
+ * 2. Gera fatias de preço dinâmicas baseadas no input (minPrice até maxPrice).
+ * 3. Itera fatia a fatia em ciclo fechado:
+ *    - Checagem de early-exit (se não houver mais carros até o teto).
+ *    - Coleta listagem da fatia (≤ 10k itens).
+ *    - Coleta detalhe dos novos (CreatedDate / published_at).
+ *    - Despacha para o Redis Stream.
+ *    - Registra checkpoint no Redis.
+ * 4. Repescagem automática para eventuais anúncios que ficaram sem data.
  */
 export async function runScraper(
   config: ScraperInput
 ): Promise<ScrapedVehicle[]> {
   const startTime = Date.now();
   const scrapedAt = new Date().toISOString();
+  const isDryRun = process.env.DRY_RUN === "true";
 
-  // ─── Fase 1: Listagem em Massa ───────────────────────────
+  log.info("════════════════════════════════════════════════════");
+  log.info("  Iniciando Orquestrador em Lotes do Giro Rápido");
+  log.info(`  Estado: ${config.state || "Brasil"} | Faixa: R$ ${config.minPrice ?? 0} a R$ ${config.maxPrice}`);
+  log.info("════════════════════════════════════════════════════");
 
-  log.info("═══ FASE 1: Coleta de Listagem ═══");
-  const searchResults = await fetchAllListings(config);
+  // Reset de checkpoint se requisitado
+  if (config.resetCheckpoint) {
+    log.info("Flag --reset-checkpoint acionada. Reiniciando do zero...");
+    await resetCheckpoint(config.redisUrl);
+  }
 
-  if (searchResults.length === 0) {
-    log.warn("Nenhum veículo encontrado na listagem. Encerrando.");
+  // Carregar checkpoint atual
+  const checkpoint = await loadCheckpoint(config.redisUrl);
+  const completedSet = new Set(checkpoint.completedSlices);
+
+  // Gerar fatias 100% dinâmicas baseadas no input
+  let slices = generateDynamicPriceSlices({
+    minPrice: config.minPrice,
+    maxPrice: config.maxPrice,
+    defaultStep: config.priceSliceStep || 5000,
+    autoSubdivide: config.autoSubdivideOverLimit ?? false,
+  });
+
+  // Aplicar filtros manuais (se houver: --from-price, --to-price, --single-slice)
+  slices = filterSlices(slices, {
+    fromPrice: config.fromPrice,
+    toPrice: config.toPrice,
+    singleSlice: config.singleSlice,
+  });
+
+  // Filtrar fatias já concluídas
+  const pendingSlices = slices.filter((s) => !completedSet.has(s.id));
+
+  log.info(
+    `Total de fatias planejadas: ${slices.length} | ` +
+    `Já concluídas: ${completedSet.size} | ` +
+    `Pendentes para rodar: ${pendingSlices.length}`
+  );
+
+  if (pendingSlices.length === 0) {
+    log.info("Todas as fatias para o intervalo configurado já foram concluídas no checkpoint!");
     return [];
   }
 
-  // ─── Fase 2: Enriquecimento com CreatedDate ──────────────
+  const allVehicles: ScrapedVehicle[] = [];
+  const itemsNeedingRetry: WebmotorsSearchResult[] = [];
 
-  let publishedDates = new Map<string, string | null>();
+  // ─── Loop de Fatias em Ciclo Fechado ────────────────────────
+  for (let i = 0; i < pendingSlices.length; i++) {
+    const slice = pendingSlices[i];
+    const sliceIndexStr = `[${i + 1}/${pendingSlices.length}]`;
 
-  if (config.fetchDetailForPublishedAt) {
-    log.info("═══ FASE 2: Busca de CreatedDate (Detalhe) ═══");
-    publishedDates = await fetchPublishedDates(searchResults, config);
-  } else {
-    log.info("═══ FASE 2: Pulada (fetchDetailForPublishedAt = false) ═══");
+    log.info(`\n────────────────────────────────────────────────────`);
+    log.info(`▶ Executando Fatia ${sliceIndexStr}: ${slice.label} (ID: ${slice.id})`);
+    log.info(`────────────────────────────────────────────────────`);
+
+    // Checagem de parada antecipada (Early Exit):
+    // Se não há carros nesta faixa nem em nenhuma faixa superior até o maxPrice
+    if (config.earlyExitOnZeroCount !== false) {
+      const remainingCount = await fetchSliceCount(config, slice.minPrice, config.maxPrice);
+      if (remainingCount === 0) {
+        const skipped = pendingSlices.length - i;
+        log.info(
+          `🏁 Nenhum anúncio restante acima de R$ ${slice.minPrice.toLocaleString("pt-BR")}. ` +
+          `Finalizando varredura com antecedência (economizadas ${skipped} fatias vazias).`
+        );
+        break;
+      }
+    }
+
+    // Coletar listagem da fatia
+    const searchResults = await fetchAllListingsForSlice(config, slice);
+
+    if (searchResults.length === 0) {
+      log.info(`Fatia ${slice.id} sem anúncios. Marcando como concluída.`);
+      if (!isDryRun) {
+        await saveSliceCheckpoint(slice.id, 0, config.redisUrl);
+      }
+      continue;
+    }
+
+    // Coletar datas de publicação (CreatedDate) para os novos
+    let publishedDates = new Map<string, string | null>();
+    if (config.fetchDetailForPublishedAt) {
+      publishedDates = await fetchPublishedDates(searchResults, config);
+    }
+
+    // Mapear para ScrapedVehicle
+    const sliceVehicles = searchResults.map((item) =>
+      mapToScrapedVehicle(item, scrapedAt, publishedDates)
+    );
+
+    allVehicles.push(...sliceVehicles);
+
+    // Identificar itens que ficaram com publishedAt = null para repescagem posterior
+    for (const item of searchResults) {
+      const id = String(item.UniqueId);
+      if (publishedDates.get(id) === null) {
+        itemsNeedingRetry.push(item);
+      }
+    }
+
+    // Despacho no Redis Stream e Checkpoint por fatia
+    if (isDryRun) {
+      log.info(`[DRY RUN] Fatia ${slice.id}: ${sliceVehicles.length} veículos coletados (não enviados ao Redis).`);
+    } else {
+      if (config.redisUrl) {
+        await sendToRedis(sliceVehicles, config.redisUrl, config.redisStreamKey);
+      }
+      await saveSliceCheckpoint(slice.id, sliceVehicles.length, config.redisUrl);
+    }
+
+    log.info(`✅ Concluída Fatia ${sliceIndexStr} — ${sliceVehicles.length} veículos processados.`);
   }
 
-  // ─── Fase 3: Montar Payload Final ────────────────────────
+  // ─── Repescagem Automática (se restaram itens sem publishedAt) ──
+  if (itemsNeedingRetry.length > 0 && !isDryRun && config.fetchDetailForPublishedAt) {
+    log.info(`═══ Repescagem Automática de Datas (${itemsNeedingRetry.length} itens) ═══`);
+    const recovered = await retryMissingPublishedDates(itemsNeedingRetry, config);
 
-  log.info("═══ FASE 3: Montando Payload Final ═══");
-  const vehicles = searchResults.map((item) =>
-    mapToScrapedVehicle(item, scrapedAt, publishedDates)
-  );
+    if (recovered.size > 0 && config.redisUrl) {
+      log.info(`Publicando backfill para ${recovered.size} veículos recuperados...`);
+      const backfillVehicles = allVehicles
+        .filter((v) => recovered.has(v.externalId))
+        .map((v) => ({ ...v, publishedAt: recovered.get(v.externalId)! }));
 
-  // ─── Fase 4: Output ─────────────────────────────────────
-
-  log.info("═══ FASE 4: Output ═══");
-
-  const isDryRun = process.env.DRY_RUN === "true";
-
-  if (isDryRun) {
-    log.info("DRY RUN — imprimindo primeiros 3 veículos:");
-    console.log(JSON.stringify(vehicles.slice(0, 3), null, 2));
-  } else {
-    // Salvar JSON local
-    saveToJson(vehicles, config.state);
-
-    // Publicar no Redis Stream (se configurado)
-    if (config.redisUrl) {
-      await sendToRedis(vehicles, config.redisUrl, config.redisStreamKey);
-    } else {
-      log.info("redisUrl não configurado, apenas salvo local.");
+      await sendToRedis(backfillVehicles, config.redisUrl, config.redisStreamKey);
     }
   }
 
-  // ─── Resumo ──────────────────────────────────────────────
+  // Salvar JSON local completo
+  if (!isDryRun && allVehicles.length > 0) {
+    saveToJson(allVehicles, config.state);
+  }
 
+  // ─── Resumo Final ──────────────────────────────────────────
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-  const withPublished = vehicles.filter((v) => v.publishedAt !== null).length;
+  const withPublished = allVehicles.filter((v) => v.publishedAt !== null).length;
 
-  log.info("═══ RESUMO ═══", {
-    totalVeiculos: vehicles.length,
+  log.info("\n════════════════════════════════════════════════════");
+  log.info("  RESUMO DA EXECUÇÃO DO ORQUESTRADOR");
+  log.info("════════════════════════════════════════════════════", {
+    totalColetado: allVehicles.length,
     comPublishedAt: withPublished,
-    semPublishedAt: vehicles.length - withPublished,
-    tempoSegundos: elapsed,
+    semPublishedAt: allVehicles.length - withPublished,
+    tempoTotalSegundos: elapsed,
     estado: config.state || "Brasil",
     precoMax: config.maxPrice,
   });
 
-  return vehicles;
+  return allVehicles;
 }
 
 // ────────────────────────────────────────────────────────────
@@ -107,12 +218,9 @@ function mapToScrapedVehicle(
   const id = String(item.UniqueId);
   const spec = item.Specification;
   const seller = item.Seller;
-
-  // Extrair sigla do estado: "São Paulo (SP)" → "SP"
   const stateAbbr = extractStateAbbr(seller.State);
 
   return {
-    // Campos obrigatórios do backend
     externalId: id,
     portal: "Webmotors",
     model: spec.Model.Value,
@@ -120,8 +228,6 @@ function mapToScrapedVehicle(
     location: stateAbbr,
     seenAt: scrapedAt,
     publishedAt: publishedDates.get(id) ?? null,
-
-    // Campos extras
     brand: spec.Make.Value,
     version: spec.Version.Value,
     yearFabrication: parseInt(spec.YearFabrication, 10),
@@ -144,4 +250,3 @@ function mapToScrapedVehicle(
     url: buildPublicUrl(item),
   };
 }
-
