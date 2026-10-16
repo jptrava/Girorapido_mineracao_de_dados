@@ -84,7 +84,7 @@ for app in backend worker scraper; do cp apps/$app/.env.example apps/$app/.env; 
 
 ---
 
-## 4. Subindo a Stack
+## 4. Subindo a Stack Inicial
 
 ```bash
 # Primeira subida: a senha inicializa o volume do Postgres (mesma das connection strings).
@@ -93,8 +93,85 @@ POSTGRES_PASSWORD='...' docker compose -f infrastructure/docker-compose.prod.yml
 - Com o volume já criado, a variável não é mais lida; os demais comandos rodam sem ela.
 - O compose garante a ordem: Postgres/Redis healthy → Backend (aplica as migrations do Flyway) healthy → Worker e Frontend.
 - **Acesso Web:** `http://IP_DO_SERVIDOR`. Swagger em `http://IP_DO_SERVIDOR/swagger-ui.html` (proxy do Nginx).
-- Atualizar um serviço após `git pull`: `docker compose -f infrastructure/docker-compose.prod.yml up -d --build backend` (ou `worker`, `frontend`).
 - Parar: `docker compose -f infrastructure/docker-compose.prod.yml stop` (ou `stop <serviço>`). `down -v` **apaga os dados do banco**.
+
+---
+
+## 4.1. Como Atualizar a Aplicação após Alterações no Código (Deploy Contínuo)
+
+Sempre que você alterar o código no seu repositório local e quiser refletir na VPS, o fluxo é simples e **não derruba o banco de dados nem apaga dados**:
+
+### Passo 1: No seu computador local
+Envie as alterações para o GitHub:
+```bash
+git add .
+git commit -m "feat: descrição da alteração"
+git push origin develop   # ou a branch que estiver usando
+```
+
+### Passo 2: No terminal da VPS
+Conecte-se via SSH e entre no diretório do projeto:
+```bash
+cd /caminho/para/GiroRapido
+git pull
+```
+
+### Passo 3: Reconstruir apenas o que mudou
+O Docker Compose reconstrói apenas o container especificado com zero impacto no banco (`postgres`) e no cache (`redis`):
+
+#### 🔹 Se você alterou apenas o Frontend (telas, CSS, componentes):
+```bash
+docker compose -f infrastructure/docker-compose.prod.yml up -d --build frontend
+```
+
+#### 🔹 Se você alterou apenas o Backend (APIs, regras, migrations):
+```bash
+docker compose -f infrastructure/docker-compose.prod.yml up -d --build backend
+```
+
+#### 🔹 Se você alterou apenas o Worker (GiroEngineJob, cálculo de métricas):
+```bash
+docker compose -f infrastructure/docker-compose.prod.yml up -d --build worker
+```
+
+#### 🔹 Se você alterou Backend e Frontend juntos:
+```bash
+docker compose -f infrastructure/docker-compose.prod.yml up -d --build backend frontend
+```
+
+#### 🔹 Se você alterou o Scraper / Verificador de Status:
+Como o scraper roda sob demanda (não fica ativo o tempo todo como daemon), basta rebuildar a imagem dele:
+```bash
+docker compose -f infrastructure/docker-compose.prod.yml build scraper
+```
+
+#### 🔹 Se quiser atualizar tudo de uma vez:
+```bash
+docker compose -f infrastructure/docker-compose.prod.yml up -d --build
+```
+
+---
+
+### 💡 Dica Rápida: Script de Deploy Automatizado (`deploy.sh`)
+
+Para não precisar digitar os comandos longos do compose toda vez, você pode usar o script de deploy na raiz do projeto:
+
+```bash
+# Atualizar apenas o frontend:
+./deploy.sh frontend
+
+# Atualizar apenas o backend:
+./deploy.sh backend
+
+# Atualizar worker:
+./deploy.sh worker
+
+# Atualizar scraper:
+./deploy.sh scraper
+
+# Atualizar tudo de uma vez:
+./deploy.sh all
+```
 
 ---
 
