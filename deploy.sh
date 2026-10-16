@@ -8,9 +8,10 @@
 #   ./deploy.sh scraper         # Rebuilda a imagem do scraper / verificador
 #   ./deploy.sh all             # Atualiza a stack inteira
 #
-# Comandos de Execução Sob Demanda (Roda em SEGUNDO PLANO por padrão):
-#   ./deploy.sh run-scraper     # Inicia o scraper em background (pode fechar o Termius!)
-#   ./deploy.sh logs-scraper    # Acompanha o progresso ao vivo (Ctrl+C não para o scraper)
+# Comandos de Execução Sob Demanda:
+#   ./deploy.sh run-scraper     # Inicia o scraper em background
+#   ./deploy.sh run-scraper --fg# Roda o scraper na tela (foreground)
+#   ./deploy.sh logs-scraper    # Acompanha os logs ao vivo
 #   ./deploy.sh run-checker     # Roda o verificador de status (anúncios vendidos)
 #   ./deploy.sh run-enricher    # Roda o enriquecedor de datas de publicação
 # ============================================================
@@ -24,11 +25,10 @@ echo "=================================================="
 echo "🚀 GiroRápido — Deploy Contínuo na VPS"
 echo "=================================================="
 
-# Se for comando de execução sob demanda (run-* ou logs-*), não precisa forçar git pull
-if [[ "$SERVICE" =~ ^(run-|logs-) ]]; then
+# Se for comando de execução sob demanda (run-* ou log-*), não força git pull
+if [[ "$SERVICE" =~ ^(run-|log-|logs-) ]]; then
   case "$SERVICE" in
     run-scraper)
-      # Garante que a pasta de dados exista e tenha permissão de escrita para o container
       mkdir -p apps/scraper/data && chmod -R 777 apps/scraper/data 2>/dev/null || true
 
       if [[ "$2" == "--fg" ]]; then
@@ -37,17 +37,17 @@ if [[ "$SERVICE" =~ ^(run-|logs-) ]]; then
       else
         echo "🕷️ Iniciando Orquestrador do Scraper em SEGUNDO PLANO..."
         docker rm -f girorapido-scraper 2>/dev/null || true
-        docker compose -f "$COMPOSE_FILE" run -d --rm --name girorapido-scraper scraper "${@:2}"
+        # Sem --rm no -d para os logs ficarem sempre disponíveis mesmo se o container sair
+        docker compose -f "$COMPOSE_FILE" run -d --name girorapido-scraper scraper "${@:2}"
         echo ""
         echo "✅ Scraper iniciado em segundo plano com sucesso!"
         echo "💡 Você já pode fechar o Termius ou o notebook com segurança."
         echo ""
         echo "📋 Para acompanhar os logs em tempo real a qualquer momento, execute:"
         echo "   ./deploy.sh logs-scraper"
-        echo "   (ou: docker logs -f girorapido-scraper)"
       fi
       ;;
-    logs-scraper)
+    log-scraper|logs-scraper)
       echo "📋 Conectando aos logs do Scraper..."
       echo "💡 Pressione Ctrl+C a qualquer momento para sair (o scraper continuará rodando)."
       echo "--------------------------------------------------"
