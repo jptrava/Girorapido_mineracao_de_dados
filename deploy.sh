@@ -8,8 +8,9 @@
 #   ./deploy.sh scraper         # Rebuilda a imagem do scraper / verificador
 #   ./deploy.sh all             # Atualiza a stack inteira
 #
-# Comandos de Execução Sob Demanda (Container descartável --rm):
-#   ./deploy.sh run-scraper     # Roda o orquestrador do scraper em container
+# Comandos de Execução Sob Demanda (Roda em SEGUNDO PLANO por padrão):
+#   ./deploy.sh run-scraper     # Inicia o scraper em background (pode fechar o Termius!)
+#   ./deploy.sh logs-scraper    # Acompanha o progresso ao vivo (Ctrl+C não para o scraper)
 #   ./deploy.sh run-checker     # Roda o verificador de status (anúncios vendidos)
 #   ./deploy.sh run-enricher    # Roda o enriquecedor de datas de publicação
 # ============================================================
@@ -23,12 +24,31 @@ echo "=================================================="
 echo "🚀 GiroRápido — Deploy Contínuo na VPS"
 echo "=================================================="
 
-# Se for comando de execução sob demanda (run-*), não precisa forçar git pull
-if [[ "$SERVICE" =~ ^run- ]]; then
+# Se for comando de execução sob demanda (run-* ou logs-*), não precisa forçar git pull
+if [[ "$SERVICE" =~ ^(run-|logs-) ]]; then
   case "$SERVICE" in
     run-scraper)
-      echo "🕷️ Executando Orquestrador do Scraper em container Docker..."
-      docker compose -f "$COMPOSE_FILE" run --rm scraper "${@:2}"
+      if [[ "$2" == "--fg" ]]; then
+        echo "🕷️ Executando Orquestrador do Scraper em primeiro plano..."
+        docker compose -f "$COMPOSE_FILE" run --rm scraper "${@:3}"
+      else
+        echo "🕷️ Iniciando Orquestrador do Scraper em SEGUNDO PLANO..."
+        docker rm -f girorapido-scraper 2>/dev/null || true
+        docker compose -f "$COMPOSE_FILE" run -d --rm --name girorapido-scraper scraper "${@:2}"
+        echo ""
+        echo "✅ Scraper iniciado em segundo plano com sucesso!"
+        echo "💡 Você já pode fechar o Termius ou o notebook com segurança."
+        echo ""
+        echo "📋 Para acompanhar os logs em tempo real a qualquer momento, execute:"
+        echo "   ./deploy.sh logs-scraper"
+        echo "   (ou: docker logs -f girorapido-scraper)"
+      fi
+      ;;
+    logs-scraper)
+      echo "📋 Conectando aos logs do Scraper..."
+      echo "💡 Pressione Ctrl+C a qualquer momento para sair (o scraper continuará rodando)."
+      echo "--------------------------------------------------"
+      docker logs -f girorapido-scraper
       ;;
     run-checker)
       echo "🔍 Executando Verificador de Status em container Docker..."
@@ -86,7 +106,7 @@ case "$SERVICE" in
   *)
     echo "❌ Serviço desconhecido: '$SERVICE'"
     echo "Opções válidas de build: frontend | backend | worker | scraper | all"
-    echo "Opções de execução: run-scraper | run-checker | run-enricher"
+    echo "Opções de execução: run-scraper | logs-scraper | run-checker | run-enricher"
     exit 1
     ;;
 esac
