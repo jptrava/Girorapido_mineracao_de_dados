@@ -30,8 +30,12 @@ export function saveToJson(
   const filename = `${timestamp}_${stateLabel}_${vehicles.length}.json`;
   const filepath = resolve(DATA_DIR, filename);
 
-  writeFileSync(filepath, JSON.stringify(vehicles, null, 2), "utf-8");
-
-  log.info(`JSON salvo: ${filepath}`, { count: vehicles.length });
-  return filepath;
+  try {
+    writeFileSync(filepath, JSON.stringify(vehicles, null, 2), "utf-8");
+    log.info(`JSON salvo: ${filepath}`, { count: vehicles.length });
+    return filepath;
+  } catch (err) {
+    log.warn(`Não foi possível salvar backup local em JSON (${filepath}): ` + ((err as Error).message || String(err)));
+    return "";
+  }
 }

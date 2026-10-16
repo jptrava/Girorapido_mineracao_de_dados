@@ -28,6 +28,9 @@ echo "=================================================="
 if [[ "$SERVICE" =~ ^(run-|logs-) ]]; then
   case "$SERVICE" in
     run-scraper)
+      # Garante que a pasta de dados exista e tenha permissão de escrita para o container
+      mkdir -p apps/scraper/data && chmod -R 777 apps/scraper/data 2>/dev/null || true
+
       if [[ "$2" == "--fg" ]]; then
         echo "🕷️ Executando Orquestrador do Scraper em primeiro plano..."
         docker compose -f "$COMPOSE_FILE" run --rm scraper "${@:3}"

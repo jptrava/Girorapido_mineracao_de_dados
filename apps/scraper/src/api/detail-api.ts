@@ -33,11 +33,15 @@ export function loadSeenCache(): SeenIdsCache {
  * Salva o cache de IDs vistos.
  */
 export function saveSeenCache(cache: SeenIdsCache): void {
-  const dir = dirname(CACHE_FILE);
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
+  try {
+    const dir = dirname(CACHE_FILE);
+    if (!existsSync(dir)) {
+      mkdirSync(dir, { recursive: true });
+    }
+    writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2), "utf-8");
+  } catch (err) {
+    log.warn("Não foi possível salvar cache local de IDs (/app/data/seen-ids.json): " + ((err as Error).message || String(err)));
   }
-  writeFileSync(CACHE_FILE, JSON.stringify(cache, null, 2), "utf-8");
 }
 
 /**
