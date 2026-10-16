@@ -2225,7 +2225,7 @@ a:hover {
   transition: height 0.3s cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-/* ── Card Action Buttons (Expand & Fullscreen) ────────────── */
+/* ── Card Action Buttons (Expand Mode) ────────────────────── */
 .card-action-group {
   display: inline-flex;
   align-items: center;
@@ -2262,39 +2262,6 @@ a:hover {
   background: rgba(102, 156, 89, 0.2);
   color: #a3e69d;
   border-color: rgba(102, 156, 89, 0.45);
-}
-
-.matrix-panel__header-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-/* ── Matrix Panel Fullscreen Mode ────────────────────────── */
-.matrix-panel:fullscreen,
-.matrix-panel:-webkit-full-screen,
-.matrix-panel--fullscreen {
-  width: 100vw !important;
-  height: 100vh !important;
-  max-height: 100vh !important;
-  border-radius: 0 !important;
-  border: none !important;
-  background: #110912 !important;
-  padding: 24px 32px !important;
-  box-sizing: border-box !important;
-  z-index: 99999 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: space-between !important;
-}
-
-.matrix-panel:fullscreen .matrix-panel__canvas,
-.matrix-panel:-webkit-full-screen .matrix-panel__canvas,
-.matrix-panel--fullscreen .matrix-panel__canvas {
-  flex: 1;
-  min-height: 0;
-  max-height: calc(100vh - 130px);
 }
 
 @media (max-width: 1023px) {
@@ -2550,12 +2517,17 @@ a:hover {
 
 .matrix-panel__header {
   display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.matrix-panel__title-row {
+  display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
-  flex-shrink: 0;
 }
 
 .matrix-panel__title {

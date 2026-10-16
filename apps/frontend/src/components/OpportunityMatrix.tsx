@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import type { MatrixPoint, RankingRowKey } from '../types';
 import {
@@ -50,72 +50,10 @@ export default function OpportunityMatrix({
     }
   };
 
-  const containerRef = useRef<HTMLElement | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  useEffect(() => {
-    const handleFullscreenChange = () => {
-      const activeEl = document.fullscreenElement || (document as any).webkitFullscreenElement;
-      setIsFullscreen(activeEl === containerRef.current);
-    };
-
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
-    };
-  }, []);
-
-  const toggleFullscreen = useCallback(async () => {
-    try {
-      const el = containerRef.current as (HTMLElement & {
-        webkitRequestFullscreen?: () => Promise<void>;
-      }) | null;
-      const doc = document as Document & {
-        webkitExitFullscreen?: () => Promise<void>;
-        webkitFullscreenElement?: Element | null;
-      };
-
-      if (!document.fullscreenElement && !doc.webkitFullscreenElement) {
-        if (el?.requestFullscreen) {
-          await el.requestFullscreen();
-        } else if (el?.webkitRequestFullscreen) {
-          await el.webkitRequestFullscreen();
-        }
-      } else {
-        if (doc.exitFullscreen) {
-          await doc.exitFullscreen();
-        } else if (doc.webkitExitFullscreen) {
-          await doc.webkitExitFullscreen();
-        }
-      }
-    } catch (err) {
-      console.error('Erro ao alternar tela cheia:', err);
-    }
-  }, []);
-
-  const renderActionButtons = () => (
-    <div className="card-action-group">
-      <button
-        type="button"
-        className={`card-action-btn ${isFullscreen ? 'card-action-btn--active' : ''}`}
-        onClick={toggleFullscreen}
-        title={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
-        aria-label={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
-      >
-        {isFullscreen ? (
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3" />
-          </svg>
-        ) : (
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" />
-          </svg>
-        )}
-      </button>
-
-      {onToggleExpand && (
+  const renderExpandButton = () => {
+    if (!onToggleExpand) return null;
+    return (
+      <div className="card-action-group">
         <button
           type="button"
           className={`card-action-btn card-action-btn--hide-mobile ${isExpanded ? 'card-action-btn--active' : ''}`}
@@ -137,9 +75,9 @@ export default function OpportunityMatrix({
             </svg>
           )}
         </button>
-      )}
-    </div>
-  );
+      </div>
+    );
+  };
 
   // Pontos já vêm ordenados por score: a posição é a ordem na lista.
   const dataset = points.map((point, idx) => ({
@@ -163,19 +101,18 @@ export default function OpportunityMatrix({
   if (dataset.length === 0) {
     return (
       <section
-        ref={containerRef}
-        className={`matrix-panel ${isExpanded ? 'matrix-panel--expanded' : ''} ${isFullscreen ? 'matrix-panel--fullscreen' : ''}`}
+        className={`matrix-panel ${isExpanded ? 'matrix-panel--expanded' : ''}`}
         aria-label="Matriz de Oportunidades do Pátio"
       >
         <div className="matrix-panel__header">
-          <div>
-            <h2 className="matrix-panel__title">Matriz de Oportunidades</h2>
-            <p className="matrix-panel__subtitle">
-              Velocidade de venda versus tíquete médio em {region}
-            </p>
-          </div>
-          <div className="matrix-panel__header-right">
-            {renderActionButtons()}
+          <div className="matrix-panel__title-row">
+            <div>
+              <h2 className="matrix-panel__title">Matriz de Oportunidades</h2>
+              <p className="matrix-panel__subtitle">
+                Velocidade de venda versus tíquete médio em {region}
+              </p>
+            </div>
+            {renderExpandButton()}
           </div>
         </div>
         <div className="table-empty-filtered" style={{ margin: 'auto' }}>
@@ -228,58 +165,57 @@ export default function OpportunityMatrix({
 
   return (
     <section
-      ref={containerRef}
-      className={`matrix-panel ${isExpanded ? 'matrix-panel--expanded' : ''} ${isFullscreen ? 'matrix-panel--fullscreen' : ''}`}
+      className={`matrix-panel ${isExpanded ? 'matrix-panel--expanded' : ''}`}
       aria-label="Matriz de Oportunidades do Pátio"
     >
       <div className="matrix-panel__header">
-        <div>
-          <h2 className="matrix-panel__title">Matriz de Oportunidades</h2>
-          <p className="matrix-panel__subtitle">
-            Velocidade de venda versus tíquete médio em {region}
-          </p>
-        </div>
-
-        <div className="matrix-panel__header-right">
-          <div className="matrix-panel__tabs" role="tablist">
-            <button
-              type="button"
-              className={`matrix-tab ${activeFilter === 'all' ? 'matrix-tab--active' : ''}`}
-              onClick={() => handleFilterClick('all')}
-            >
-              Todos ({counts.all})
-            </button>
-            <button
-              type="button"
-              className={`matrix-tab ${activeFilter === 'high-fast' ? 'matrix-tab--active' : ''}`}
-              onClick={() => handleFilterClick('high-fast')}
-            >
-              {QUADRANTS['high-fast'].shortLabel} ({counts['high-fast']})
-            </button>
-            <button
-              type="button"
-              className={`matrix-tab ${activeFilter === 'low-fast' ? 'matrix-tab--active' : ''}`}
-              onClick={() => handleFilterClick('low-fast')}
-            >
-              {QUADRANTS['low-fast'].shortLabel} ({counts['low-fast']})
-            </button>
-            <button
-              type="button"
-              className={`matrix-tab ${activeFilter === 'high-slow' ? 'matrix-tab--active' : ''}`}
-              onClick={() => handleFilterClick('high-slow')}
-            >
-              {QUADRANTS['high-slow'].shortLabel} ({counts['high-slow']})
-            </button>
-            <button
-              type="button"
-              className={`matrix-tab ${activeFilter === 'low-slow' ? 'matrix-tab--active' : ''}`}
-              onClick={() => handleFilterClick('low-slow')}
-            >
-              {QUADRANTS['low-slow'].shortLabel} ({counts['low-slow']})
-            </button>
+        <div className="matrix-panel__title-row">
+          <div>
+            <h2 className="matrix-panel__title">Matriz de Oportunidades</h2>
+            <p className="matrix-panel__subtitle">
+              Velocidade de venda versus tíquete médio em {region}
+            </p>
           </div>
 
-          {renderActionButtons()}
+          {renderExpandButton()}
+        </div>
+
+        <div className="matrix-panel__tabs" role="tablist">
+          <button
+            type="button"
+            className={`matrix-tab ${activeFilter === 'all' ? 'matrix-tab--active' : ''}`}
+            onClick={() => handleFilterClick('all')}
+          >
+            Todos ({counts.all})
+          </button>
+          <button
+            type="button"
+            className={`matrix-tab ${activeFilter === 'high-fast' ? 'matrix-tab--active' : ''}`}
+            onClick={() => handleFilterClick('high-fast')}
+          >
+            {QUADRANTS['high-fast'].shortLabel} ({counts['high-fast']})
+          </button>
+          <button
+            type="button"
+            className={`matrix-tab ${activeFilter === 'low-fast' ? 'matrix-tab--active' : ''}`}
+            onClick={() => handleFilterClick('low-fast')}
+          >
+            {QUADRANTS['low-fast'].shortLabel} ({counts['low-fast']})
+          </button>
+          <button
+            type="button"
+            className={`matrix-tab ${activeFilter === 'high-slow' ? 'matrix-tab--active' : ''}`}
+            onClick={() => handleFilterClick('high-slow')}
+          >
+            {QUADRANTS['high-slow'].shortLabel} ({counts['high-slow']})
+          </button>
+          <button
+            type="button"
+            className={`matrix-tab ${activeFilter === 'low-slow' ? 'matrix-tab--active' : ''}`}
+            onClick={() => handleFilterClick('low-slow')}
+          >
+            {QUADRANTS['low-slow'].shortLabel} ({counts['low-slow']})
+          </button>
         </div>
       </div>
 

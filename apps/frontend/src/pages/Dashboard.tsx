@@ -58,9 +58,6 @@ export default function Dashboard() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (document.fullscreenElement) {
-          return;
-        }
         if (selectedRow) {
           return;
         }

@@ -6,7 +6,7 @@ import type { MatrixPoint } from '../types';
 
 afterEach(cleanup);
 
-describe('OpportunityMatrix – Controles de Tela Cheia e Expansão', () => {
+describe('OpportunityMatrix – Controles de Expansão', () => {
   const points: MatrixPoint[] = [
     {
       normalizedModel: 'ONIX',
@@ -17,9 +17,9 @@ describe('OpportunityMatrix – Controles de Tela Cheia e Expansão', () => {
     },
   ];
 
-  it('renderiza os botões de Tela Cheia e Maximizar', () => {
+  it('renderiza o botão de Maximizar na linha do título e aciona onToggleExpand', () => {
     const onToggleExpand = vi.fn();
-    render(
+    const { container } = render(
       <OpportunityMatrix
         points={points}
         region="SP"
@@ -29,11 +29,12 @@ describe('OpportunityMatrix – Controles de Tela Cheia e Expansão', () => {
       />
     );
 
-    const fullscreenBtn = screen.getByRole('button', { name: 'Tela cheia' });
-    const expandBtn = screen.getByRole('button', { name: 'Maximizar no Dashboard' });
+    const titleRow = container.querySelector('.matrix-panel__title-row');
+    expect(titleRow).toBeTruthy();
 
-    expect(fullscreenBtn).toBeTruthy();
+    const expandBtn = screen.getByRole('button', { name: 'Maximizar no Dashboard' });
     expect(expandBtn).toBeTruthy();
+    expect(titleRow?.contains(expandBtn)).toBe(true);
 
     fireEvent.click(expandBtn);
     expect(onToggleExpand).toHaveBeenCalledTimes(1);
@@ -52,44 +53,5 @@ describe('OpportunityMatrix – Controles de Tela Cheia e Expansão', () => {
 
     expect(screen.getByRole('button', { name: 'Restaurar visualização' })).toBeTruthy();
     expect(container.querySelector('.matrix-panel--expanded')).toBeTruthy();
-  });
-
-  it('clicar em Tela Cheia chama requestFullscreen no container', async () => {
-    const { container } = render(
-      <OpportunityMatrix
-        points={points}
-        region="SP"
-        onSelectRow={vi.fn()}
-      />
-    );
-
-    const section = container.querySelector('.matrix-panel') as HTMLElement;
-    section.requestFullscreen = vi.fn().mockResolvedValue(undefined);
-
-    const fullscreenBtn = screen.getByRole('button', { name: 'Tela cheia' });
-    fireEvent.click(fullscreenBtn);
-
-    expect(section.requestFullscreen).toHaveBeenCalledTimes(1);
-  });
-
-  it('atualiza o estado e texto do botão quando entra em tela cheia', () => {
-    const { container } = render(
-      <OpportunityMatrix
-        points={points}
-        region="SP"
-        onSelectRow={vi.fn()}
-      />
-    );
-
-    const section = container.querySelector('.matrix-panel') as HTMLElement;
-
-    // Simula document.fullscreenElement sendo o painel
-    Object.defineProperty(document, 'fullscreenElement', {
-      configurable: true,
-      value: section,
-    });
-    fireEvent(document, new Event('fullscreenchange'));
-
-    expect(screen.getByRole('button', { name: 'Sair da tela cheia' })).toBeTruthy();
   });
 });
