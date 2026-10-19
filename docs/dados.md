@@ -205,7 +205,7 @@ CREATE INDEX idx_mmm_place_period_score
 
 Calculadas pelo worker para cada chave `(normalized_model, vehicle_year, state, city, period_days)`. Implementação em SQL: seção 2.10.
 
-**Universo considerado:** `is_ghost = false`, `normalized_model <> 'NAO_CLASSIFICADO'`, `vehicle_year IS NOT NULL`.
+**Universo considerado:** `is_ghost = false`, `normalized_model <> 'NAO_CLASSIFICADO'`, `vehicle_year IS NOT NULL`, `COALESCE((attributes->>'auction')::boolean, false) = false` (exclusão de leilões e feirões de desova via metadados).
 
 **Início do pátio:** `lot_start = COALESCE(published_at, first_seen_at)`.
 
@@ -213,8 +213,8 @@ Calculadas pelo worker para cada chave `(normalized_model, vehicle_year, state, 
 |---|---|
 | `active_count` | Anúncios `ACTIVE` no momento do cálculo. Mesmo valor para 7 e 30 (é um retrato do agora) |
 | `new_count` | Anúncios (qualquer status) com `lot_start` dentro dos últimos `period_days`. Comparado com `sold_count`, indica oferta vs demanda: `new_count > sold_count` = estoque do mercado crescendo |
-| `sold_count` | Anúncios `SOLD` com `sold_at` dentro dos últimos `period_days` e duração válida (`sold_at ≥ lot_start`) — mesma amostra de `avg_days_on_lot` |
-| `avg_days_on_lot` / `median_days_on_lot` | Sobre os vendidos no período: `sold_at − lot_start` em dias fracionários. Valores negativos descartados |
+| `sold_count` | Anúncios `SOLD` com `sold_at` dentro dos últimos `period_days`, duração válida e corte temporal mínimo (`sold_at >= lot_start + INTERVAL '3 days'`) — mesma amostra de `avg_days_on_lot`; descarta ruídos operacionais e baixas espúrias < 72h |
+| `avg_days_on_lot` / `median_days_on_lot` | Sobre os vendidos no período: `sold_at − lot_start` em dias fracionários. Valores com duração < 3 dias ou negativos descartados |
 | `median_stock_age_days` | Sobre os ativos: `now − lot_start` em dias |
 | `avg_price_active` / `median_price_active` | Preço atual dos ativos |
 | `avg_price_sold` / `median_price_sold` | Último preço dos vendidos no período |
@@ -612,6 +612,7 @@ WITH base AS (                              -- universo elegível (1.5); limites
      WHERE l.is_ghost = false
        AND l.normalized_model <> 'NAO_CLASSIFICADO'
        AND l.vehicle_year IS NOT NULL
+       AND COALESCE((l.attributes->>'auction')::boolean, false) = false  -- regra 1: exclui leilão/feirão (metadados)
        AND (l.status = 'ACTIVE' OR l.sold_at >= now() - INTERVAL '30 days')
 ),
 facts AS (                                  -- 1 linha por anúncio por período
@@ -620,7 +621,7 @@ facts AS (                                  -- 1 linha por anúncio por período
            b.lot_start >= now() - make_interval(days => p.period_days)      AS is_new,
            b.status = 'SOLD'
              AND b.sold_at >= now() - make_interval(days => p.period_days)
-             AND b.sold_at >= b.lot_start                                   AS is_sold,   -- descarta duração negativa
+             AND b.sold_at >= b.lot_start + INTERVAL '3 days'               AS is_sold,   -- regra 2: corte temporal (ignora baixas espúrias < 3 dias)
            EXTRACT(EPOCH FROM b.sold_at - b.lot_start) / 86400.0            AS days_on_lot,
            EXTRACT(EPOCH FROM now() - b.lot_start) / 86400.0                AS stock_age
       FROM base b

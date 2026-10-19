@@ -46,16 +46,21 @@ class GiroEngineJobIntegrationTest extends PostgresTestSupport {
 
     private void insert(int n, String city, String status, int lotStartDaysAgo, Integer soldDaysAgo,
                         int price, boolean ghost) {
+        insert(n, city, status, lotStartDaysAgo, soldDaysAgo, price, ghost, "{}");
+    }
+
+    private void insert(int n, String city, String status, int lotStartDaysAgo, Integer soldDaysAgo,
+                        int price, boolean ghost, String attributesJson) {
         jdbc.update("""
                 INSERT INTO listings (id, portal, external_id, brand, model, normalized_model, vehicle_year,
-                                      state, city, price, first_seen_at, last_seen_at, status, sold_at, is_ghost)
+                                      state, city, price, first_seen_at, last_seen_at, status, sold_at, is_ghost, attributes)
                 VALUES (gen_random_uuid(), 'test', ?, 'VOLKSWAGEN', 'GOL', 'VOLKSWAGEN GOL', 2017, 'SP', ?, ?,
                         now() - make_interval(days => ?), now() - make_interval(days => ?), ?,
-                        now() - make_interval(days => CAST(? AS integer)), ?)
+                        now() - make_interval(days => CAST(? AS integer)), ?, CAST(? AS jsonb))
                 """,
                 "G-" + n, city, price, lotStartDaysAgo,
                 soldDaysAgo == null ? lotStartDaysAgo : Math.min(lotStartDaysAgo, soldDaysAgo),
-                status, soldDaysAgo, ghost);
+                status, soldDaysAgo, ghost, attributesJson);
     }
 
     private Map<String, Object> row(int year, String city, int period) {
@@ -128,6 +133,43 @@ class GiroEngineJobIntegrationTest extends PostgresTestSupport {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM model_market_metrics", Integer.class)).isEqualTo(8);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM model_market_metrics WHERE city IS NULL", Integer.class))
                 .isZero();
+    }
+
+    @Test
+    @DisplayName("Regra Híbrida 1: leilões (auction: true) são completamente expurgados das métricas")
+    void hybridRule_excludesAuctionsByMetadata() {
+        insertGoldenDataset();
+        // Anúncio de leilão ativo (preço baixo típico de leilão)
+        insert(101, "Campinas", "ACTIVE", 5, null, 25000, false, "{\"auction\": true}");
+        // Anúncio de leilão vendido (duração 15 dias)
+        insert(102, "Campinas", "SOLD", 20, 5, 27000, false, "{\"auction\": true}");
+
+        job.calculateMarketMetrics();
+
+        // As métricas de Campinas 30d devem permanecer exatamente iguais ao golden dataset
+        Map<String, Object> r = row(2017, "Campinas", 30);
+        assertThat(r.get("active_count")).isEqualTo(2); // #1, #2 (ignora #101)
+        assertThat(r.get("sold_count")).isEqualTo(3);   // #3, #4, #5 (ignora #102)
+        assertDecimal(r, "avg_days_on_lot", "15.00");
+        assertDecimal(r, "median_price_active", "45000.00");
+        assertDecimal(r, "avg_price_sold", "44000.00");
+    }
+
+    @Test
+    @DisplayName("Regra Híbrida 2: remoção prematura (< 3 dias) é tratada como ruído operacional e descartada de is_sold")
+    void hybridRule_discardsPrematureRemovalFromSoldCount() {
+        insertGoldenDataset();
+        // Anúncio publicado há 2 dias e baixado há 1 dia (apenas 1 dia de pátio: erro de cadastro ou duplicidade)
+        insert(103, "Campinas", "SOLD", 2, 1, 35000, false);
+
+        job.calculateMarketMetrics();
+
+        Map<String, Object> r = row(2017, "Campinas", 30);
+        assertThat(r.get("active_count")).isEqualTo(2);
+        assertThat(r.get("new_count")).isEqualTo(4);           // #1, #3, #7 + #103 (entrou no mercado)
+        assertThat(r.get("sold_count")).isEqualTo(3);          // #3, #4, #5 (#103 foi descartado pelo corte < 3d)
+        assertDecimal(r, "avg_days_on_lot", "15.00");          // média não foi contaminada por 1 dia de giro
+        assertDecimal(r, "avg_price_sold", "44000.00");
     }
 
     @Test

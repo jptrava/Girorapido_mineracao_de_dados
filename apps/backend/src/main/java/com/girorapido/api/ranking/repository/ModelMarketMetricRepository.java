@@ -24,7 +24,11 @@ public interface ModelMarketMetricRepository extends JpaRepository<ModelMarketMe
              AND m.id.periodDays = :#{#q.periodDays()}
              AND m.id.vehicleYear BETWEEN :#{#q.minYear()} AND :#{#q.maxYear()}
              AND (CAST(:#{#q.search()} AS string) IS NULL
-                  OR UPPER(m.id.normalizedModel) LIKE CONCAT('%', UPPER(CAST(:#{#q.search()} AS string)), '%') ESCAPE '\\')
+                  OR UPPER(m.id.normalizedModel) LIKE CONCAT('%', UPPER(CAST(:#{#q.search()} AS string)), '%') ESCAPE '\\'
+                  OR CONCAT(UPPER(m.id.normalizedModel), ' ', CASE WHEN m.id.vehicleYear = 0 THEN '' ELSE CAST(m.id.vehicleYear AS string) END)
+                     LIKE CONCAT('%', UPPER(CAST(:#{#q.search()} AS string)), '%') ESCAPE '\\'
+                  OR CONCAT(CASE WHEN m.id.vehicleYear = 0 THEN '' ELSE CAST(m.id.vehicleYear AS string) END, ' ', UPPER(m.id.normalizedModel))
+                     LIKE CONCAT('%', UPPER(CAST(:#{#q.search()} AS string)), '%') ESCAPE '\\')
              AND (CAST(:#{#q.brand()} AS string) IS NULL OR m.brand = CAST(:#{#q.brand()} AS string))
              AND (:#{#q.minDays()} IS NULL OR m.medianDaysOnLot >= :#{#q.minDays()})
              AND (:#{#q.maxDays()} IS NULL OR m.medianDaysOnLot <= :#{#q.maxDays()})

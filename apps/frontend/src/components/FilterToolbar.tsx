@@ -223,10 +223,10 @@ export default function FilterToolbar({
           <input
             type="text"
             className="filter-toolbar__search-input"
-            placeholder="Buscar modelo..."
+            placeholder="Buscar modelo ou ano (ex: Kwid 2025)..."
             value={filters.search}
             onChange={(e) => update({ search: e.target.value })}
-            aria-label="Buscar modelo"
+            aria-label="Buscar modelo ou ano"
           />
           {filters.search && (
             <button

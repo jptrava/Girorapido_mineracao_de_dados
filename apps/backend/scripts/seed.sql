@@ -335,6 +335,7 @@ WITH base AS (
      WHERE l.is_ghost = false
        AND l.normalized_model <> 'NAO_CLASSIFICADO'
        AND l.vehicle_year IS NOT NULL
+       AND COALESCE((l.attributes->>'auction')::boolean, false) = false  -- regra 1: exclui leilão/feirão (metadados)
        AND (l.status = 'ACTIVE' OR l.sold_at >= now() - INTERVAL '30 days')
 ),
 facts AS (
@@ -343,7 +344,7 @@ facts AS (
            b.lot_start >= now() - make_interval(days => p.period_days) AS is_new,
            b.status = 'SOLD'
              AND b.sold_at >= now() - make_interval(days => p.period_days)
-             AND b.sold_at >= b.lot_start                              AS is_sold,
+             AND b.sold_at >= b.lot_start + INTERVAL '3 days'          AS is_sold,  -- regra 2: corte temporal (ignora baixas espúrias < 3 dias)
            EXTRACT(EPOCH FROM b.sold_at - b.lot_start) / 86400.0       AS days_on_lot,
            EXTRACT(EPOCH FROM now() - b.lot_start) / 86400.0           AS stock_age
       FROM base b
