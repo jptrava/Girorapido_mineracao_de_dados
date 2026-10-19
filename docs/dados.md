@@ -207,14 +207,14 @@ Calculadas pelo worker para cada chave `(normalized_model, vehicle_year, state, 
 
 **Universo considerado:** `is_ghost = false`, `normalized_model <> 'NAO_CLASSIFICADO'`, `vehicle_year IS NOT NULL`, `COALESCE((attributes->>'auction')::boolean, false) = false` (exclusão de leilões e feirões de desova via metadados).
 
-**Início do pátio:** `lot_start = COALESCE(published_at, first_seen_at)`.
+**Início do pátio:** `lot_start = COALESCE(published_at, first_seen_at)`. Usado só para estoque (`is_new`, `stock_age`). Venda e giro usam exclusivamente `published_at`: anúncio sem data real não conta como venda.
 
 | Coluna | Definição |
 |---|---|
 | `active_count` | Anúncios `ACTIVE` no momento do cálculo. Mesmo valor para 7 e 30 (é um retrato do agora) |
 | `new_count` | Anúncios (qualquer status) com `lot_start` dentro dos últimos `period_days`. Comparado com `sold_count`, indica oferta vs demanda: `new_count > sold_count` = estoque do mercado crescendo |
-| `sold_count` | Anúncios `SOLD` com `sold_at` dentro dos últimos `period_days`, duração válida e corte temporal mínimo (`sold_at >= lot_start + INTERVAL '3 days'`) — mesma amostra de `avg_days_on_lot`; descarta ruídos operacionais e baixas espúrias < 72h |
-| `avg_days_on_lot` / `median_days_on_lot` | Sobre os vendidos no período: `sold_at − lot_start` em dias fracionários. Valores com duração < 3 dias ou negativos descartados |
+| `sold_count` | Anúncios `SOLD` com `sold_at` dentro dos últimos `period_days`, `published_at` preenchido e permanência estritamente maior que 4 dias (`sold_at > published_at + INTERVAL '4 days'`) — mesma amostra de `avg_days_on_lot`; descarta feirões de fim de semana, cancelamentos e baixas espúrias |
+| `avg_days_on_lot` / `median_days_on_lot` | Sobre os vendidos no período: `sold_at − published_at` em dias fracionários. Sem `published_at`, permanência ≤ 4 dias ou negativa: descartado |
 | `median_stock_age_days` | Sobre os ativos: `now − lot_start` em dias |
 | `avg_price_active` / `median_price_active` | Preço atual dos ativos |
 | `avg_price_sold` / `median_price_sold` | Último preço dos vendidos no período |
@@ -606,7 +606,7 @@ INSERT INTO model_market_metrics (
     ranking_score, updated_at)
 WITH base AS (                              -- universo elegível (1.5); limites de outlier entram aqui
     SELECT l.normalized_model, l.vehicle_year, l.state, l.city, l.brand,
-           l.status, l.price, l.sold_at,
+           l.status, l.price, l.sold_at, l.published_at,
            COALESCE(l.published_at, l.first_seen_at) AS lot_start
       FROM listings l
      WHERE l.is_ghost = false
@@ -621,8 +621,9 @@ facts AS (                                  -- 1 linha por anúncio por período
            b.lot_start >= now() - make_interval(days => p.period_days)      AS is_new,
            b.status = 'SOLD'
              AND b.sold_at >= now() - make_interval(days => p.period_days)
-             AND b.sold_at >= b.lot_start + INTERVAL '3 days'               AS is_sold,   -- regra 2: corte temporal (ignora baixas espúrias < 3 dias)
-           EXTRACT(EPOCH FROM b.sold_at - b.lot_start) / 86400.0            AS days_on_lot,
+             AND b.published_at IS NOT NULL                                 -- regra 2: venda só com data real de publicação
+             AND b.sold_at > b.published_at + INTERVAL '4 days'             AS is_sold,   -- regra 3: anti-feirão (descarta permanência <= 4 dias)
+           EXTRACT(EPOCH FROM b.sold_at - b.published_at) / 86400.0         AS days_on_lot,  -- giro 100% sobre published_at
            EXTRACT(EPOCH FROM now() - b.lot_start) / 86400.0                AS stock_age
       FROM base b
      CROSS JOIN (VALUES (7::smallint), (30::smallint)) AS p(period_days)

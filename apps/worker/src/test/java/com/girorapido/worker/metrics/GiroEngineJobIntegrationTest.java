@@ -46,19 +46,27 @@ class GiroEngineJobIntegrationTest extends PostgresTestSupport {
 
     private void insert(int n, String city, String status, int lotStartDaysAgo, Integer soldDaysAgo,
                         int price, boolean ghost) {
-        insert(n, city, status, lotStartDaysAgo, soldDaysAgo, price, ghost, "{}");
+        insert(n, city, status, lotStartDaysAgo, soldDaysAgo, price, ghost, "{}", true);
     }
 
     private void insert(int n, String city, String status, int lotStartDaysAgo, Integer soldDaysAgo,
                         int price, boolean ghost, String attributesJson) {
+        insert(n, city, status, lotStartDaysAgo, soldDaysAgo, price, ghost, attributesJson, true);
+    }
+
+    /** {@code withPublishedAt = false} simula anúncio cujo detalhe falhou: só first_seen_at. */
+    private void insert(int n, String city, String status, int lotStartDaysAgo, Integer soldDaysAgo,
+                        int price, boolean ghost, String attributesJson, boolean withPublishedAt) {
         jdbc.update("""
                 INSERT INTO listings (id, portal, external_id, brand, model, normalized_model, vehicle_year,
-                                      state, city, price, first_seen_at, last_seen_at, status, sold_at, is_ghost, attributes)
+                                      state, city, price, published_at, first_seen_at, last_seen_at, status,
+                                      sold_at, is_ghost, attributes)
                 VALUES (gen_random_uuid(), 'test', ?, 'VOLKSWAGEN', 'GOL', 'VOLKSWAGEN GOL', 2017, 'SP', ?, ?,
+                        CASE WHEN ? THEN now() - make_interval(days => ?) END,
                         now() - make_interval(days => ?), now() - make_interval(days => ?), ?,
                         now() - make_interval(days => CAST(? AS integer)), ?, CAST(? AS jsonb))
                 """,
-                "G-" + n, city, price, lotStartDaysAgo,
+                "G-" + n, city, price, withPublishedAt, lotStartDaysAgo, lotStartDaysAgo,
                 soldDaysAgo == null ? lotStartDaysAgo : Math.min(lotStartDaysAgo, soldDaysAgo),
                 status, soldDaysAgo, ghost, attributesJson);
     }
@@ -156,20 +164,53 @@ class GiroEngineJobIntegrationTest extends PostgresTestSupport {
     }
 
     @Test
-    @DisplayName("Regra Híbrida 2: remoção prematura (< 3 dias) é tratada como ruído operacional e descartada de is_sold")
-    void hybridRule_discardsPrematureRemovalFromSoldCount() {
+    @DisplayName("Regra 3 (anti-feirão): permanência <= 4 dias não conta como venda; > 4 dias conta")
+    void antiFeirao_discardsFourDaysOrLess() {
         insertGoldenDataset();
-        // Anúncio publicado há 2 dias e baixado há 1 dia (apenas 1 dia de pátio: erro de cadastro ou duplicidade)
+        // 1 dia de pátio: erro de cadastro ou duplicidade
         insert(103, "Campinas", "SOLD", 2, 1, 35000, false);
+        // exatamente 4 dias de pátio (borda): feirão de fim de semana, fora
+        insert(104, "Campinas", "SOLD", 5, 1, 36000, false);
 
         job.calculateMarketMetrics();
 
         Map<String, Object> r = row(2017, "Campinas", 30);
         assertThat(r.get("active_count")).isEqualTo(2);
-        assertThat(r.get("new_count")).isEqualTo(4);           // #1, #3, #7 + #103 (entrou no mercado)
-        assertThat(r.get("sold_count")).isEqualTo(3);          // #3, #4, #5 (#103 foi descartado pelo corte < 3d)
-        assertDecimal(r, "avg_days_on_lot", "15.00");          // média não foi contaminada por 1 dia de giro
+        assertThat(r.get("new_count")).isEqualTo(5);           // #1, #3, #7 + #103, #104 (entraram no mercado)
+        assertThat(r.get("sold_count")).isEqualTo(3);          // #3 (5 dias), #4, #5; #103 e #104 descartados
+        assertDecimal(r, "avg_days_on_lot", "15.00");          // média não contaminada
         assertDecimal(r, "avg_price_sold", "44000.00");
+    }
+
+    @Test
+    @DisplayName("Regra 2: venda sem published_at não conta como venda nem entra no giro")
+    void soldWithoutPublishedAt_isNotASale() {
+        insertGoldenDataset();
+        // 20 dias desde a primeira coleta, mas sem data real de publicação
+        insert(105, "Campinas", "SOLD", 25, 5, 38000, false, "{}", false);
+
+        job.calculateMarketMetrics();
+
+        Map<String, Object> r = row(2017, "Campinas", 30);
+        assertThat(r.get("sold_count")).isEqualTo(3);          // #3, #4, #5 (ignora #105)
+        assertDecimal(r, "avg_days_on_lot", "15.00");
+        assertDecimal(r, "median_days_on_lot", "10.00");
+        assertDecimal(r, "avg_price_sold", "44000.00");
+    }
+
+    @Test
+    @DisplayName("Ativo sem published_at continua no estoque (idade pelo first_seen_at)")
+    void activeWithoutPublishedAt_staysInStock() {
+        insertGoldenDataset();
+        insert(106, "Campinas", "ACTIVE", 2, null, 48000, false, "{}", false);
+
+        job.calculateMarketMetrics();
+
+        Map<String, Object> r = row(2017, "Campinas", 30);
+        assertThat(r.get("active_count")).isEqualTo(3);        // #1, #2 + #106
+        assertThat(r.get("sold_count")).isEqualTo(3);
+        assertDecimal(r, "median_stock_age_days", "10.00");    // idades 2, 10, 40
+        assertDecimal(r, "median_price_active", "48000.00");   // preços 40k, 48k, 50k
     }
 
     @Test
