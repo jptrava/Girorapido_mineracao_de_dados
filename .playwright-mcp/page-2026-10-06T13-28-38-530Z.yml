@@ -1,0 +1,314 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - generic [ref=e5]:
+        - img "GiroRápido" [ref=e6]
+        - generic [ref=e7]: GiroRápido
+      - generic [ref=e8]: Painel do Lojista
+    - generic [ref=e9]:
+      - generic "Base de dados do mercado automotivo" [ref=e10]: Mercado Regional Ativo
+      - button "Sair" [ref=e13] [cursor=pointer]
+  - main [ref=e14]:
+    - generic [ref=e15]:
+      - generic [ref=e16]:
+        - heading "Giro de Pátio no Mercado" [level=1] [ref=e17]
+        - paragraph [ref=e18]:
+          - text: Modelos mais rápidos de venda na região de
+          - strong [ref=e19]: SP
+          - text: · Últimos 30 Dias · 40 veículos monitorados
+      - generic [ref=e20]:
+        - generic "Veículos com alta saída do pátio" [ref=e21]:
+          - generic [ref=e22]: Até 15 dias
+          - generic [ref=e23]: Alta liquidez
+        - generic "Prazo padrão de venda de estoque" [ref=e24]:
+          - generic [ref=e25]: 16 a 30 dias
+          - generic [ref=e26]: Giro regular
+        - generic "Atenção para capital travado em estoque" [ref=e27]:
+          - generic [ref=e28]: "> 30 dias"
+          - generic [ref=e29]: Giro lento
+    - generic [ref=e30]:
+      - generic [ref=e31]:
+        - generic [ref=e32]: Modelos Monitorados
+        - generic [ref=e39]: 32 modelos
+        - generic [ref=e41]: Base ativa em SP
+      - generic [ref=e42]:
+        - generic [ref=e43]: Giro Médio Regional
+        - generic [ref=e49]: 14 dias
+        - generic [ref=e51]: Média de saída do pátio
+      - generic [ref=e52]:
+        - generic [ref=e53]: Líder de Giro (#1)
+        - generic [ref=e58]: CHEVROLET ONIX
+        - generic [ref=e59]: Saída em 11 dias
+      - generic [ref=e60]:
+        - generic [ref=e61]: Preço Médio de Estoque
+        - generic [ref=e66]: R$ 88.097
+        - generic [ref=e68]: Ticket médio anunciado
+    - generic [ref=e70]:
+      - generic [ref=e71]:
+        - button "São Paulo (SP)" [ref=e76] [cursor=pointer]
+        - generic [ref=e80]: SP
+      - button "Todas as Cidades" [ref=e85] [cursor=pointer]
+      - tablist "Filtro de Período" [ref=e89]:
+        - tab "Últimos 30 Dias" [selected] [ref=e90] [cursor=pointer]
+        - tab "Últimos 7 Dias" [ref=e93] [cursor=pointer]
+    - generic [ref=e96]:
+      - region "Matriz de Oportunidades do Pátio" [ref=e97]:
+        - generic [ref=e98]:
+          - generic [ref=e99]:
+            - heading "Matriz de Oportunidades" [level=2] [ref=e100]
+            - paragraph [ref=e101]: Velocidade de venda versus tíquete médio em SP
+          - tablist [ref=e102]:
+            - button "Todos (20)" [ref=e103] [cursor=pointer]
+            - button "Alto valor / Rápido (2)" [ref=e104] [cursor=pointer]
+            - button "Barato / Rápido (8)" [ref=e105] [cursor=pointer]
+            - button "Alto valor / Lento (7)" [ref=e106] [cursor=pointer]
+            - button "Barato / Lento (3)" [ref=e107] [cursor=pointer]
+        - img [ref=e109]:
+          - generic [ref=e112]: ALTO VALOR · SAÍDA RÁPIDA
+          - generic [ref=e113]: BARATO · SAÍDA RÁPIDA
+          - generic [ref=e114]: ALTO VALOR · SAÍDA LENTA
+          - generic [ref=e115]: BARATO · SAÍDA LENTA
+          - generic [ref=e116]: "Giro: 18d"
+          - generic [ref=e119]: R$ 110k
+          - generic [ref=e122] [cursor=pointer]: "#1 ONIX"
+          - generic [ref=e124] [cursor=pointer]: "#2 STRADA"
+          - generic [ref=e126] [cursor=pointer]: "#3 HB20"
+          - generic [ref=e128] [cursor=pointer]
+          - generic [ref=e130] [cursor=pointer]
+          - generic [ref=e132] [cursor=pointer]
+          - generic [ref=e134] [cursor=pointer]
+          - generic [ref=e136] [cursor=pointer]
+          - generic [ref=e138] [cursor=pointer]
+          - generic [ref=e140] [cursor=pointer]
+          - generic [ref=e142] [cursor=pointer]
+          - generic [ref=e144] [cursor=pointer]
+          - generic [ref=e146] [cursor=pointer]
+          - generic [ref=e148] [cursor=pointer]
+          - generic [ref=e150] [cursor=pointer]
+          - generic [ref=e152] [cursor=pointer]
+          - generic [ref=e154] [cursor=pointer]
+          - generic [ref=e156] [cursor=pointer]
+          - generic [ref=e158] [cursor=pointer]
+          - generic [ref=e160] [cursor=pointer]
+        - generic [ref=e162]:
+          - generic [ref=e163]:
+            - generic [ref=e164]: "Faixas:"
+            - generic [ref=e165]: Até 15 dias (rápida)
+            - generic [ref=e167]: 16 a 30 dias (média)
+            - generic [ref=e169]: Acima de 30 dias (lenta)
+          - generic [ref=e171]: "Médias: 18 dias · R$ 109.920"
+      - generic [ref=e172]:
+        - generic [ref=e173]:
+          - generic [ref=e175]:
+            - heading "Lista de Veículos" [level=2] [ref=e176]
+            - paragraph [ref=e177]: 20 modelos exibidos · Últimos 30 Dias de 40 no total
+          - generic [ref=e179]:
+            - textbox "Buscar modelo" [ref=e181]:
+              - /placeholder: Buscar modelo...
+            - generic [ref=e182]:
+              - button "Todas as marcas" [ref=e187] [cursor=pointer]
+              - button "Preço" [ref=e192] [cursor=pointer]
+              - button "Giro" [ref=e197] [cursor=pointer]
+              - button "Ano" [ref=e202] [cursor=pointer]
+              - button "Vendas" [ref=e207] [cursor=pointer]
+        - table [ref=e212]:
+          - rowgroup [ref=e213]:
+            - row [ref=e214]:
+              - columnheader "#" [ref=e215]
+              - columnheader "Modelo" [ref=e216] [cursor=pointer]:
+                - text: Modelo
+                - generic [aria-hidden] [ref=e217]: ⇅
+              - columnheader "Tempo de Pátio" [ref=e218] [cursor=pointer]:
+                - text: Tempo de Pátio
+                - generic [aria-hidden] [ref=e219]: ⇅
+              - columnheader "Vendas" [ref=e220] [cursor=pointer]:
+                - text: Vendas
+                - generic [aria-hidden] [ref=e221]: ⇅
+              - columnheader "Preço Médio" [ref=e222] [cursor=pointer]:
+                - text: Preço Médio
+                - generic [aria-hidden] [ref=e223]: ⇅
+          - rowgroup [ref=e224]:
+            - row [ref=e225] [cursor=pointer]:
+              - cell "1" [ref=e226]
+              - cell "CHEVROLET ONIX" [ref=e228]
+              - cell "11 dias Alta Saída" [ref=e231]:
+                - generic [ref=e232]:
+                  - generic [ref=e233]: 11 dias
+                  - generic [ref=e234]: Alta Saída
+              - cell "386 vendas" [ref=e235]
+              - cell "R$ 71.046" [ref=e237]
+            - row [ref=e238] [cursor=pointer]:
+              - cell "2" [ref=e239]
+              - cell "FIAT STRADA" [ref=e241]
+              - cell "10 dias Alta Saída" [ref=e244]:
+                - generic [ref=e245]:
+                  - generic [ref=e246]: 10 dias
+                  - generic [ref=e247]: Alta Saída
+              - cell "310 vendas" [ref=e248]
+              - cell "R$ 90.196" [ref=e250]
+            - row [ref=e251] [cursor=pointer]:
+              - cell "3" [ref=e252]
+              - cell "HYUNDAI HB20" [ref=e254]
+              - cell "12 dias Alta Saída" [ref=e257]:
+                - generic [ref=e258]:
+                  - generic [ref=e259]: 12 dias
+                  - generic [ref=e260]: Alta Saída
+              - cell "305 vendas" [ref=e261]
+              - cell "R$ 72.538" [ref=e263]
+            - row [ref=e264] [cursor=pointer]:
+              - cell "4" [ref=e265]
+              - cell "VOLKSWAGEN POLO" [ref=e267]
+              - cell "14 dias Alta Saída" [ref=e270]:
+                - generic [ref=e271]:
+                  - generic [ref=e272]: 14 dias
+                  - generic [ref=e273]: Alta Saída
+              - cell "250 vendas" [ref=e274]
+              - cell "R$ 84.265" [ref=e276]
+            - row [ref=e277] [cursor=pointer]:
+              - cell "5" [ref=e278]
+              - cell "VOLKSWAGEN GOL" [ref=e280]
+              - cell "15 dias Alta Saída" [ref=e283]:
+                - generic [ref=e284]:
+                  - generic [ref=e285]: 15 dias
+                  - generic [ref=e286]: Alta Saída
+              - cell "230 vendas" [ref=e287]
+              - cell "R$ 52.892" [ref=e289]
+            - row [ref=e290] [cursor=pointer]:
+              - cell "6" [ref=e291]
+              - cell "FIAT MOBI" [ref=e293]
+              - cell "14 dias Alta Saída" [ref=e296]:
+                - generic [ref=e297]:
+                  - generic [ref=e298]: 14 dias
+                  - generic [ref=e299]: Alta Saída
+              - cell "205 vendas" [ref=e300]
+              - cell "R$ 54.888" [ref=e302]
+            - row [ref=e303] [cursor=pointer]:
+              - cell "7" [ref=e304]
+              - cell "VOLKSWAGEN T-CROSS" [ref=e306]
+              - cell "18 dias Giro Normal" [ref=e309]:
+                - generic [ref=e310]:
+                  - generic [ref=e311]: 18 dias
+                  - generic [ref=e312]: Giro Normal
+              - cell "225 vendas" [ref=e313]
+              - cell "R$ 121.471" [ref=e315]
+            - row [ref=e316] [cursor=pointer]:
+              - cell "8" [ref=e317]
+              - cell "HYUNDAI CRETA" [ref=e319]
+              - cell "17 dias Giro Normal" [ref=e322]:
+                - generic [ref=e323]:
+                  - generic [ref=e324]: 17 dias
+                  - generic [ref=e325]: Giro Normal
+              - cell "210 vendas" [ref=e326]
+              - cell "R$ 115.640" [ref=e328]
+            - row [ref=e329] [cursor=pointer]:
+              - cell "9" [ref=e330]
+              - cell "CHEVROLET TRACKER" [ref=e332]
+              - cell "16 dias Giro Normal" [ref=e335]:
+                - generic [ref=e336]:
+                  - generic [ref=e337]: 16 dias
+                  - generic [ref=e338]: Giro Normal
+              - cell "190 vendas" [ref=e339]
+              - cell "R$ 109.760" [ref=e341]
+            - row [ref=e342] [cursor=pointer]:
+              - cell "10" [ref=e343]
+              - cell "RENAULT KWID" [ref=e345]
+              - cell "15 dias Giro Normal" [ref=e348]:
+                - generic [ref=e349]:
+                  - generic [ref=e350]: 15 dias
+                  - generic [ref=e351]: Giro Normal
+              - cell "170 vendas" [ref=e352]
+              - cell "R$ 50.924" [ref=e354]
+            - row [ref=e355] [cursor=pointer]:
+              - cell "11" [ref=e356]
+              - cell "JEEP COMPASS" [ref=e358]
+              - cell "18 dias Giro Normal" [ref=e361]:
+                - generic [ref=e362]:
+                  - generic [ref=e363]: 18 dias
+                  - generic [ref=e364]: Giro Normal
+              - cell "165 vendas" [ref=e365]
+              - cell "R$ 148.902" [ref=e367]
+            - row [ref=e368] [cursor=pointer]:
+              - cell "12" [ref=e369]
+              - cell "JEEP RENEGADE" [ref=e371]
+              - cell "19 dias Giro Normal" [ref=e374]:
+                - generic [ref=e375]:
+                  - generic [ref=e376]: 19 dias
+                  - generic [ref=e377]: Giro Normal
+              - cell "150 vendas" [ref=e378]
+              - cell "R$ 101.890" [ref=e380]
+            - row [ref=e381] [cursor=pointer]:
+              - cell "13" [ref=e382]
+              - cell "HONDA HR-V" [ref=e384]
+              - cell "20 dias Giro Normal" [ref=e387]:
+                - generic [ref=e388]:
+                  - generic [ref=e389]: 20 dias
+                  - generic [ref=e390]: Giro Normal
+              - cell "140 vendas" [ref=e391]
+              - cell "R$ 139.175" [ref=e393]
+            - row [ref=e394] [cursor=pointer]:
+              - cell "14" [ref=e395]
+              - cell "TOYOTA COROLLA CROSS" [ref=e397]
+              - cell "20 dias Giro Normal" [ref=e400]:
+                - generic [ref=e401]:
+                  - generic [ref=e402]: 20 dias
+                  - generic [ref=e403]: Giro Normal
+              - cell "135 vendas" [ref=e404]
+              - cell "R$ 164.530" [ref=e406]
+            - row [ref=e407] [cursor=pointer]:
+              - cell "15" [ref=e408]
+              - cell "TOYOTA HILUX" [ref=e410]
+              - cell "25 dias Giro Normal" [ref=e413]:
+                - generic [ref=e414]:
+                  - generic [ref=e415]: 25 dias
+                  - generic [ref=e416]: Giro Normal
+              - cell "160 vendas" [ref=e417]
+              - cell "R$ 240.035" [ref=e419]
+            - row [ref=e420] [cursor=pointer]:
+              - cell "16" [ref=e421]
+              - cell "FIAT TORO" [ref=e423]
+              - cell "24 dias Giro Normal" [ref=e426]:
+                - generic [ref=e427]:
+                  - generic [ref=e428]: 24 dias
+                  - generic [ref=e429]: Giro Normal
+              - cell "140 vendas" [ref=e430]
+              - cell "R$ 135.184" [ref=e432]
+            - row [ref=e433] [cursor=pointer]:
+              - cell "17" [ref=e434]
+              - cell "FIAT PULSE" [ref=e436]
+              - cell "21 dias Giro Normal" [ref=e439]:
+                - generic [ref=e440]:
+                  - generic [ref=e441]: 21 dias
+                  - generic [ref=e442]: Giro Normal
+              - cell "125 vendas" [ref=e443]
+              - cell "R$ 96.051" [ref=e445]
+            - row [ref=e446] [cursor=pointer]:
+              - cell "18" [ref=e447]
+              - cell "NISSAN KICKS" [ref=e449]
+              - cell "21 dias Giro Normal" [ref=e452]:
+                - generic [ref=e453]:
+                  - generic [ref=e454]: 21 dias
+                  - generic [ref=e455]: Giro Normal
+              - cell "125 vendas" [ref=e456]
+              - cell "R$ 104.003" [ref=e458]
+            - row [ref=e459] [cursor=pointer]:
+              - cell "19" [ref=e460]
+              - cell "TOYOTA COROLLA" [ref=e462]
+              - cell "24 dias Giro Normal" [ref=e465]:
+                - generic [ref=e466]:
+                  - generic [ref=e467]: 24 dias
+                  - generic [ref=e468]: Giro Normal
+              - cell "130 vendas" [ref=e469]
+              - cell "R$ 127.439" [ref=e471]
+            - row [ref=e472] [cursor=pointer]:
+              - cell "20" [ref=e473]
+              - cell "HONDA CIVIC" [ref=e475]
+              - cell "23 dias Giro Normal" [ref=e478]:
+                - generic [ref=e479]:
+                  - generic [ref=e480]: 23 dias
+                  - generic [ref=e481]: Giro Normal
+              - cell "111 vendas" [ref=e482]
+              - cell "R$ 117.575" [ref=e484]
+        - generic [ref=e486]:
+          - button "← Anterior" [disabled] [ref=e487]
+          - generic [ref=e488]: Página 1 de 2
+          - button "Próxima →" [ref=e489] [cursor=pointer]

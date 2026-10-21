@@ -1,0 +1,33 @@
+- generic [ref=e3]:
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - img "GiroRápido" [ref=e6]
+      - generic [ref=e11]: GiroRápido
+    - img "GiroRápido" [ref=e14]
+    - generic [ref=e19]: Plataforma de Giro & Inteligência de Mercado
+  - generic [ref=e22]:
+    - link "← Voltar ao início" [ref=e23] [cursor=pointer]:
+      - /url: /
+    - generic [ref=e25]:
+      - generic [ref=e26]:
+        - generic [ref=e27]: Assinatura · R$ 99,90/mês
+        - heading "Criar conta" [level=1] [ref=e28]
+        - paragraph [ref=e29]: Você usa o e-mail e a senha para entrar no dashboard.
+      - generic [ref=e30]:
+        - generic [ref=e31]:
+          - generic [ref=e32]: E-mail
+          - textbox "E-mail" [ref=e33]
+          - paragraph [ref=e34]: Use o e-mail da revenda, se tiver um.
+        - generic [ref=e35]:
+          - generic [ref=e36]: Senha
+          - textbox "Senha" [ref=e37]
+          - paragraph [ref=e38]: Mínimo de 8 caracteres.
+        - generic [ref=e39]:
+          - generic [ref=e40]: Confirmar senha
+          - textbox "Confirmar senha" [ref=e41]
+          - paragraph [ref=e42]: Digite a mesma senha.
+        - button "Criar conta" [ref=e43] [cursor=pointer]
+      - paragraph [ref=e44]:
+        - text: Já tem conta?
+        - button "Entrar" [ref=e45] [cursor=pointer]
+  - button "Já tenho conta" [active] [ref=e46] [cursor=pointer]

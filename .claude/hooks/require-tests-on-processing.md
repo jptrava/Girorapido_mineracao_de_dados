@@ -1,0 +1,1 @@
+# Alerta se PR mexe em processing/ sem tocar em testes correspondentes

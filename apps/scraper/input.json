@@ -1,0 +1,15 @@
+{
+  "state": "SP",
+  "maxPrice": 50000,
+  "minPrice": null,
+  "maxItems": 10000,
+  "sellerType": "PJ",
+  "displayOrder": 1,
+  "fetchDetailForPublishedAt": true,
+  "detailDelayMs": 300,
+  "detailConcurrency": 12,
+  "detailDelayMs": 100,
+  "redisUrl": "redis://localhost:6379",
+  "redisStreamKey": "girorapido:events",
+  "proxyUrls": []
+}

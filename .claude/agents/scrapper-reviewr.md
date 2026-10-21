@@ -1,0 +1,1 @@
+# Especialista em Node/TS + Playwright, revisão de seletores/scraping

@@ -1,0 +1,207 @@
+- generic [ref=f3e3]:
+  - link "Pular para o conteúdo" [ref=f3e4] [cursor=pointer]:
+    - /url: "#conteudo"
+  - banner [ref=f3e5]:
+    - generic [ref=f3e6]:
+      - link "GiroRápido, página inicial" [ref=f3e7] [cursor=pointer]:
+        - /url: /
+        - img "GiroRápido" [ref=f3e8]
+        - generic [ref=f3e13]: GiroRápido
+      - navigation "Seções" [ref=f3e14]:
+        - link "Como funciona" [ref=f3e15] [cursor=pointer]:
+          - /url: "#como-funciona"
+        - link "Produto" [ref=f3e16] [cursor=pointer]:
+          - /url: "#produto"
+        - link "Planos" [ref=f3e17] [cursor=pointer]:
+          - /url: "#planos"
+        - link "Depoimentos" [ref=f3e18] [cursor=pointer]:
+          - /url: "#depoimentos"
+      - generic [ref=f3e19]:
+        - link "Entrar" [ref=f3e20] [cursor=pointer]:
+          - /url: /login
+        - link "Criar conta" [ref=f3e21] [cursor=pointer]:
+          - /url: /criar-conta
+  - main [ref=f3e22]:
+    - region [ref=f3e23]:
+      - generic [ref=f3e24]:
+        - generic [ref=f3e27]:
+          - heading "Saiba quanto tempo cada carro fica no pátio." [level=1] [ref=f3e28]
+          - paragraph [ref=f3e29]: O GiroRápido acompanha anúncios públicos da sua região e mostra quais modelos saem rápido e quais encalham.
+          - generic [ref=f3e30]:
+            - link "Criar conta" [ref=f3e31] [cursor=pointer]:
+              - /url: /criar-conta
+            - link "Acessar dashboard" [ref=f3e32] [cursor=pointer]:
+              - /url: /dashboard
+        - generic [aria-hidden] [ref=f3e33]:
+          - generic [ref=f3e34]: Exemplo ilustrativo
+          - generic [ref=f3e35]: Hatch 1.0 flex, 2021
+          - generic [ref=f3e36]: 0 dias anunciado
+          - generic [ref=f3e37]: Anúncio ativo
+    - region [ref=f3e38]:
+      - generic [ref=f3e39]:
+        - heading "Do anúncio publicado ao tempo médio de pátio." [level=2] [ref=f3e40]
+        - paragraph [ref=f3e41]: O dado não é opinião nem tabela de preço. É o tempo que carros iguais ao seu levaram para sair do mercado, na sua região.
+        - list [ref=f3e42]:
+          - listitem [ref=f3e43]:
+            - generic [ref=f3e44]: Dia 0
+            - heading "Coleta" [level=3] [ref=f3e45]
+            - paragraph [ref=f3e46]: Anúncios públicos de veículos são capturados com preço, ano, quilometragem e cidade.
+          - listitem [ref=f3e47]:
+            - generic [ref=f3e48]: Dia 0
+            - heading "Padronização" [level=3] [ref=f3e49]
+            - paragraph [ref=f3e50]: Marca e modelo são normalizados. “ONIX LT 1.0” e “Onix 1.0 LT” passam a ser o mesmo carro.
+          - listitem [ref=f3e51]:
+            - generic [ref=f3e52]: Dia 1 até sair do ar
+            - heading "Acompanhamento" [level=3] [ref=f3e53]
+            - paragraph [ref=f3e54]: Cada anúncio é verificado até sumir do portal. O intervalo entre publicar e sair é o tempo de pátio.
+          - listitem [ref=f3e55]:
+            - generic [ref=f3e56]: Na sua próxima compra
+            - heading "Decisão" [level=3] [ref=f3e57]
+            - paragraph [ref=f3e58]: Você vê o tempo médio por modelo, estado e cidade e decide o que vale a compra.
+    - region [ref=f3e59]:
+      - generic [ref=f3e60]:
+        - generic [ref=f3e61]:
+          - heading "O mercado da sua região, em uma tabela." [level=2] [ref=f3e62]
+          - paragraph [ref=f3e63]: Escolha estado e cidade, filtre por faixa de preço, marca e giro. Abra um modelo para ver preço médio, mínimo, máximo e os anúncios que ainda estão no ar.
+          - list [ref=f3e64]:
+            - listitem [ref=f3e65]:
+              - strong [ref=f3e66]: Até 15 dias
+              - text: alta saída
+            - listitem [ref=f3e67]:
+              - strong [ref=f3e68]: 16 a 30 dias
+              - text: giro regular
+            - listitem [ref=f3e69]:
+              - strong [ref=f3e70]: 31 dias ou mais
+              - text: giro lento
+        - figure "Exemplo com dados fictícios. Não representa o mercado real." [ref=f3e71]:
+          - generic [ref=f3e72]:
+            - generic [ref=f3e73]: Ranking de giro
+            - generic [ref=f3e74]: SP · Atual (30 dias)
+          - table [ref=f3e75]:
+            - rowgroup [ref=f3e76]:
+              - row [ref=f3e77]:
+                - columnheader "Modelo" [ref=f3e78]
+                - columnheader "Dias de pátio" [ref=f3e79]
+                - columnheader "Preço médio" [ref=f3e80]
+                - columnheader "Giro" [ref=f3e81]
+            - rowgroup [ref=f3e82]:
+              - row [ref=f3e83]:
+                - cell "Hatch 1.0 flex" [ref=f3e84]
+                - cell "12" [ref=f3e85]
+                - cell "R$ 64.900" [ref=f3e86]
+                - cell "Alta Saída" [ref=f3e87]
+              - row [ref=f3e89]:
+                - cell "SUV compacto turbo" [ref=f3e90]
+                - cell "17" [ref=f3e91]
+                - cell "R$ 118.500" [ref=f3e92]
+                - cell "Alta Saída" [ref=f3e93]
+              - row [ref=f3e95]:
+                - cell "Sedã médio automático" [ref=f3e96]
+                - cell "24" [ref=f3e97]
+                - cell "R$ 97.300" [ref=f3e98]
+                - cell "Giro Regular" [ref=f3e99]
+              - row [ref=f3e101]:
+                - cell "Picape média diesel" [ref=f3e102]
+                - cell "31" [ref=f3e103]
+                - cell "R$ 189.900" [ref=f3e104]
+                - cell "Giro Lento" [ref=f3e105]
+              - row [ref=f3e107]:
+                - cell "Minivan 7 lugares" [ref=f3e108]
+                - cell "46" [ref=f3e109]
+                - cell "R$ 79.900" [ref=f3e110]
+                - cell "Giro Lento" [ref=f3e111]
+    - region [ref=f3e114]:
+      - generic [ref=f3e115]:
+        - heading "Um plano para cada tamanho de operação." [level=2] [ref=f3e116]
+        - paragraph [ref=f3e117]: Valores provisórios. Preços e limites finais ainda serão definidos.
+        - generic [ref=f3e118]:
+          - article [ref=f3e119]:
+            - heading "Essencial" [level=3] [ref=f3e120]
+            - paragraph [ref=f3e121]: Para quem compra numa única praça.
+            - paragraph [ref=f3e122]:
+              - generic [ref=f3e123]: R$ 149
+              - generic [ref=f3e124]: /mês
+            - list [ref=f3e125]:
+              - listitem [ref=f3e126]: Ranking de giro em 1 estado
+              - listitem [ref=f3e129]: Filtros de preço, marca e giro
+              - listitem [ref=f3e132]: Detalhe por modelo com anúncios ativos
+            - link "Criar conta no plano Essencial" [ref=f3e135] [cursor=pointer]:
+              - /url: /criar-conta?plano=essencial
+              - text: Criar conta
+          - article [ref=f3e136]:
+            - generic [ref=f3e137]: Mais escolhido
+            - heading "Revenda" [level=3] [ref=f3e138]
+            - paragraph [ref=f3e139]: Para revendas que compram fora da cidade.
+            - paragraph [ref=f3e140]:
+              - generic [ref=f3e141]: R$ 299
+              - generic [ref=f3e142]: /mês
+            - list [ref=f3e143]:
+              - listitem [ref=f3e144]: Ranking de giro em até 3 estados
+              - listitem [ref=f3e147]: Recorte por cidade
+              - listitem [ref=f3e150]: Matriz preço × dias de pátio
+              - listitem [ref=f3e153]: Tudo do Essencial
+            - link "Criar conta no plano Revenda" [ref=f3e156] [cursor=pointer]:
+              - /url: /criar-conta?plano=revenda
+              - text: Criar conta
+          - article [ref=f3e157]:
+            - heading "Rede" [level=3] [ref=f3e158]
+            - paragraph [ref=f3e159]: Para grupos com lojas em vários estados.
+            - paragraph [ref=f3e160]:
+              - generic [ref=f3e161]: R$ 549
+              - generic [ref=f3e162]: /mês
+            - list [ref=f3e163]:
+              - listitem [ref=f3e164]: Todos os estados
+              - listitem [ref=f3e167]: Recorte por cidade
+              - listitem [ref=f3e170]: Tudo do plano Revenda
+            - link "Criar conta no plano Rede" [ref=f3e173] [cursor=pointer]:
+              - /url: /criar-conta?plano=rede
+              - text: Criar conta
+    - region [ref=f3e174]:
+      - generic [ref=f3e175]:
+        - heading "Quem compra carro para revender." [level=2] [ref=f3e176]
+        - paragraph [ref=f3e177]: Depoimentos ilustrativos. Pessoas e falas fictícias.
+        - generic [ref=f3e178]:
+          - figure "Rogério Albuquerque Comprador de revenda multimarcas, Ribeirão Preto, SP" [ref=f3e179]:
+            - blockquote [ref=f3e180]:
+              - paragraph [ref=f3e181]: “Eu comprava SUV grande pelo preço e ele ficava dois meses parado. Hoje olho o tempo de pátio antes do lance.”
+            - generic [ref=f3e182]:
+              - generic [aria-hidden] [ref=f3e183]: R
+              - generic [ref=f3e184]:
+                - generic [ref=f3e185]: Rogério Albuquerque
+                - generic [ref=f3e186]: Comprador de revenda multimarcas, Ribeirão Preto, SP
+          - figure "Juliana Menezes Sócia de revenda, Londrina, PR" [ref=f3e187]:
+            - blockquote [ref=f3e188]:
+              - paragraph [ref=f3e189]: “Abro no celular antes de fechar negócio. Em dois minutos sei se o modelo gira na minha cidade.”
+            - generic [ref=f3e190]:
+              - generic [aria-hidden] [ref=f3e191]: J
+              - generic [ref=f3e192]:
+                - generic [ref=f3e193]: Juliana Menezes
+                - generic [ref=f3e194]: Sócia de revenda, Londrina, PR
+          - figure "Cláudio Furtado Gerente de estoque, Goiânia, GO" [ref=f3e195]:
+            - blockquote [ref=f3e196]:
+              - paragraph [ref=f3e197]: “O filtro por faixa de preço mostrou que o problema do nosso estoque era o tíquete, não a marca.”
+            - generic [ref=f3e198]:
+              - generic [aria-hidden] [ref=f3e199]: C
+              - generic [ref=f3e200]:
+                - generic [ref=f3e201]: Cláudio Furtado
+                - generic [ref=f3e202]: Gerente de estoque, Goiânia, GO
+    - region [ref=f3e203]:
+      - generic [ref=f3e204]:
+        - heading "Compre o que sai do pátio primeiro." [level=2] [ref=f3e205]
+        - paragraph [ref=f3e206]: Crie sua conta e veja o giro da sua região hoje.
+        - link "Criar conta" [ref=f3e207] [cursor=pointer]:
+          - /url: /criar-conta
+  - contentinfo [ref=f3e210]:
+    - generic [ref=f3e211]:
+      - link "GiroRápido, página inicial" [ref=f3e212] [cursor=pointer]:
+        - /url: /
+        - img "GiroRápido" [ref=f3e213]
+        - generic [ref=f3e218]: GiroRápido
+      - navigation "Rodapé" [ref=f3e219]:
+        - link "Como funciona" [ref=f3e220] [cursor=pointer]:
+          - /url: "#como-funciona"
+        - link "Planos" [ref=f3e221] [cursor=pointer]:
+          - /url: "#planos"
+        - link "Entrar" [ref=f3e222] [cursor=pointer]:
+          - /url: /login
+      - paragraph [ref=f3e223]: © 2026 GiroRápido

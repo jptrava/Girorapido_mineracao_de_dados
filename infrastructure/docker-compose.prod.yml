@@ -1,0 +1,116 @@
+# ============================================================
+# docker-compose.prod.yml — Produção
+# Sobe: Postgres, Redis, Backend, Worker e Frontend (Nginx).
+# Cada app lê o próprio apps/<app>/.env — preencha com os valores de produção
+# (hosts `postgres`/`redis`, senha real na connection string, JWT forte).
+#
+# A senha do container Postgres vem do ambiente do shell (não há .env aqui) e
+# precisa ser a mesma das connection strings dos apps. Só é lida na primeira
+# subida (volume vazio); sem ela, essa subida falha no próprio Postgres.
+#   POSTGRES_PASSWORD='...' docker compose -f infrastructure/docker-compose.prod.yml up -d --build
+#
+# Scraper / verificador (execução única, agende via cron):
+#   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
+#   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
+# ============================================================
+
+# Sem `name:` de propósito: o projeto continua "infrastructure" e os volumes
+# já existentes no servidor (infrastructure_postgres_data) são preservados.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: girorapido_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d girorapido_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - giro-internal
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - giro-internal
+
+  # Aplica as migrations (Flyway) — por isso o worker espera ele ficar healthy.
+  # Porta só no loopback do host: o acesso público passa pelo Nginx do frontend.
+  backend:
+    build: ../apps/backend
+    env_file: ../apps/backend/.env
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - giro-internal
+      - giro-public
+
+  worker:
+    build: ../apps/worker
+    env_file: ../apps/worker/.env
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - giro-internal
+
+  frontend:
+    build: ../apps/frontend
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - giro-public
+
+  # Execução única — sem restart (evita loop martelando a Webmotors).
+  scraper:
+    build: ../apps/scraper
+    env_file: ../apps/scraper/.env
+    profiles: ["scraper"]
+    volumes:
+      - ../apps/scraper/input.json:/app/input.json:ro
+      - ../apps/scraper/data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - giro-internal
+
+volumes:
+  postgres_data:
+  redis_data:
+
+
+networks:
+  # Só os serviços de back-end conversam entre si
+  giro-internal:
+  # Apenas backend e frontend
+  giro-public:

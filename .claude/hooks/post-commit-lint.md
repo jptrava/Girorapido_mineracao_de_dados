@@ -1,0 +1,1 @@
+# Hook de guarda: impede reintrodução de arquivos .cs/.csproj no repo
