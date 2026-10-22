@@ -157,20 +157,18 @@ docker compose -f infrastructure/docker-compose.prod.yml up -d --build
 Para não precisar digitar os comandos longos do compose toda vez, você pode usar o script de deploy na raiz do projeto:
 
 ```bash
-# Atualizar apenas o frontend:
-./deploy.sh frontend
+# Atualizações de código / rebuild:
+./deploy.sh frontend        # Atualizar apenas o frontend
+./deploy.sh backend         # Atualizar apenas o backend
+./deploy.sh worker          # Atualizar worker
+./deploy.sh scraper         # Rebuildar imagem do scraper
+./deploy.sh all             # Atualizar tudo de uma vez
 
-# Atualizar apenas o backend:
-./deploy.sh backend
-
-# Atualizar worker:
-./deploy.sh worker
-
-# Atualizar scraper:
-./deploy.sh scraper
-
-# Atualizar tudo de uma vez:
-./deploy.sh all
+# Execução de rotinas sob demanda (em segundo plano):
+./deploy.sh run-scraper     # Inicia o scraper em background (pode fechar o terminal)
+./deploy.sh logs-scraper    # Acompanha logs do scraper ao vivo
+./deploy.sh run-checker     # Inicia o verificador em background (pode fechar o terminal)
+./deploy.sh logs-checker    # Acompanha logs do verificador ao vivo
 ```
 
 ---
@@ -179,17 +177,72 @@ Para não precisar digitar os comandos longos do compose toda vez, você pode us
 
 Diferente do Backend e do Worker (que ficam ligados 24 horas por dia), o **Scraper** e o **Verificador de Status** são processos sob demanda: executam a tarefa e terminam. Por isso o serviço `scraper` fica no profile `scraper` e não sobe no `up`.
 
-```bash
-# Coleta (publica no Redis Stream):
-docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
-# Simulação (não publica):
-docker compose -f infrastructure/docker-compose.prod.yml run --rm -e DRY_RUN=true scraper
+> ⚠️ **Importante sobre Execução em Segundo Plano (Background):**
+> A coleta e a verificação processam milhares de anúncios e podem levar de minutos a horas. Se rodar em primeiro plano (foreground), ao fechar o terminal ou se a conexão SSH cair, o processo é abortado.
+> **Rode sempre em segundo plano** para poder fechar o terminal/SSH com segurança e consultar os logs a qualquer momento.
 
-# Verificador de status (lê os ativos no banco e publica listing.alive / listing.removed no Redis Stream;
-# quem marca SOLD é o worker):
-docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
-# Simulação (não publica eventos):
-docker compose -f infrastructure/docker-compose.prod.yml run --rm -e DRY_RUN=true scraper dist/checker/index.js
+---
+
+### Opção 1: Via script `./deploy.sh` (Recomendado)
+
+O script gerencia a inicialização desacoplada e o acompanhamento dos logs automaticamente:
+
+```bash
+# 🕷️ 1. Coleta de Novos Anúncios (Scraper)
+./deploy.sh run-scraper       # Inicia em segundo plano (pode fechar o terminal)
+./deploy.sh logs-scraper      # Abre o stream de logs ao vivo (Ctrl+C sai sem parar o scraper)
+
+# 🔍 2. Verificador de Status (Checa anúncios vendidos)
+./deploy.sh run-checker       # Inicia em segundo plano (pode fechar o terminal)
+./deploy.sh logs-checker      # Abre o stream de logs ao vivo (Ctrl+C sai sem parar o verificador)
+
+# 💡 Dica: Se quiser rodar na tela (em primeiro plano) para testar rapidamente:
+./deploy.sh run-scraper --fg
+./deploy.sh run-checker --fg
+```
+
+---
+
+### Opção 2: Via comandos diretos do Docker Compose
+
+Caso prefira executar diretamente via Docker:
+
+#### 🕷️ 1. Coleta de Anúncios (Scraper)
+```bash
+# Iniciar em segundo plano com nome fixo para monitoramento:
+docker rm -f girorapido-scraper 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-scraper scraper
+
+# Acompanhar os logs a qualquer momento:
+docker logs -f girorapido-scraper
+# (Pressione Ctrl+C para sair dos logs; o scraper continua rodando no servidor)
+
+# Parar/cancelar a execução se necessário:
+docker rm -f girorapido-scraper
+```
+
+#### 🔍 2. Verificador de Status (Anúncios Vendidos)
+```bash
+# Iniciar em segundo plano com nome fixo:
+docker rm -f girorapido-checker 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker scraper dist/checker/index.js
+
+# Acompanhar os logs a qualquer momento:
+docker logs -f girorapido-checker
+
+# Parar/cancelar a execução se necessário:
+docker rm -f girorapido-checker
+```
+
+#### 🧪 3. Modo Simulação (DRY RUN — não publica no Redis)
+```bash
+# Scraper em simulação (segundo plano):
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-scraper-dry -e DRY_RUN=true scraper
+docker logs -f girorapido-scraper-dry
+
+# Verificador em simulação (segundo plano):
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker-dry -e DRY_RUN=true scraper dist/checker/index.js
+docker logs -f girorapido-checker-dry
 ```
 
 ---
@@ -325,6 +378,9 @@ sudo certbot --nginx -d app.seudominio.com.br
 ### 5. Anúncios não são salvos como vendidos
 - **Verificação:** Rode o verificador de status e confira os logs:
   ```bash
+  ./deploy.sh run-checker
+  ./deploy.sh logs-checker
+  # ou diretamente:
   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
   ```
   Certifique-se de que há anúncios com status `ACTIVE` no banco de dados para serem testados.

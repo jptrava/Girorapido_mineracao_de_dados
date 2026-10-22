@@ -167,8 +167,12 @@ Para subir a stack completa em um servidor de produção (onde cada componente r
 
 3. **Rotinas sob demanda (Scraper e Verificador):**
    ```bash
-   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
-   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
+   # Execução em segundo plano (pode fechar o terminal):
+   ./deploy.sh run-scraper     # Inicia o scraper
+   ./deploy.sh logs-scraper    # Acompanha logs ao vivo
+
+   ./deploy.sh run-checker     # Inicia o verificador de vendas
+   ./deploy.sh logs-checker    # Acompanha logs ao vivo
    ```
 
 > 📖 Para instruções completas sobre agendamento via **Cron**, configuração de **HTTPS com Nginx/Certbot**, verificação de logs e solução de problemas, consulte o documento completo: **[docs/SERVER_SETUP.md](docs/SERVER_SETUP.md)**.

@@ -11,9 +11,12 @@
 # Comandos de Execução Sob Demanda:
 #   ./deploy.sh run-scraper     # Inicia o scraper em background
 #   ./deploy.sh run-scraper --fg# Roda o scraper na tela (foreground)
-#   ./deploy.sh logs-scraper    # Acompanha os logs ao vivo
-#   ./deploy.sh run-checker     # Roda o verificador de status (anúncios vendidos)
-#   ./deploy.sh run-enricher    # Roda o enriquecedor de datas de publicação
+#   ./deploy.sh logs-scraper    # Acompanha os logs do scraper ao vivo
+#   ./deploy.sh run-checker     # Inicia o verificador em background
+#   ./deploy.sh run-checker --fg# Roda o verificador na tela (foreground)
+#   ./deploy.sh logs-checker    # Acompanha os logs do verificador ao vivo
+#   ./deploy.sh run-enricher    # Inicia o enriquecedor em background
+#   ./deploy.sh logs-enricher   # Acompanha os logs do enriquecedor ao vivo
 # ============================================================
 
 set -e
@@ -41,7 +44,7 @@ if [[ "$SERVICE" =~ ^(run-|log-|logs-) ]]; then
         docker compose -f "$COMPOSE_FILE" run -d --name girorapido-scraper scraper "${@:2}"
         echo ""
         echo "✅ Scraper iniciado em segundo plano com sucesso!"
-        echo "💡 Você já pode fechar o Termius ou o notebook com segurança."
+        echo "💡 Você já pode fechar o terminal ou o notebook com segurança."
         echo ""
         echo "📋 Para acompanhar os logs em tempo real a qualquer momento, execute:"
         echo "   ./deploy.sh logs-scraper"
@@ -54,12 +57,48 @@ if [[ "$SERVICE" =~ ^(run-|log-|logs-) ]]; then
       docker logs -f girorapido-scraper
       ;;
     run-checker)
-      echo "🔍 Executando Verificador de Status em container Docker..."
-      docker compose -f "$COMPOSE_FILE" run --rm scraper dist/checker/index.js "${@:2}"
+      if [[ "$2" == "--fg" ]]; then
+        echo "🔍 Executando Verificador de Status em primeiro plano..."
+        docker compose -f "$COMPOSE_FILE" run --rm scraper dist/checker/index.js "${@:3}"
+      else
+        echo "🔍 Iniciando Verificador de Status em SEGUNDO PLANO..."
+        docker rm -f girorapido-checker 2>/dev/null || true
+        docker compose -f "$COMPOSE_FILE" run -d --name girorapido-checker scraper dist/checker/index.js "${@:2}"
+        echo ""
+        echo "✅ Verificador iniciado em segundo plano com sucesso!"
+        echo "💡 Você já pode fechar o terminal ou o notebook com segurança."
+        echo ""
+        echo "📋 Para acompanhar os logs em tempo real a qualquer momento, execute:"
+        echo "   ./deploy.sh logs-checker"
+      fi
+      ;;
+    log-checker|logs-checker)
+      echo "📋 Conectando aos logs do Verificador..."
+      echo "💡 Pressione Ctrl+C a qualquer momento para sair (o verificador continuará rodando)."
+      echo "--------------------------------------------------"
+      docker logs -f girorapido-checker
       ;;
     run-enricher)
-      echo "📅 Executando Enriquecedor de Datas em container Docker..."
-      docker compose -f "$COMPOSE_FILE" run --rm scraper dist/enricher/index.js "${@:2}"
+      if [[ "$2" == "--fg" ]]; then
+        echo "📅 Executando Enriquecedor de Datas em primeiro plano..."
+        docker compose -f "$COMPOSE_FILE" run --rm scraper dist/enricher/index.js "${@:3}"
+      else
+        echo "📅 Iniciando Enriquecedor de Datas em SEGUNDO PLANO..."
+        docker rm -f girorapido-enricher 2>/dev/null || true
+        docker compose -f "$COMPOSE_FILE" run -d --name girorapido-enricher scraper dist/enricher/index.js "${@:2}"
+        echo ""
+        echo "✅ Enriquecedor iniciado em segundo plano com sucesso!"
+        echo "💡 Você já pode fechar o terminal ou o notebook com segurança."
+        echo ""
+        echo "📋 Para acompanhar os logs em tempo real a qualquer momento, execute:"
+        echo "   ./deploy.sh logs-enricher"
+      fi
+      ;;
+    log-enricher|logs-enricher)
+      echo "📋 Conectando aos logs do Enriquecedor..."
+      echo "💡 Pressione Ctrl+C a qualquer momento para sair (o enriquecedor continuará rodando)."
+      echo "--------------------------------------------------"
+      docker logs -f girorapido-enricher
       ;;
   esac
   echo "=================================================="
@@ -109,7 +148,7 @@ case "$SERVICE" in
   *)
     echo "❌ Serviço desconhecido: '$SERVICE'"
     echo "Opções válidas de build: frontend | backend | worker | scraper | all"
-    echo "Opções de execução: run-scraper | logs-scraper | run-checker | run-enricher"
+    echo "Opções de execução: run-scraper | logs-scraper | run-checker | logs-checker | run-enricher | logs-enricher"
     exit 1
     ;;
 esac
