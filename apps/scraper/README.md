@@ -21,12 +21,31 @@ docker compose -f infrastructure/docker-compose.yml up -d
 ### 2. Modo Simulação (Recomendado para testar)
 Testa todas as URLs no portal **sem publicar nenhum evento**:
 ```bash
+# Na VPS / Produção em segundo plano:
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker-dry -e DRY_RUN=true scraper dist/checker/index.js
+docker logs -f girorapido-checker-dry
+
+# Localmente (dev):
 docker compose -f infrastructure/docker-compose.yml run --rm -e DRY_RUN=true scraper dist/checker/index.js
 ```
 
 ### 3. Modo Real (publica eventos no Redis Stream)
+
+#### Na VPS / Produção em Segundo Plano (pode fechar o SSH):
 ```bash
-docker compose -f infrastructure/docker-compose.yml run --rm scraper dist/checker/index.js
+# Opção 1: Via script de deploy (mais simples)
+./deploy.sh run-checker
+./deploy.sh logs-checker
+
+# Opção 2: Via Docker Compose direto com flag -d
+docker rm -f girorapido-checker 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker scraper dist/checker/index.js
+docker logs -f girorapido-checker
+```
+
+#### Em Primeiro Plano (dev / testes pontuais):
+```bash
+docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
 ```
 
 ---

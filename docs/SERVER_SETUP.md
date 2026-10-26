@@ -196,9 +196,14 @@ O script gerencia a inicialização desacoplada e o acompanhamento dos logs auto
 ./deploy.sh run-checker       # Inicia em segundo plano (pode fechar o terminal)
 ./deploy.sh logs-checker      # Abre o stream de logs ao vivo (Ctrl+C sai sem parar o verificador)
 
+# 📅 3. Enriquecedor de Datas (Data de Publicação Original)
+./deploy.sh run-enricher      # Inicia em segundo plano (pode fechar o terminal)
+./deploy.sh logs-enricher     # Abre o stream de logs ao vivo (Ctrl+C sai sem parar o enriquecedor)
+
 # 💡 Dica: Se quiser rodar na tela (em primeiro plano) para testar rapidamente:
 ./deploy.sh run-scraper --fg
 ./deploy.sh run-checker --fg
+./deploy.sh run-enricher --fg
 ```
 
 ---
@@ -223,18 +228,32 @@ docker rm -f girorapido-scraper
 
 #### 🔍 2. Verificador de Status (Anúncios Vendidos)
 ```bash
-# Iniciar em segundo plano com nome fixo:
+# Iniciar em segundo plano com nome fixo (PODE FECHAR O TERMINAL / SSH):
 docker rm -f girorapido-checker 2>/dev/null || true
 docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker scraper dist/checker/index.js
 
 # Acompanhar os logs a qualquer momento:
 docker logs -f girorapido-checker
+# (Pressione Ctrl+C para sair dos logs; o verificador continua rodando no servidor)
 
 # Parar/cancelar a execução se necessário:
 docker rm -f girorapido-checker
 ```
 
-#### 🧪 3. Modo Simulação (DRY RUN — não publica no Redis)
+#### 📅 3. Enriquecedor de Datas (Data de Publicação Original)
+```bash
+# Iniciar em segundo plano com nome fixo:
+docker rm -f girorapido-enricher 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-enricher scraper dist/enricher/index.js
+
+# Acompanhar os logs a qualquer momento:
+docker logs -f girorapido-enricher
+
+# Parar/cancelar a execução se necessário:
+docker rm -f girorapido-enricher
+```
+
+#### 🧪 4. Modo Simulação (DRY RUN — não publica no Redis)
 ```bash
 # Scraper em simulação (segundo plano):
 docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-scraper-dry -e DRY_RUN=true scraper
@@ -378,10 +397,14 @@ sudo certbot --nginx -d app.seudominio.com.br
 ### 5. Anúncios não são salvos como vendidos
 - **Verificação:** Rode o verificador de status e confira os logs:
   ```bash
+  # Em segundo plano (recomendado na VPS — pode fechar o terminal):
   ./deploy.sh run-checker
   ./deploy.sh logs-checker
-  # ou diretamente:
-  docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
+
+  # Ou diretamente via Docker Compose em segundo plano (-d):
+  docker rm -f girorapido-checker 2>/dev/null || true
+  docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker scraper dist/checker/index.js
+  docker logs -f girorapido-checker
   ```
   Certifique-se de que há anúncios com status `ACTIVE` no banco de dados para serem testados.
 
