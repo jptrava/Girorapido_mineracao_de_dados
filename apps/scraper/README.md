@@ -1,9 +1,10 @@
 # 🚗 GiroRápido — Scraper & Verificador de Status dos Anúncios
 
-Este módulo contém as ferramentas de coleta e monitoramento de anúncios de veículos (Webmotors) do **GiroRápido**. Ele é responsável por duas rotinas independentes:
+Este módulo contém as ferramentas de coleta e monitoramento de anúncios de veículos (Webmotors) do **GiroRápido**. Ele é responsável por três rotinas:
 
-1. **Scraper de Coleta (`main.ts`)**: Coleta anúncios em massa da Webmotors com data de publicação e publica cada um como `listing.observed` no Redis Stream (envelope v1, payload = `ScrapedVehicle` completo) para o Worker ingerir.
-2. **Verificador Ativo de Status (`src/checker`)**: Lê os anúncios `ACTIVE` no banco, testa se continuam no ar e publica `listing.alive` / `listing.removed` no mesmo stream. **Não escreve no banco**: quem grava `listings` é o Worker.
+1. **Scraper de Coleta (`main.ts`)**: Coleta anúncios em massa fatiados por preço com data original de publicação (`CreatedDate`), com resiliência a 403 (fallback `publishedAt = null`) e repescagem automática ao final.
+2. **Verificador Ativo de Status (`src/checker`)**: Lê os anúncios `ACTIVE` no banco, testa se continuam no ar e publica `listing.alive` / `listing.removed` no Redis Stream.
+3. **Enriquecedor de Datas em Background (`src/enricher`)**: Consulta anúncios no PostgreSQL que ficaram com `published_at IS NULL` e realiza backfill contínuo de forma suave sem travar ou interromper coletas.
 
 Contrato do stream e regras aplicadas pelo Worker: [`docs/dados.md`](../../docs/dados.md), seções 2.4 e 2.8.
 

@@ -206,6 +206,13 @@ O script gerencia a inicialização desacoplada e o acompanhamento dos logs auto
 ./deploy.sh run-enricher --fg
 ```
 
+#### 💡 Ciclo de Coleta e Resiliência da Data de Publicação (`published_at`)
+
+* **1. Coleta por Fatia (Tempo Real):** Ao finalizar a listagem de cada faixa de preço (ex: R$ 100k a 105k), o scraper dispara imediatamente a busca dos detalhes em paralelo para obter a data original de publicação (`CreatedDate`).
+* **2. Resiliência a Falhas (403 / Timeout):** Se o proxy ou WAF bloquear a consulta de detalhe após as tentativas, **a varredura não é interrompida**. O carro é salvo com `published_at = null` para garantir que nenhum anúncio seja perdido.
+* **3. Repescagem Automática:** No final de todas as fatias de preço, o scraper reune todos os anúncios que ficaram sem data e executa uma rodada automática de repescagem.
+* **4. Enriquecedor em Background (`date-enricher`):** Se ainda restarem anúncios com data nula no banco de dados, o comando `./deploy.sh run-enricher` consulta diretamente o PostgreSQL (`WHERE published_at IS NULL AND status = 'ACTIVE'`) e preenche as datas pendentes de forma suave e contínua.
+
 ---
 
 ### Opção 2: Via comandos diretos do Docker Compose
@@ -282,6 +289,9 @@ Substitua `/caminho/para/GiroRapido` pelo caminho real:
 
 # 2. Verificar anúncios vendidos diariamente às 03:00
 0 3 * * * cd /caminho/para/GiroRapido && docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js >> checker.log 2>&1
+
+# 3. Enriquecer datas de publicação pendentes (WHERE published_at IS NULL) diariamente às 04:00
+0 4 * * * cd /caminho/para/GiroRapido && docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/enricher/index.js >> enricher.log 2>&1
 ```
 
 
