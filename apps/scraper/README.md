@@ -1,9 +1,10 @@
 # 🚗 GiroRápido — Scraper & Verificador de Status dos Anúncios
 
-Este módulo contém as ferramentas de coleta e monitoramento de anúncios de veículos (Webmotors) do **GiroRápido**. Ele é responsável por duas rotinas independentes:
+Este módulo contém as ferramentas de coleta e monitoramento de anúncios de veículos (Webmotors) do **GiroRápido**. Ele é responsável por três rotinas:
 
-1. **Scraper de Coleta (`main.ts`)**: Coleta anúncios em massa da Webmotors com data de publicação e publica cada um como `listing.observed` no Redis Stream (envelope v1, payload = `ScrapedVehicle` completo) para o Worker ingerir.
-2. **Verificador Ativo de Status (`src/checker`)**: Lê os anúncios `ACTIVE` no banco, testa se continuam no ar e publica `listing.alive` / `listing.removed` no mesmo stream. **Não escreve no banco**: quem grava `listings` é o Worker.
+1. **Scraper de Coleta (`main.ts`)**: Coleta anúncios em massa fatiados por preço com data original de publicação (`CreatedDate`), com resiliência a 403 (fallback `publishedAt = null`) e repescagem automática ao final.
+2. **Verificador Ativo de Status (`src/checker`)**: Lê os anúncios `ACTIVE` no banco, testa se continuam no ar e publica `listing.alive` / `listing.removed` no Redis Stream.
+3. **Enriquecedor de Datas em Background (`src/enricher`)**: Consulta anúncios no PostgreSQL que ficaram com `published_at IS NULL` e realiza backfill contínuo de forma suave sem travar ou interromper coletas.
 
 Contrato do stream e regras aplicadas pelo Worker: [`docs/dados.md`](../../docs/dados.md), seções 2.4 e 2.8.
 
@@ -21,12 +22,31 @@ docker compose -f infrastructure/docker-compose.yml up -d
 ### 2. Modo Simulação (Recomendado para testar)
 Testa todas as URLs no portal **sem publicar nenhum evento**:
 ```bash
+# Na VPS / Produção em segundo plano:
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker-dry -e DRY_RUN=true scraper dist/checker/index.js
+docker logs -f girorapido-checker-dry
+
+# Localmente (dev):
 docker compose -f infrastructure/docker-compose.yml run --rm -e DRY_RUN=true scraper dist/checker/index.js
 ```
 
 ### 3. Modo Real (publica eventos no Redis Stream)
+
+#### Na VPS / Produção em Segundo Plano (pode fechar o SSH):
 ```bash
-docker compose -f infrastructure/docker-compose.yml run --rm scraper dist/checker/index.js
+# Opção 1: Via script de deploy (mais simples)
+./deploy.sh run-checker
+./deploy.sh logs-checker
+
+# Opção 2: Via Docker Compose direto com flag -d
+docker rm -f girorapido-checker 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker scraper dist/checker/index.js
+docker logs -f girorapido-checker
+```
+
+#### Em Primeiro Plano (dev / testes pontuais):
+```bash
+docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
 ```
 
 ---

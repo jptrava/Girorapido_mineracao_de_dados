@@ -157,20 +157,18 @@ docker compose -f infrastructure/docker-compose.prod.yml up -d --build
 Para não precisar digitar os comandos longos do compose toda vez, você pode usar o script de deploy na raiz do projeto:
 
 ```bash
-# Atualizar apenas o frontend:
-./deploy.sh frontend
+# Atualizações de código / rebuild:
+./deploy.sh frontend        # Atualizar apenas o frontend
+./deploy.sh backend         # Atualizar apenas o backend
+./deploy.sh worker          # Atualizar worker
+./deploy.sh scraper         # Rebuildar imagem do scraper
+./deploy.sh all             # Atualizar tudo de uma vez
 
-# Atualizar apenas o backend:
-./deploy.sh backend
-
-# Atualizar worker:
-./deploy.sh worker
-
-# Atualizar scraper:
-./deploy.sh scraper
-
-# Atualizar tudo de uma vez:
-./deploy.sh all
+# Execução de rotinas sob demanda (em segundo plano):
+./deploy.sh run-scraper     # Inicia o scraper em background (pode fechar o terminal)
+./deploy.sh logs-scraper    # Acompanha logs do scraper ao vivo
+./deploy.sh run-checker     # Inicia o verificador em background (pode fechar o terminal)
+./deploy.sh logs-checker    # Acompanha logs do verificador ao vivo
 ```
 
 ---
@@ -179,17 +177,98 @@ Para não precisar digitar os comandos longos do compose toda vez, você pode us
 
 Diferente do Backend e do Worker (que ficam ligados 24 horas por dia), o **Scraper** e o **Verificador de Status** são processos sob demanda: executam a tarefa e terminam. Por isso o serviço `scraper` fica no profile `scraper` e não sobe no `up`.
 
-```bash
-# Coleta (publica no Redis Stream):
-docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
-# Simulação (não publica):
-docker compose -f infrastructure/docker-compose.prod.yml run --rm -e DRY_RUN=true scraper
+> ⚠️ **Importante sobre Execução em Segundo Plano (Background):**
+> A coleta e a verificação processam milhares de anúncios e podem levar de minutos a horas. Se rodar em primeiro plano (foreground), ao fechar o terminal ou se a conexão SSH cair, o processo é abortado.
+> **Rode sempre em segundo plano** para poder fechar o terminal/SSH com segurança e consultar os logs a qualquer momento.
 
-# Verificador de status (lê os ativos no banco e publica listing.alive / listing.removed no Redis Stream;
-# quem marca SOLD é o worker):
-docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
-# Simulação (não publica eventos):
-docker compose -f infrastructure/docker-compose.prod.yml run --rm -e DRY_RUN=true scraper dist/checker/index.js
+---
+
+### Opção 1: Via script `./deploy.sh` (Recomendado)
+
+O script gerencia a inicialização desacoplada e o acompanhamento dos logs automaticamente:
+
+```bash
+# 🕷️ 1. Coleta de Novos Anúncios (Scraper)
+./deploy.sh run-scraper       # Inicia em segundo plano (pode fechar o terminal)
+./deploy.sh logs-scraper      # Abre o stream de logs ao vivo (Ctrl+C sai sem parar o scraper)
+
+# 🔍 2. Verificador de Status (Checa anúncios vendidos)
+./deploy.sh run-checker       # Inicia em segundo plano (pode fechar o terminal)
+./deploy.sh logs-checker      # Abre o stream de logs ao vivo (Ctrl+C sai sem parar o verificador)
+
+# 📅 3. Enriquecedor de Datas (Data de Publicação Original)
+./deploy.sh run-enricher      # Inicia em segundo plano (pode fechar o terminal)
+./deploy.sh logs-enricher     # Abre o stream de logs ao vivo (Ctrl+C sai sem parar o enriquecedor)
+
+# 💡 Dica: Se quiser rodar na tela (em primeiro plano) para testar rapidamente:
+./deploy.sh run-scraper --fg
+./deploy.sh run-checker --fg
+./deploy.sh run-enricher --fg
+```
+
+#### 💡 Ciclo de Coleta e Resiliência da Data de Publicação (`published_at`)
+
+* **1. Coleta por Fatia (Tempo Real):** Ao finalizar a listagem de cada faixa de preço (ex: R$ 100k a 105k), o scraper dispara imediatamente a busca dos detalhes em paralelo para obter a data original de publicação (`CreatedDate`).
+* **2. Resiliência a Falhas (403 / Timeout):** Se o proxy ou WAF bloquear a consulta de detalhe após as tentativas, **a varredura não é interrompida**. O carro é salvo com `published_at = null` para garantir que nenhum anúncio seja perdido.
+* **3. Repescagem Automática:** No final de todas as fatias de preço, o scraper reune todos os anúncios que ficaram sem data e executa uma rodada automática de repescagem.
+* **4. Enriquecedor em Background (`date-enricher`):** Se ainda restarem anúncios com data nula no banco de dados, o comando `./deploy.sh run-enricher` consulta diretamente o PostgreSQL (`WHERE published_at IS NULL AND status = 'ACTIVE'`) e preenche as datas pendentes de forma suave e contínua.
+
+---
+
+### Opção 2: Via comandos diretos do Docker Compose
+
+Caso prefira executar diretamente via Docker:
+
+#### 🕷️ 1. Coleta de Anúncios (Scraper)
+```bash
+# Iniciar em segundo plano com nome fixo para monitoramento:
+docker rm -f girorapido-scraper 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-scraper scraper
+
+# Acompanhar os logs a qualquer momento:
+docker logs -f girorapido-scraper
+# (Pressione Ctrl+C para sair dos logs; o scraper continua rodando no servidor)
+
+# Parar/cancelar a execução se necessário:
+docker rm -f girorapido-scraper
+```
+
+#### 🔍 2. Verificador de Status (Anúncios Vendidos)
+```bash
+# Iniciar em segundo plano com nome fixo (PODE FECHAR O TERMINAL / SSH):
+docker rm -f girorapido-checker 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker scraper dist/checker/index.js
+
+# Acompanhar os logs a qualquer momento:
+docker logs -f girorapido-checker
+# (Pressione Ctrl+C para sair dos logs; o verificador continua rodando no servidor)
+
+# Parar/cancelar a execução se necessário:
+docker rm -f girorapido-checker
+```
+
+#### 📅 3. Enriquecedor de Datas (Data de Publicação Original)
+```bash
+# Iniciar em segundo plano com nome fixo:
+docker rm -f girorapido-enricher 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-enricher scraper dist/enricher/index.js
+
+# Acompanhar os logs a qualquer momento:
+docker logs -f girorapido-enricher
+
+# Parar/cancelar a execução se necessário:
+docker rm -f girorapido-enricher
+```
+
+#### 🧪 4. Modo Simulação (DRY RUN — não publica no Redis)
+```bash
+# Scraper em simulação (segundo plano):
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-scraper-dry -e DRY_RUN=true scraper
+docker logs -f girorapido-scraper-dry
+
+# Verificador em simulação (segundo plano):
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker-dry -e DRY_RUN=true scraper dist/checker/index.js
+docker logs -f girorapido-checker-dry
 ```
 
 ---
@@ -210,6 +289,9 @@ Substitua `/caminho/para/GiroRapido` pelo caminho real:
 
 # 2. Verificar anúncios vendidos diariamente às 03:00
 0 3 * * * cd /caminho/para/GiroRapido && docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js >> checker.log 2>&1
+
+# 3. Enriquecer datas de publicação pendentes (WHERE published_at IS NULL) diariamente às 04:00
+0 4 * * * cd /caminho/para/GiroRapido && docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/enricher/index.js >> enricher.log 2>&1
 ```
 
 
@@ -325,7 +407,14 @@ sudo certbot --nginx -d app.seudominio.com.br
 ### 5. Anúncios não são salvos como vendidos
 - **Verificação:** Rode o verificador de status e confira os logs:
   ```bash
-  docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
+  # Em segundo plano (recomendado na VPS — pode fechar o terminal):
+  ./deploy.sh run-checker
+  ./deploy.sh logs-checker
+
+  # Ou diretamente via Docker Compose em segundo plano (-d):
+  docker rm -f girorapido-checker 2>/dev/null || true
+  docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker scraper dist/checker/index.js
+  docker logs -f girorapido-checker
   ```
   Certifique-se de que há anúncios com status `ACTIVE` no banco de dados para serem testados.
 

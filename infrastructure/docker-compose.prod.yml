@@ -1,13 +1,12 @@
 # ============================================================
 # docker-compose.prod.yml — Produção
-# Sobe: Postgres, Redis, Backend, Worker e Frontend (Nginx).
+# Sobe: Postgres, Redis, Backend, Worker e Frontend (Nginx integrado com Traefik).
 # Cada app lê o próprio apps/<app>/.env — preencha com os valores de produção
 # (hosts `postgres`/`redis`, senha real na connection string, JWT forte).
 #
-# A senha do container Postgres vem do ambiente do shell (não há .env aqui) e
-# precisa ser a mesma das connection strings dos apps. Só é lida na primeira
-# subida (volume vazio); sem ela, essa subida falha no próprio Postgres.
-#   POSTGRES_PASSWORD='...' docker compose -f infrastructure/docker-compose.prod.yml up -d --build
+# O Traefik na VPS escuta nas portas 80/443 e roteia para o container frontend via `traefik-net`.
+# Defina o domínio da aplicação antes de subir (ou use o default configurado):
+#   APP_DOMAIN="seu-dominio.com.br" POSTGRES_PASSWORD='...' docker compose -f infrastructure/docker-compose.prod.yml up -d --build
 #
 # Scraper / verificador (execução única, agende via cron):
 #   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
@@ -78,14 +77,27 @@ services:
 
   frontend:
     build: ../apps/frontend
-    ports:
-      - "80:80"
+    # Nota: A porta 80 do host NÃO é exposta aqui porque o Traefik já escuta em 80 e 443.
+    # O Traefik recebe as requisições e encaminha internamente para a porta 80 do container.
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik-net"
+      - "traefik.http.routers.frontend.rule=Host(`${APP_DOMAIN:-ofrasync.io}`) || Host(`www.${APP_DOMAIN:-ofrasync.io}`) || Host(`girorapido.${APP_DOMAIN:-ofrasync.io}`)"
+      - "traefik.http.routers.frontend.entrypoints=websecure"
+      - "traefik.http.routers.frontend.tls.certresolver=myresolver"
+      - "traefik.http.services.frontend.loadbalancer.server.port=80"
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     restart: unless-stopped
     networks:
       - giro-public
+      - traefik-net
 
   # Execução única — sem restart (evita loop martelando a Webmotors).
   scraper:
@@ -108,9 +120,11 @@ volumes:
   postgres_data:
   redis_data:
 
-
 networks:
   # Só os serviços de back-end conversam entre si
   giro-internal:
   # Apenas backend e frontend
   giro-public:
+  # Rede externa criada pelo Traefik
+  traefik-net:
+    external: true
