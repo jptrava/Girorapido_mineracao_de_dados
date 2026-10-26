@@ -15,7 +15,12 @@ export interface ClientOptions {
   proxyUrl?: string;
   proxyUrls?: string[];
   forceCloseConnection?: boolean;
+  /** Worker da fila (0..n-1). Com proxy sticky (`{ID}` na URL), fixa a sessão desse worker. */
+  slot?: number;
 }
+
+/** Geração da sessão sticky de cada worker. Sobe só após 403/429 persistente. */
+const stickyGeneration = new Map<number, number>();
 
 export class WebmotorsHttpError extends Error {
   statusCode?: number;
@@ -45,9 +50,9 @@ export async function fetchWebmotorsApi<T>(
   const hasProxyPool = !!(options.proxyUrls && options.proxyUrls.length > 0);
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    // Rotaciona para um novo proxy a cada tentativa se uma lista foi fornecida
+    // Sticky (template com {ID}): mesma sessão em todas as tentativas. Sem template: rotaciona.
     const currentProxy = hasProxyPool
-      ? getNextProxy(options.proxyUrls!)
+      ? resolveProxy(options.proxyUrls!, options.slot)
       : options.proxyUrl;
 
     const headers: Record<string, string> = {
@@ -104,6 +109,12 @@ export async function fetchWebmotorsApi<T>(
           );
           await sleep(rateLimitDelay);
           continue;
+        }
+
+        // 403/429 persistente com sessão sticky: troca o sessid deste worker (novo IP limpo)
+        if (options.slot !== undefined && isStickyTemplate(options.proxyUrls)) {
+          stickyGeneration.set(options.slot, (stickyGeneration.get(options.slot) ?? 0) + 1);
+          log.warn(`Worker ${options.slot}: 403/429 persistente, rotacionando sessão do proxy`);
         }
 
         throw new WebmotorsHttpError(
@@ -165,6 +176,24 @@ export function getNextProxy(proxyUrls: string[]): string | undefined {
   const proxy = proxyUrls[proxyIndex % proxyUrls.length];
   proxyIndex++;
   return proxy;
+}
+
+/** Template sticky tem `{ID}` no lugar do identificador de sessão (ex.: `sessid-worker_{ID}`). */
+function isStickyTemplate(proxyUrls: string[] | undefined): boolean {
+  return !!proxyUrls && proxyUrls.length > 0 && proxyUrls[0].includes("{ID}");
+}
+
+/**
+ * Proxy de um worker: com template sticky, sessão fixa `worker_<slot>-<geração>`;
+ * sem template (ou sem slot), round-robin como antes.
+ */
+export function resolveProxy(proxyUrls: string[], slot?: number): string | undefined {
+  if (slot === undefined || !isStickyTemplate(proxyUrls)) {
+    return getNextProxy(proxyUrls);
+  }
+  const template = proxyUrls[slot % proxyUrls.length];
+  const generation = stickyGeneration.get(slot) ?? 0;
+  return template.replace("{ID}", `${slot}-${generation}`);
 }
 
 export function sleep(ms: number): Promise<void> {

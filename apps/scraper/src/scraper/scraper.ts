@@ -24,6 +24,7 @@ import {
 } from "../output/checkpoint.js";
 import { saveToJson } from "../output/json-output.js";
 import { sendToRedis } from "../output/redis-output.js";
+import { saveSweepIds, resetSweep } from "../output/sweep.js";
 import { buildPublicUrl } from "../utils/slug.js";
 import { extractStateAbbr } from "../utils/state.js";
 import { log } from "../utils/logger.js";
@@ -34,17 +35,19 @@ import type {
   ScrapedVehicle,
 } from "../types.js";
 
+/** Acima disso a fatia é dividida ao meio antes de paginar (teto da Webmotors: ~10k). */
+const SUBDIVIDE_LIMIT = 9000;
+
 /**
  * Executa o fluxo completo do Scraper em Lotes:
  * 1. Inicializa ou restaura o checkpoint no Redis.
  * 2. Gera fatias de preço dinâmicas baseadas no input (minPrice até maxPrice).
- * 3. Itera fatia a fatia em ciclo fechado:
- *    - Checagem de early-exit (se não houver mais carros até o teto).
- *    - Coleta listagem da fatia (≤ 10k itens).
- *    - Coleta detalhe dos novos (CreatedDate / published_at).
- *    - Despacha para o Redis Stream.
- *    - Registra checkpoint no Redis.
- * 4. Repescagem automática para eventuais anúncios que ficaram sem data.
+ * 3. Processa uma fila de fatias:
+ *    - Early-exit (se não houver mais carros até o teto).
+ *    - Divide ao meio a fatia com mais de 9.000 anúncios (quando autoSubdivideOverLimit).
+ *    - Coleta listagem e detalhes; despacha para o Redis Stream.
+ *    - Grava checkpoint só se a fatia foi coletada por completo.
+ * 4. Repescagem das fatias incompletas e dos anúncios sem data.
  */
 export async function runScraper(
   config: ScraperInput
@@ -97,17 +100,85 @@ export async function runScraper(
     return [];
   }
 
+  // Varredura nova (nenhuma fatia concluída): zera os IDs vistos da rodada anterior
+  if (!isDryRun && completedSet.size === 0) {
+    await resetSweep(config.redisUrl);
+  }
+
   const allVehicles: ScrapedVehicle[] = [];
   const itemsNeedingRetry: WebmotorsSearchResult[] = [];
+  const incompleteSlices: PriceSlice[] = [];
+  const stillIncomplete: PriceSlice[] = [];
+  let subdividedCount = 0;
 
-  // ─── Loop de Fatias em Ciclo Fechado ────────────────────────
+  /**
+   * Coleta uma fatia: listagem, detalhes, Redis e checkpoint.
+   * Retorna true se a fatia foi coletada por completo.
+   */
+  const collectSlice = async (slice: PriceSlice): Promise<boolean> => {
+    const { results: searchResults, complete } = await fetchAllListingsForSlice(config, slice);
+
+    if (searchResults.length === 0) {
+      if (complete) {
+        log.info(`Fatia ${slice.id} sem anúncios. Marcando como concluída.`);
+        if (!isDryRun) {
+          await saveSliceCheckpoint(slice.id, 0, config.redisUrl);
+        }
+      } else {
+        log.warn(`Fatia ${slice.id} falhou sem resultados: fica pendente para repescagem.`);
+      }
+      return complete;
+    }
+
+    // Coletar datas de publicação (CreatedDate) para os novos
+    let publishedDates = new Map<string, string | null>();
+    if (config.fetchDetailForPublishedAt) {
+      publishedDates = await fetchPublishedDates(searchResults, config);
+    }
+
+    // Mapear para ScrapedVehicle
+    const sliceVehicles = searchResults.map((item) =>
+      mapToScrapedVehicle(item, scrapedAt, publishedDates)
+    );
+
+    allVehicles.push(...sliceVehicles);
+
+    // Identificar itens que ficaram com publishedAt = null para repescagem posterior
+    for (const item of searchResults) {
+      const id = String(item.UniqueId);
+      if (publishedDates.get(id) === null) {
+        itemsNeedingRetry.push(item);
+      }
+    }
+
+    // Despacho no Redis Stream, IDs vistos e checkpoint (só se a fatia está completa)
+    if (isDryRun) {
+      log.info(`[DRY RUN] Fatia ${slice.id}: ${sliceVehicles.length} veículos coletados (não enviados ao Redis).`);
+    } else {
+      if (config.redisUrl) {
+        await sendToRedis(sliceVehicles, config.redisUrl, config.redisStreamKey);
+        await saveSweepIds(sliceVehicles.map((v) => v.externalId), config.redisUrl);
+      }
+      if (complete) {
+        await saveSliceCheckpoint(slice.id, sliceVehicles.length, config.redisUrl);
+      } else {
+        log.warn(`Fatia ${slice.id} incompleta: checkpoint não gravado, será repescada.`);
+      }
+    }
+
+    log.info(`✅ Fatia ${slice.id} — ${sliceVehicles.length} veículos processados${complete ? "" : " (incompleta)"}.`);
+    return complete;
+  };
+
+  // ─── Fila de Fatias em Ciclo Fechado ────────────────────────
+  const queue: PriceSlice[] = [...pendingSlices];
+
   try {
-    for (let i = 0; i < pendingSlices.length; i++) {
-      const slice = pendingSlices[i];
-      const sliceIndexStr = `[${i + 1}/${pendingSlices.length}]`;
+    while (queue.length > 0) {
+      const slice = queue.shift()!;
 
       log.info(`\n────────────────────────────────────────────────────`);
-      log.info(`▶ Executando Fatia ${sliceIndexStr}: ${slice.label} (ID: ${slice.id})`);
+      log.info(`▶ Executando Fatia ${slice.label} (ID: ${slice.id}) — restam na fila: ${queue.length}`);
       log.info(`────────────────────────────────────────────────────`);
 
       // Checagem de parada antecipada (Early Exit):
@@ -115,7 +186,7 @@ export async function runScraper(
       if (config.earlyExitOnZeroCount !== false) {
         const remainingCount = await fetchSliceCount(config, slice.minPrice, config.maxPrice);
         if (remainingCount === 0) {
-          const skipped = pendingSlices.length - i;
+          const skipped = queue.length + 1;
           log.info(
             `🏁 Nenhum anúncio restante acima de R$ ${slice.minPrice.toLocaleString("pt-BR")}. ` +
             `Finalizando varredura com antecedência (economizadas ${skipped} fatias vazias).`
@@ -124,49 +195,37 @@ export async function runScraper(
         }
       }
 
-      // Coletar listagem da fatia
-      const searchResults = await fetchAllListingsForSlice(config, slice);
-
-      if (searchResults.length === 0) {
-        log.info(`Fatia ${slice.id} sem anúncios. Marcando como concluída.`);
-        if (!isDryRun) {
-          await saveSliceCheckpoint(slice.id, 0, config.redisUrl);
-        }
-        continue;
-      }
-
-      // Coletar datas de publicação (CreatedDate) para os novos
-      let publishedDates = new Map<string, string | null>();
-      if (config.fetchDetailForPublishedAt) {
-        publishedDates = await fetchPublishedDates(searchResults, config);
-      }
-
-      // Mapear para ScrapedVehicle
-      const sliceVehicles = searchResults.map((item) =>
-        mapToScrapedVehicle(item, scrapedAt, publishedDates)
-      );
-
-      allVehicles.push(...sliceVehicles);
-
-      // Identificar itens que ficaram com publishedAt = null para repescagem posterior
-      for (const item of searchResults) {
-        const id = String(item.UniqueId);
-        if (publishedDates.get(id) === null) {
-          itemsNeedingRetry.push(item);
+      // Bisseção: fatia acima do teto é dividida antes de paginar (metades voltam para o início da fila)
+      if (config.autoSubdivideOverLimit) {
+        const count = await fetchSliceCount(config, slice.minPrice, slice.maxPrice);
+        if (count > SUBDIVIDE_LIMIT) {
+          if (slice.minPrice < slice.maxPrice) {
+            const [first, second] = subdivideSlice(slice);
+            log.info(`Fatia ${slice.id} tem ${count} anúncios (> ${SUBDIVIDE_LIMIT}): dividindo em ${first.id} e ${second.id}`);
+            queue.unshift(first, second);
+            subdividedCount++;
+            continue;
+          }
+          log.warn(`Preço isolado ${slice.id} tem ${count} anúncios e não pode ser dividido: coleta ficará incompleta.`);
         }
       }
 
-      // Despacho no Redis Stream e Checkpoint por fatia
-      if (isDryRun) {
-        log.info(`[DRY RUN] Fatia ${slice.id}: ${sliceVehicles.length} veículos coletados (não enviados ao Redis).`);
-      } else {
-        if (config.redisUrl) {
-          await sendToRedis(sliceVehicles, config.redisUrl, config.redisStreamKey);
-        }
-        await saveSliceCheckpoint(slice.id, sliceVehicles.length, config.redisUrl);
+      const complete = await collectSlice(slice);
+      if (!complete) {
+        incompleteSlices.push(slice);
       }
+    }
 
-      log.info(`✅ Concluída Fatia ${sliceIndexStr} — ${sliceVehicles.length} veículos processados.`);
+    // ─── Repescagem das fatias incompletas (uma passada) ──────
+    if (incompleteSlices.length > 0) {
+      log.info(`═══ Repescagem de ${incompleteSlices.length} fatia(s) incompleta(s) ═══`);
+      for (const slice of incompleteSlices) {
+        const complete = await collectSlice(slice);
+        if (!complete) {
+          log.error(`Fatia ${slice.id} segue incompleta. Rode de novo: o checkpoint preserva o restante.`);
+          stillIncomplete.push(slice);
+        }
+      }
     }
   } catch (error) {
     const err = error as Error;
@@ -209,6 +268,8 @@ export async function runScraper(
     totalColetado: allVehicles.length,
     comPublishedAt: withPublished,
     semPublishedAt: allVehicles.length - withPublished,
+    fatiasDivididas: subdividedCount,
+    fatiasIncompletas: stillIncomplete.length,
     tempoTotalSegundos: elapsed,
     estado: config.state || "Brasil",
     precoMax: config.maxPrice,
