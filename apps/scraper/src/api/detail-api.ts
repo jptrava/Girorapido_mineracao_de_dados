@@ -5,6 +5,7 @@
 
 import { fetchWebmotorsApi, sleep } from "./webmotors-client.js";
 import { buildDetailApiUrl } from "../utils/slug.js";
+import { mapWithConcurrency } from "../utils/concurrency.js";
 import { log } from "../utils/logger.js";
 import type {
   ScraperInput,
@@ -78,45 +79,42 @@ export async function fetchPublishedDates(
   let completed = 0;
   let errors = 0;
 
-  for (let i = 0; i < newItems.length; i += concurrency) {
-    const batch = newItems.slice(i, i + concurrency);
+  // Fila fluida: cada worker pega o próximo item assim que termina o anterior (sem esperar o lote).
+  await mapWithConcurrency(newItems, concurrency, async (item, slot) => {
+    const id = String(item.UniqueId);
+    try {
+      const url = buildDetailApiUrl(item);
+      const detail = await fetchWebmotorsApi<WebmotorsDetailResponse>(url, {
+        proxyUrls: config.proxyUrls,
+        slot,
+      });
 
-    const promises = batch.map(async (item) => {
-      const id = String(item.UniqueId);
-      try {
-        const url = buildDetailApiUrl(item);
-        const detail = await fetchWebmotorsApi<WebmotorsDetailResponse>(url, {
-          proxyUrls: config.proxyUrls,
-        });
-
-        let publishedAt: string | null = null;
-        if (detail.CreatedDate && detail.CreatedDate !== "0001-01-01T00:00:00") {
-          publishedAt = normalizeDate(detail.CreatedDate);
-        }
-
-        result.set(id, publishedAt);
-        if (publishedAt) {
-          cache[id] = publishedAt;
-        }
-        completed++;
-      } catch (error) {
-        const err = error as Error;
-        log.warn(`Detalhe não obtido para anúncio ${id} (${err.message}). Prosseguindo com publishedAt=null.`);
-        // Salva null para não bloquear o lote e permitir backfill assíncrono
-        result.set(id, null);
-        errors++;
-        completed++;
+      let publishedAt: string | null = null;
+      if (detail.CreatedDate && detail.CreatedDate !== "0001-01-01T00:00:00") {
+        publishedAt = normalizeDate(detail.CreatedDate);
       }
-    });
 
-    await Promise.all(promises);
+      result.set(id, publishedAt);
+      if (publishedAt) {
+        cache[id] = publishedAt;
+      }
+      completed++;
+    } catch (error) {
+      const err = error as Error;
+      log.warn(`Detalhe não obtido para anúncio ${id} (${err.message}). Prosseguindo com publishedAt=null.`);
+      // Salva null para não bloquear o lote e permitir backfill assíncrono
+      result.set(id, null);
+      errors++;
+      completed++;
+    }
 
-    log.progress(completed, newItems.length, "Detalhes buscados");
-
-    if (i + concurrency < newItems.length && config.detailDelayMs > 0) {
+    if (completed % 100 === 0) {
+      log.progress(completed, newItems.length, "Detalhes buscados");
+    }
+    if (config.detailDelayMs > 0) {
       await sleep(config.detailDelayMs);
     }
-  }
+  });
 
   saveSeenCache(cache);
 

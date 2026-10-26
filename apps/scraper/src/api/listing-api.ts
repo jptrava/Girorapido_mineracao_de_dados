@@ -39,8 +39,9 @@ export function buildSearchParams(
     innerUrl += `&precoate=${maxPrice}`;
   }
 
+  // A API ignora `precodesde`; o parâmetro que filtra o mínimo é `precode`.
   if (minPrice !== null && minPrice !== undefined && minPrice > 0) {
-    innerUrl += `&precodesde=${minPrice}`;
+    innerUrl += `&precode=${minPrice}`;
   }
 
   // Filtro de tipo de vendedor
@@ -77,6 +78,7 @@ export async function fetchSliceCount(
   try {
     const response = await fetchWebmotorsApi<WebmotorsSearchResponse>(url, {
       proxyUrls: config.proxyUrls,
+      slot: 0,
     });
     return response.Count || 0;
   } catch (error) {
@@ -87,15 +89,20 @@ export async function fetchSliceCount(
   }
 }
 
+export interface SliceFetchResult {
+  results: WebmotorsSearchResult[];
+  /** false = a fatia não foi coletada por completo (falha de página ou teto de 10k). Não pode virar checkpoint. */
+  complete: boolean;
+}
+
 /**
  * Coleta todos os veículos para uma fatia de preço específica.
- * Lida graciosamente com o limite de profundidade (max_result_window = 10000)
- * sem quebrar nem abortar o processo global.
+ * Não aborta a varredura: marca a fatia como incompleta e segue.
  */
 export async function fetchAllListingsForSlice(
   config: ScraperInput,
   slice: PriceSlice
-): Promise<WebmotorsSearchResult[]> {
+): Promise<SliceFetchResult> {
   const allResults: WebmotorsSearchResult[] = [];
   let page = 1;
   let totalCount = 0;
@@ -126,13 +133,14 @@ export async function fetchAllListingsForSlice(
     try {
       const response = await fetchWebmotorsApi<WebmotorsSearchResponse>(url, {
         proxyUrls: config.proxyUrls,
+        slot: 0,
       });
 
       if (page === 1) {
         totalCount = response.Count || 0;
         if (totalCount === 0) {
           log.info(`Fatia [${slice.label}] sem veículos cadastrados.`);
-          return [];
+          return { results: [], complete: true };
         }
         totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
         log.info(`Fatia [${slice.label}]: ${totalCount} veículos em ${totalPages} páginas.`);
@@ -167,8 +175,8 @@ export async function fetchAllListingsForSlice(
       }
 
       if (page === 1) {
-        log.error(`Falha na página 1 da fatia [${slice.id}]`, { error: err.message });
-        throw error;
+        log.error(`Falha na página 1 da fatia [${slice.id}] — fatia fica pendente`, { error: err.message });
+        return { results: [], complete: false };
       }
 
       log.warn(`Página ${page}/${totalPages} da fatia [${slice.id}] falhou, pulando`, {
@@ -193,12 +201,16 @@ export async function fetchAllListingsForSlice(
     }
   }
 
+  // Completa só se percorreu todas as páginas sem falha. Parada por teto, falha ou maxItems deixa page <= totalPages.
+  const complete = failedPages === 0 && page > totalPages;
+
   log.info(`Fatia [${slice.label}] finalizada com ${allResults.length} veículos coletados.`, {
     duplicatasIgnoradas: duplicatesSkipped,
     paginasComFalha: failedPages,
+    completa: complete,
   });
 
-  return allResults;
+  return { results: allResults, complete };
 }
 
 /**
@@ -213,7 +225,7 @@ export async function fetchAllListings(
     maxPrice: config.maxPrice,
     label: `R$ ${config.minPrice ?? 0} a R$ ${config.maxPrice}`,
   };
-  return fetchAllListingsForSlice(config, dummySlice);
+  return (await fetchAllListingsForSlice(config, dummySlice)).results;
 }
 
 /**
