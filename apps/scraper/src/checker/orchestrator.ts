@@ -6,7 +6,6 @@
 
 import { getActiveListings, closeDbPool, type ActiveListing } from "./db.js";
 import { verifyWithConfirmation, type CheckResult } from "./url-verifier.js";
-import { resolveProxy } from "../api/webmotors-client.js";
 import { publishEvents, type StreamEvent } from "../output/redis-output.js";
 import { loadSweepIds } from "../output/sweep.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
@@ -122,7 +121,8 @@ export async function runStatusChecker(
   // Fila fluida: cada worker pega o próximo anúncio assim que termina o anterior.
   await mapWithConcurrency(toCheck, config.concurrency, async (listing, slot) => {
     const result: CheckResult = await verifyWithConfirmation(listing.originalUrl, {
-      proxyUrl: resolveProxy(config.proxyUrls, slot),
+      proxyUrls: config.proxyUrls,
+      slot,
     });
 
     processed++;

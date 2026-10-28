@@ -4,6 +4,11 @@
 
 import { gotScraping } from "got-scraping";
 import { log } from "../utils/logger.js";
+import {
+  resolveProxy,
+  rotateStickySession,
+  isStickyTemplate,
+} from "../api/webmotors-client.js";
 
 export type CheckStatus = "ACTIVE" | "SOLD" | "ERROR";
 
@@ -16,6 +21,8 @@ export interface CheckResult {
 
 export interface VerifyUrlOptions {
   proxyUrl?: string;
+  proxyUrls?: string[];
+  slot?: number | string;
   timeoutMs?: number;
 }
 
@@ -23,7 +30,7 @@ export interface VerifyUrlOptions {
  * Verifica se a URL do anúncio ainda está ativa ou se foi removida/vendida.
  *
  * Utiliza got-scraping para simular assinaturas de navegador e contornar proteções
- * anti-bot (Cloudflare/Akamai).
+ * anti-bot (Cloudflare/Akamai). Resiliente a bloqueios 403/429 com rotação de sessão proxy.
  *
  * Regras:
  * - HTTP 200: ACTIVE (anúncio ainda no ar)
@@ -39,6 +46,8 @@ export async function verifyListingUrl(
   options: VerifyUrlOptions = {}
 ): Promise<CheckResult> {
   const timeout = options.timeoutMs ?? 15_000;
+  const hasProxyPool = !!(options.proxyUrls && options.proxyUrls.length > 0);
+  const maxAttempts = (hasProxyPool || options.proxyUrl) ? 3 : 1;
 
   // Para Webmotors: a página pública HTML (/comprar/...) sempre retorna 200 via S3 SPA.
   // A API de detalhe (/api/detail/car/...) é o endpoint canônico que retorna 200 se ativo ou 404 se expirado/vendido.
@@ -68,90 +77,143 @@ export async function verifyListingUrl(
         "upgrade-insecure-requests": "1",
       };
 
-  try {
-    const response = await gotScraping({
-      url: targetUrl,
-      method: "GET",
-      followRedirect: false,
-      throwHttpErrors: false,
-      headers,
-      proxyUrl: options.proxyUrl,
-      timeout: {
-        request: timeout,
-      },
-      retry: {
-        limit: 0,
-      },
-    });
+  let lastResult: CheckResult | null = null;
 
-    const statusCode = response.statusCode;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const currentProxy = hasProxyPool
+      ? resolveProxy(options.proxyUrls!, options.slot)
+      : options.proxyUrl;
 
-    // 1. Sucesso direto: anúncio ativo
-    if (statusCode === 200) {
-      return { status: "ACTIVE", statusCode };
-    }
+    try {
+      const response = await gotScraping({
+        url: targetUrl,
+        method: "GET",
+        followRedirect: false,
+        throwHttpErrors: false,
+        headers,
+        proxyUrl: currentProxy || undefined,
+        timeout: {
+          request: timeout,
+        },
+        retry: {
+          limit: 0,
+        },
+      });
 
-    // 2. Anúncio não encontrado ou expirado
-    if (statusCode === 404 || statusCode === 410) {
-      return {
-        status: "SOLD",
-        statusCode,
-        reason: `HTTP ${statusCode} (Página removida)`,
-      };
-    }
+      const statusCode = response.statusCode;
 
-    // 3. Redirecionamento (comum em anúncios expirados na Webmotors/OLX)
-    if (
-      statusCode === 301 ||
-      statusCode === 302 ||
-      statusCode === 307 ||
-      statusCode === 308
-    ) {
-      const location = (response.headers.location as string) || "";
-      const isRedirectAway = checkIfRedirectIsAway(url, location);
-
-      if (isRedirectAway) {
+      // Detecção explícita de cota/saldo esgotado no ThorData
+      if (statusCode === 407 || statusCode === 402) {
+        log.error(
+          `🚨 Falha no provedor de proxy (ThorData) — HTTP ${statusCode}. ` +
+          `Provável esgotamento de saldo de megabytes ou credenciais inválidas.`
+        );
         return {
-          status: "SOLD",
+          status: "ERROR",
           statusCode,
-          location,
-          reason: `Redirecionado para fora do anúncio: ${location.substring(0, 80)}`,
+          reason: `Cota de dados/saldo do proxy esgotada (HTTP ${statusCode})`,
         };
       }
 
-      // Se for apenas redirecionamento para HTTPS ou barra final do mesmo anúncio
-      return { status: "ACTIVE", statusCode, location };
-    }
+      // 1. Sucesso direto: anúncio ativo
+      if (statusCode === 200) {
+        return { status: "ACTIVE", statusCode };
+      }
 
-    // 4. Bloqueios ou erros de servidor transitórios
-    if (statusCode === 403 || statusCode === 429) {
+      // 2. Anúncio não encontrado ou expirado
+      if (statusCode === 404 || statusCode === 410) {
+        return {
+          status: "SOLD",
+          statusCode,
+          reason: `HTTP ${statusCode} (Página removida)`,
+        };
+      }
+
+      // 3. Redirecionamento (comum em anúncios expirados na Webmotors/OLX)
+      if (
+        statusCode === 301 ||
+        statusCode === 302 ||
+        statusCode === 307 ||
+        statusCode === 308
+      ) {
+        const location = (response.headers.location as string) || "";
+        const isRedirectAway = checkIfRedirectIsAway(url, location);
+
+        if (isRedirectAway) {
+          return {
+            status: "SOLD",
+            statusCode,
+            location,
+            reason: `Redirecionado para fora do anúncio: ${location.substring(0, 80)}`,
+          };
+        }
+
+        // Se for apenas redirecionamento para HTTPS ou barra final do mesmo anúncio
+        return { status: "ACTIVE", statusCode, location };
+      }
+
+      // 4. Bloqueios ou erros temporários (403 / 429)
+      if (statusCode === 403 || statusCode === 429) {
+        if (isStickyTemplate(options.proxyUrls)) {
+          const slotKey = options.slot !== undefined ? options.slot : "main";
+          const nextGen = rotateStickySession(slotKey);
+          log.warn(
+            `Worker [${slotKey}]: HTTP ${statusCode} recebido no verificador, rotacionando sessão proxy para geração ${nextGen}`
+          );
+        }
+
+        const isLast = attempt === maxAttempts;
+        lastResult = {
+          status: "ERROR",
+          statusCode,
+          reason: `Rate limit ou bloqueio temporário (HTTP ${statusCode})`,
+        };
+
+        if (!isLast) {
+          const delay = Math.floor(1500 + Math.random() * 1500);
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          continue;
+        }
+
+        return lastResult;
+      }
+
+      if (statusCode >= 500) {
+        const isLast = attempt === maxAttempts;
+        lastResult = {
+          status: "ERROR",
+          statusCode,
+          reason: `Erro interno do servidor remoto (HTTP ${statusCode})`,
+        };
+        if (!isLast) {
+          await new Promise((resolve) => setTimeout(resolve, 1000));
+          continue;
+        }
+        return lastResult;
+      }
+
       return {
         status: "ERROR",
         statusCode,
-        reason: `Rate limit ou bloqueio temporário (HTTP ${statusCode})`,
+        reason: `Status inesperado HTTP ${statusCode}`,
       };
-    }
-
-    if (statusCode >= 500) {
-      return {
+    } catch (error) {
+      const err = error as Error;
+      if (isStickyTemplate(options.proxyUrls)) {
+        const slotKey = options.slot !== undefined ? options.slot : "main";
+        rotateStickySession(slotKey);
+      }
+      lastResult = {
         status: "ERROR",
-        statusCode,
-        reason: `Erro interno do servidor remoto (HTTP ${statusCode})`,
+        reason: `Falha de rede/timeout: ${err.message}`,
       };
+      if (attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }
     }
-
-    return {
-      status: "ERROR",
-      statusCode,
-      reason: `Status inesperado HTTP ${statusCode}`,
-    };
-  } catch (error) {
-    const err = error as Error;
-    return {
-      status: "ERROR",
-      reason: `Falha de rede/timeout: ${err.message}`,
-    };
   }
+
+  return lastResult ?? { status: "ERROR", reason: "Falha após tentativas" };
 }
 
 /**

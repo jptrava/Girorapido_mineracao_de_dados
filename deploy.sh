@@ -136,7 +136,7 @@ case "$SERVICE" in
     ;;
   scraper)
     echo "🕷️ 2. Reconstruindo imagem do Scraper / Verificador..."
-    docker compose -f "$COMPOSE_FILE" build scraper
+    docker compose -f "$COMPOSE_FILE" build --no-cache scraper
     echo "✅ Imagem do Scraper reconstruída com sucesso!"
     ;;
   all)
