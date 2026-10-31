@@ -62,6 +62,10 @@ public class ListingIngestionService {
         }
 
         CanonicalListing canonical = adapter.toCanonical(envelope.payload(), envelope.schemaVersion());
+        if (canonical.isBackfillOnly()) {
+            backfillPublishedAt(envelope, canonical);
+            return;
+        }
         ResolvedModel resolved = catalogService.resolve(canonical);
 
         DealerListing listing = listingRepository
@@ -94,6 +98,13 @@ public class ListingIngestionService {
         if (wasSold && listing.getSoldAt() == null) {
             logger.info("Anúncio reativado (voltou ao ar depois de vendido): externalId={}", envelope.externalId());
         }
+    }
+
+    /** Enricher: só preenche {@code published_at} ausente de anúncio existente; não cria nem altera mais nada. */
+    private void backfillPublishedAt(StreamEnvelope envelope, CanonicalListing canonical) {
+        listingRepository.findForUpdate(envelope.provider(), envelope.externalId()).ifPresentOrElse(
+                listing -> listing.backfillPublishedAt(canonical.publishedAt()),
+                () -> logger.warn("Backfill de data para anúncio inexistente: externalId={}", envelope.externalId()));
     }
 
     /** Checker confirmou que o anúncio continua no ar. */

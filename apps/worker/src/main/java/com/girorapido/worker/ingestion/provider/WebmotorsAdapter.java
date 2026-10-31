@@ -79,6 +79,11 @@ public class WebmotorsAdapter implements ProviderAdapter {
         String brand = text(json, "brand");
         String model = text(json, "model");
         if (brand == null && model == null) {
+            // Backfill do enricher: só publishedAt (sem marca, modelo nem preço)
+            Instant backfill = sanitizePublishedAt(instant(json, "publishedAt"), instant(json, "seenAt"));
+            if (backfill != null && decimal(json, "price") == null) {
+                return CanonicalListing.backfillOf(backfill);
+            }
             throw new IllegalArgumentException("Payload sem marca e sem modelo");
         }
 
