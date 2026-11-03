@@ -771,7 +771,8 @@ com.girorapido.worker
 | Arquivo | Mudança |
 |---|---|
 | `src/output/redis-output.ts` | Publica envelope v1: `type=listing.observed`, `provider=webmotors`, `payload = JSON.stringify(vehicle)` |
-| `src/checker/orchestrator.ts` | Em vez de `updateListingSold`/`updateListingLastSeen`, publica `listing.removed` / `listing.alive` no stream |
+| `src/output/sweep.ts` | Mantém no Redis SET `girorapido:sweep:webmotors:seen` (TTL 24h) os `externalId` vistos pelo scraper na varredura atual |
+| `src/checker/orchestrator.ts` | Pula os IDs presentes em `girorapido:sweep:webmotors:seen` (já confirmados vivos pela varredura) e, para os ausentes, publica `listing.removed` / `listing.alive` no stream em blocos de 100 |
 | `src/checker/url-verifier.ts` | Antes de concluir `removed`, **confirmar com 2ª requisição** após alguns segundos — evita falso 404 isolado virar venda |
 | `src/checker/db.ts` | Fica só com o `SELECT` dos anúncios ativos (checker continua **lendo** o Postgres; não escreve mais) |
 | `src/api/detail-api.ts` | **Não cachear erro**: hoje grava `publishedAt = null` permanente no `seen-ids.json` quando o detalhe falha. Cacheando só sucesso, a data é recuperada na coleta seguinte e o worker faz o backfill (2.8) |

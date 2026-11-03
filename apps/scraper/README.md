@@ -55,26 +55,46 @@ docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/c
 
 ```mermaid
 flowchart LR
-    A["PostgreSQL\n(SELECT status = 'ACTIVE')"] --> B["Verificador de Status\n(got-scraping)"]
-    B --> C{Webmotors Detail API}
+    S["Scraper de Coleta\n(varredura de fatias)"] -->|"1. listing.observed"| R[("Redis Stream\ngirorapido:events")]
+    S -->|"2. SADD (TTL 24h)"| SW[("Redis SET\ngirorapido:sweep:webmotors:seen")]
+    A["PostgreSQL\n(SELECT status = 'ACTIVE')"] --> B["Verificador de Status\n(Filtra IDs do Sweep)"]
+    SW -.->|"Pula anúncios já vistos\nnas últimas 24h"| B
+    B -->|"Apenas ausentes da varredura"| C{Webmotors Detail API}
     C -->|HTTP 200| D["listing.alive\n(worker atualiza last_seen_at)"]
     C -->|"HTTP 404 ou Redirect\n(confirmado na 2ª requisição)"| E["listing.removed\n(worker marca SOLD)"]
     C -->|HTTP 403 / 5xx / Timeout| F["Nada publicado\n(proteção contra falsos positivos)"]
 ```
 
-### Passo a passo:
+### Interação entre Scraper e Verificador (Otimização de Sweep)
+Para evitar dezenas de milhares de requisições desnecessárias, o **Scraper** e o **Verificador** compartilham um conjunto no Redis (`girorapido:sweep:webmotors:seen`, implementado em `src/output/sweep.ts`):
+
+1. **Durante a Coleta (Scraper):**
+   - Ao iniciar uma varredura do zero (`completedSet.size === 0`), o scraper limpa o conjunto de sweep anterior (`resetSweep`).
+   - A cada fatia coletada, além de publicar `listing.observed` no Redis Stream (que cria anúncios novos como `ACTIVE` ou atualiza `last_seen_at` no banco via worker), o scraper grava os `externalId` vistos na chave `girorapido:sweep:webmotors:seen` com **TTL de 24 horas** (`saveSweepIds`).
+2. **Durante a Checagem (Verificador):**
+   - O verificador busca todos os anúncios `ACTIVE` no PostgreSQL, mas **pula todos os IDs que estão em `girorapido:sweep:webmotors:seen`**.
+   - **Por que pular anúncios novos ou vistos na varredura?** Se o anúncio acabou de aparecer nas páginas de busca do scraper nas últimas 24h, já sabemos que ele está no ar (e seu `last_seen_at` já foi renovado pelo evento `listing.observed`).
+   - Assim, o verificador **só testa a URL individual dos anúncios que estavam `ACTIVE` no banco, mas sumiram da listagem do scraper** (possíveis vendas, remoções ou anúncios fora das faixas coletadas).
+   - Um anúncio novo coletado hoje só será testado pelo verificador numa rodada futura em que ele **deixar de aparecer** na varredura do scraper (ou após o TTL de 24h do sweep expirar).
+
+> **Ordem recomendada de execução:** Sempre rode o **Verificador de Status após o término da varredura do Scraper**. Dessa forma, o conjunto `girorapido:sweep:webmotors:seen` estará completo e o verificador fará requisições apenas para os anúncios que realmente desapareceram da busca.
+
+### Passo a passo do Verificador:
 1. **Busca no Banco:** O script conecta via `pg` e faz:
    ```sql
-   SELECT id, external_id, portal, original_url FROM listings WHERE status = 'ACTIVE' AND original_url IS NOT NULL;
+   SELECT id, external_id, portal, original_url FROM listings WHERE status = 'ACTIVE' AND original_url IS NOT NULL ORDER BY last_seen_at ASC;
    ```
-2. **Resolução da URL:** A URL pública (`/comprar/...`) é convertida internamente para o endpoint canônico da Webmotors (`/api/detail/car/...`).
+2. **Filtro pelo Sweep (24h):** Carrega `girorapido:sweep:webmotors:seen` do Redis e descarta da fila de checagem por URL (`toCheck`) os anúncios já vistos pelo scraper nas últimas 24h.
+3. **Resolução da URL:** Para os anúncios restantes (`toCheck`), a URL pública (`/comprar/...`) é convertida internamente para o endpoint canônico da Webmotors (`/api/detail/car/...`).
    - *Por que isso é feito?* A página pública HTML da Webmotors é uma Single Page Application (SPA) que retorna HTTP 200 estático mesmo para carros removidos. A API de detalhe é o endpoint real que responde `200` se o carro existe ou `404` se ele já foi vendido.
-3. **Classificação do Status:**
+4. **Classificação do Status:**
    - **`HTTP 200`**: O anúncio continua no ar → publica `listing.alive`; o worker atualiza o heartbeat (`last_seen_at`) e reativa o anúncio se ele estava como vendido.
    - **`HTTP 404 / 410` ou Redirecionamento**: Antes de concluir, o checker repete a requisição após alguns segundos. Confirmado → publica `listing.removed`; o worker marca `status = 'SOLD'` com `sold_at` = momento da verificação.
    - **`HTTP 403 / 429 / 5xx` ou timeouts**: Falhas de proxy ou bloqueios temporários. Nada é publicado, para evitar falsos positivos.
-4. **Publicação:** os eventos de cada lote vão para o stream em um único pipeline (`XADD`).
-5. **Relatório no Console:** Ao final, o terminal exibe um resumo com total de checagens, confirmados ativos, marcados como vendidos e eventuais erros.
+5. **Publicação em Blocos:** Os eventos `listing.alive` e `listing.removed` são acumulados e publicados no Redis Stream em lotes de **100 eventos** (`PUBLISH_BLOCK_SIZE = 100`), com um flush final para o restante ao encerrar.
+6. **Relatório no Console:** Ao final, o terminal exibe um resumo onde:
+   - `Total Verificados` corresponde ao total de anúncios `ACTIVE` lidos do PostgreSQL (`total`).
+   - A soma de `Confirmados Ativos + Marcados como SOLD + Erros / Bloqueios` corresponde ao total efetivamente testado por URL (`toCheck.length`), isto é, descontando os anúncios pulados por já terem sido vistos no sweep das últimas 24h.
 
 ---
 
