@@ -150,6 +150,21 @@ class WebmotorsAdapterTest {
     }
 
     @Test
+    @DisplayName("payload do enricher (só publishedAt, sem preço): vira backfill; sem data ou com preço: rejeita")
+    void enricherPayload_isBackfillOnly() {
+        String enricher = "{\"externalId\":\"1\",\"portal\":\"Webmotors\",\"publishedAt\":\"2026-09-20T10:00:00.000Z\"}";
+
+        CanonicalListing c = adapter.toCanonical(enricher, 1);
+        assertThat(c.isBackfillOnly()).isTrue();
+        assertThat(c.publishedAt()).isEqualTo(Instant.parse("2026-09-20T10:00:00Z"));
+
+        assertThatThrownBy(() -> adapter.toCanonical("{\"externalId\":\"1\"}", 1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> adapter.toCanonical(enricher.replace("}", ",\"price\":9000}"), 1))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     @DisplayName("JSON inválido ou schemaVersion desconhecido: rejeita (DLQ)")
     void invalidJsonOrVersion_rejects() {
         assertThatThrownBy(() -> adapter.toCanonical("{nao-json", 1)).isInstanceOf(IllegalArgumentException.class);
