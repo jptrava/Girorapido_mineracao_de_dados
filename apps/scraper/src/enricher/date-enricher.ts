@@ -28,7 +28,7 @@ export async function getListingsWithNullPublishedAt(limit: number = 50): Promis
       external_id AS "externalId",
       original_url AS "originalUrl"
     FROM listings
-    WHERE portal = 'Webmotors'
+    WHERE portal = 'webmotors'
       AND status = 'ACTIVE'
       AND published_at IS NULL
       AND original_url IS NOT NULL
