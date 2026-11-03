@@ -24,9 +24,31 @@ function formatCurrency(value: number | null | undefined): string {
   });
 }
 
+/** "45 mil km" / "800 km": leitura rápida na linha compacta. */
 function formatMileage(km: number | null | undefined): string {
   if (km == null) return '—';
-  return km.toLocaleString('pt-BR') + ' km';
+  if (km < 1000) return `${km.toLocaleString('pt-BR')} km`;
+  return `${Math.round(km / 1000).toLocaleString('pt-BR')} mil km`;
+}
+
+/** Abaixo disso a diferença para o preço de mercado é ruído: "no preço de mercado". */
+const MARKET_TOLERANCE = 0.02;
+
+/** Selo do preço da oferta comparado ao preço de mercado da linha. */
+function marketBadge(price: number, marketPrice: number | null | undefined) {
+  if (marketPrice == null || marketPrice <= 0) return null;
+  const diff = (price - marketPrice) / marketPrice;
+  const pct = Math.round(Math.abs(diff) * 100);
+  if (Math.abs(diff) < MARKET_TOLERANCE) {
+    return { label: 'No preço de mercado', className: 'market-badge--even' };
+  }
+  return diff < 0
+    ? { label: `▼ ${pct}% abaixo do mercado`, className: 'market-badge--below' }
+    : { label: `▲ ${pct}% acima do mercado`, className: 'market-badge--above' };
+}
+
+function openListing(url: string) {
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 function formatDays(value: number | null | undefined): string {
@@ -181,7 +203,7 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
                     : detail.listingsTotal})
                 </h3>
                 <p className="modal__section-sub">
-                  Anúncios ativos de outras lojas e concessionárias, do mais barato ao mais caro
+                  Anúncios ativos de outras lojas e concessionárias, do mais barato ao mais caro. Clique na linha para abrir o anúncio.
                 </p>
               </div>
 
@@ -191,59 +213,81 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
                 </div>
               ) : (
                 <div className="table-container table-container--scroll">
-                  <table className="table detail-table">
+                  <table className="table detail-table offers-table">
                     <thead>
                       <tr>
-                        <th>Loja / Revenda</th>
-                        <th>Preço Anunciado</th>
-                        <th>Ano</th>
-                        <th>Versão / Motorização</th>
-                        <th>Quilometragem</th>
-                        <th>Cidade</th>
-                        <th>Anunciado há</th>
-                        <th>Anúncio</th>
+                        <th>Loja / Versão</th>
+                        <th>Preço</th>
+                        <th>Ano · Km / Local</th>
+                        <th aria-label="Anúncio" />
                       </tr>
                     </thead>
                     <tbody>
-                      {detail.listings.map((listing, idx) => (
-                        <tr key={idx} style={{ cursor: 'default' }}>
-                          <td>
-                            <div className="dealer-name">
-                              <span className="dealer-icon">🏪</span>
-                              <span>{listing.store ?? '—'}</span>
-                            </div>
-                          </td>
-                          <td>
-                            <span className="price-value price-value--bold">
-                              {formatCurrency(listing.price)}
-                            </span>
-                          </td>
-                          <td>
-                            <span className="year-badge">{listing.vehicleYear ?? '—'}</span>
-                          </td>
-                          <td title={listing.transmission ?? undefined}>
-                            {[listing.engine && !listing.version?.includes(listing.engine) ? listing.engine : null, listing.version]
-                              .filter(Boolean)
-                              .join(' · ') || '—'}
-                          </td>
-                          <td>{formatMileage(listing.mileage)}</td>
-                          <td>{listing.city ?? '—'}</td>
-                          <td>{formatDays(listing.daysOnLot)}</td>
-                          <td>
-                            {listing.originalUrl ? (
-                              <a
-                                href={listing.originalUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="link-btn"
-                                title="Ver anúncio original da loja"
-                              >
-                                Ver oferta ↗
-                              </a>
-                            ) : '—'}
-                          </td>
-                        </tr>
-                      ))}
+                      {detail.listings.map((listing, idx) => {
+                        const url = listing.originalUrl;
+                        const badge = marketBadge(listing.price, detail.metrics.medianPriceActive);
+                        const version = [
+                          listing.engine && !listing.version?.includes(listing.engine) ? listing.engine : null,
+                          listing.version,
+                        ].filter(Boolean).join(' · ');
+                        return (
+                          <tr
+                            key={idx}
+                            className={url ? 'offers-table__row--link' : undefined}
+                            onClick={url ? () => openListing(url) : undefined}
+                            title={url ? 'Abrir anúncio original em outra aba' : undefined}
+                          >
+                            <td>
+                              <div className="offer-cell">
+                                <span className="offer-cell__main dealer-name">
+                                  <span className="dealer-icon">🏪</span>
+                                  <span>{listing.store ?? 'Loja não informada'}</span>
+                                </span>
+                                <span className="offer-cell__sub" title={listing.transmission ?? undefined}>
+                                  {version || '—'}
+                                </span>
+                              </div>
+                            </td>
+                            <td>
+                              <div className="offer-cell">
+                                <span className="offer-cell__main price-value price-value--bold">
+                                  {formatCurrency(listing.price)}
+                                </span>
+                                {badge && (
+                                  <span className={`market-badge ${badge.className}`}>{badge.label}</span>
+                                )}
+                              </div>
+                            </td>
+                            <td>
+                              <div className="offer-cell">
+                                <span className="offer-cell__main">
+                                  <span className="year-badge">{listing.vehicleYear ?? '—'}</span>
+                                  {' · '}
+                                  {formatMileage(listing.mileage)}
+                                </span>
+                                <span className="offer-cell__sub">
+                                  {listing.city ?? '—'} · há {formatDays(listing.daysOnLot)}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="offers-table__action">
+                              {url ? (
+                                <a
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="link-btn"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  Ver oferta ↗
+                                </a>
+                              ) : (
+                                <span className="offer-cell__sub">Sem link</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

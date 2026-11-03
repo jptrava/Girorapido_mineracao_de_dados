@@ -2427,15 +2427,10 @@ a:hover {
   color: var(--text-primary);
 }
 
-/* Tabela larga: rola na horizontal em vez de quebrar */
+/* Rede de segurança: se a tabela não couber, rola na horizontal (botão fica fixo à direita) */
 .table-container--scroll {
   overflow-x: auto;
   scroll-behavior: smooth;
-}
-
-.table-container--scroll .detail-table td,
-.table-container--scroll .detail-table th {
-  white-space: nowrap;
 }
 
 /* Detail listings table */
@@ -2467,6 +2462,134 @@ a:hover {
 .detail-table .link-btn:hover {
   background: var(--accent-glow);
   border-color: rgba(90, 143, 78, 0.3);
+}
+
+/* Ofertas concorrentes: linhas compactas em duas linhas, linha inteira clicável */
+.offers-table td {
+  vertical-align: top;
+}
+
+.offers-table__row--link {
+  cursor: pointer;
+}
+
+.offers-table tbody tr:not(.offers-table__row--link) {
+  cursor: default;
+}
+
+.offer-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.offer-cell__main {
+  white-space: nowrap;
+}
+
+.offer-cell__sub {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  line-height: 1.35;
+}
+
+.market-badge {
+  align-self: flex-start;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.market-badge--below {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.market-badge--above {
+  color: var(--warning);
+  background: var(--gold-bg);
+}
+
+.market-badge--even {
+  color: var(--text-tertiary);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Botão sempre visível, mesmo se a tabela rolar na horizontal */
+/* Cabeçalho: mantém o fundo de .table th (só ganha a fixação à direita) */
+.offers-table th:last-child {
+  right: 0;
+  z-index: 6;
+}
+
+.offers-table__action {
+  position: sticky;
+  right: 0;
+  background: var(--bg-surface);
+  /* Mesma transição da linha (.table tbody tr): o hover acende a linha inteira junto */
+  transition: background var(--transition-fast);
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.offers-table tbody tr:hover .offers-table__action {
+  background: var(--bg-hover);
+}
+
+.offers-table__row--link:hover .link-btn {
+  background: var(--accent-glow);
+  border-color: rgba(90, 143, 78, 0.3);
+}
+
+/* Celular: cada oferta vira um cartão */
+@media (max-width: 640px) {
+  .offers-table thead {
+    display: none;
+  }
+
+  .offers-table,
+  .offers-table tbody {
+    display: block;
+  }
+
+  .offers-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .offers-table tbody td {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .offers-table tbody td:nth-child(1) {
+    grid-column: 1 / -1;
+  }
+
+  .offers-table__action {
+    position: static;
+    grid-column: 1 / -1;
+    background: transparent;
+    text-align: left;
+  }
+
+  .offers-table tbody tr:hover .offers-table__action {
+    background: transparent;
+  }
+
+  .offers-table__action .link-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 8px 10px;
+  }
 }
 
 /* ── Spinner ──────────────────────────────────────────────── */
