@@ -18,9 +18,11 @@ async function main() {
     console.log("                    RESUMO DA EXECUÇÃO                        ");
     console.log("══════════════════════════════════════════════════════════════");
     console.log(` Modo:                   ${summary.dryRun ? "🔍 SIMULAÇÃO (DRY-RUN - nenhum evento publicado)" : "📨 PRODUÇÃO (eventos publicados no Redis Stream)"}`);
-    console.log(` Total Verificados:      ${summary.total}`);
+    console.log(` Total Ativos no Banco:  ${summary.total}`);
+    console.log(` ⏭️ Pulados (vistos 24h):  ${summary.skipped}`);
     console.log(` ✅ Confirmados Ativos:   ${summary.active}`);
     console.log(` 🛒 Marcados como SOLD:   ${summary.sold}`);
+    console.log(` 🔁 Recuperados (repesc.): ${summary.recovered}`);
     console.log(` ⚠️ Erros / Bloqueios:    ${summary.errors}`);
     console.log(` ⏱️ Tempo Decorrido:      ${summary.durationSeconds}s`);
     console.log("══════════════════════════════════════════════════════════════\n");

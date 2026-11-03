@@ -37,7 +37,7 @@ public class GiroEngineJob {
                 ranking_score, updated_at)
             WITH base AS (                              -- universo elegível (1.5)
                 SELECT l.normalized_model, l.vehicle_year, l.state, l.city, l.brand,
-                       l.status, l.price, l.sold_at, l.published_at,
+                       l.status, l.price, l.sold_at, l.published_at, l.last_seen_at,
                        COALESCE(l.published_at, l.first_seen_at) AS lot_start
                   FROM listings l
                  WHERE l.is_ghost = false
@@ -53,7 +53,8 @@ public class GiroEngineJob {
                        b.status = 'SOLD'
                          AND b.sold_at >= now() - make_interval(days => p.period_days)
                          AND b.published_at IS NOT NULL                            -- regra 2: venda só com data real de publicação
-                         AND b.sold_at > b.published_at + INTERVAL '4 days'        AS is_sold,  -- regra 3: anti-feirão (descarta permanência <= 4 dias)
+                         AND b.sold_at > b.published_at + INTERVAL '4 days'        -- regra 3: anti-feirão (descarta permanência <= 4 dias)
+                         AND b.sold_at <= b.last_seen_at + INTERVAL '108 hours'    AS is_sold,  -- regra 4: saída detectada até 108 h após a última vez visto no ar
                        EXTRACT(EPOCH FROM b.sold_at - b.published_at) / 86400.0    AS days_on_lot,  -- giro 100% sobre published_at (NULL sem data)
                        EXTRACT(EPOCH FROM now() - b.lot_start) / 86400.0           AS stock_age
                   FROM base b

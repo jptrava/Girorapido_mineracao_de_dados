@@ -7,12 +7,17 @@
 import { getActiveListings, closeDbPool, type ActiveListing } from "./db.js";
 import { verifyWithConfirmation, type CheckResult } from "./url-verifier.js";
 import { publishEvents, type StreamEvent } from "../output/redis-output.js";
-import { loadSweepIds } from "../output/sweep.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
 import { log } from "../utils/logger.js";
 
 /** Eventos acumulados antes de cada XADD em bloco. */
 const PUBLISH_BLOCK_SIZE = 100;
+
+/** Anúncio visto há menos que isso não é checado por URL. */
+const SKIP_IF_SEEN_WITHIN_MS = 24 * 60 * 60 * 1000;
+
+/** Pausa antes da repescagem dos erros. */
+const RETRY_PAUSE_MS = 2 * 60 * 1000;
 
 export interface CheckerConfig {
   concurrency: number;
@@ -26,8 +31,13 @@ export interface CheckerConfig {
 
 export interface CheckerSummary {
   total: number;
+  /** Vistos nas últimas 24 h: não checados por URL. */
+  skipped: number;
   active: number;
   sold: number;
+  /** Deram erro na 1ª passada e foram resolvidos na repescagem. */
+  recovered: number;
+  /** Seguiram com erro depois da repescagem. */
   errors: number;
   durationSeconds: number;
   dryRun: boolean;
@@ -96,18 +106,15 @@ export async function runStatusChecker(
   const total = listings.length;
   log.info(`Encontrados ${total} anúncios ativos com URL para verificar.`);
 
-  // Anúncio visto na listagem nas últimas 24 h já está no ar: o scraper já publicou listing.observed
-  // (que renova last_seen_at). Só os ausentes da listagem precisam de checagem por URL.
-  const seenInSweep = await loadSweepIds(config.redisUrl);
-  const toCheck = listings.filter(
-    (l) => !(l.portal === "webmotors" && seenInSweep.has(l.externalId))
-  );
-  log.info(`Pulados (vistos na varredura das últimas 24 h): ${total - toCheck.length}. A verificar por URL: ${toCheck.length}.`);
+  // Visto nas últimas 24 h (scraper ou checker anterior): já está no ar, não precisa abrir a URL.
+  // O corte é por anúncio, pelo last_seen_at do banco, então não depende de quanto o scraper demorou.
+  const skipCutoff = Date.now() - SKIP_IF_SEEN_WITHIN_MS;
+  const toCheck = listings.filter((l) => new Date(l.lastSeenAt).getTime() < skipCutoff);
+  const skipped = total - toCheck.length;
+  log.info(`Pulados (vistos nas últimas 24 h): ${skipped}. A verificar por URL: ${toCheck.length}.`);
 
   let activeCount = 0;
   let soldCount = 0;
-  let errorCount = 0;
-  let processed = 0;
   const events: StreamEvent[] = [];
 
   const flushEvents = async (): Promise<void> => {
@@ -118,57 +125,80 @@ export async function runStatusChecker(
     }
   };
 
-  // Fila fluida: cada worker pega o próximo anúncio assim que termina o anterior.
-  await mapWithConcurrency(toCheck, config.concurrency, async (listing, slot) => {
-    const result: CheckResult = await verifyWithConfirmation(listing.originalUrl, {
-      proxyUrls: config.proxyUrls,
-      slot,
+  /** Uma passada sobre a lista. Retorna os anúncios que deram erro (sem evento publicado). */
+  const checkPass = async (batch: ActiveListing[], label: string): Promise<ActiveListing[]> => {
+    const failed: ActiveListing[] = [];
+    let processed = 0;
+
+    // Fila fluida: cada worker pega o próximo anúncio assim que termina o anterior.
+    await mapWithConcurrency(batch, config.concurrency, async (listing, slot) => {
+      const result: CheckResult = await verifyWithConfirmation(listing.originalUrl, {
+        proxyUrls: config.proxyUrls,
+        slot,
+      });
+
+      processed++;
+      const prefix = `${label}[${processed}/${batch.length}]`;
+      const event = {
+        provider: listing.portal,
+        externalId: listing.externalId,
+        observedAt: new Date().toISOString(),
+      };
+
+      if (result.status === "SOLD") {
+        soldCount++;
+        events.push({ ...event, type: "listing.removed" });
+        log.info(`${prefix} 🛒 VENDIDO / REMOVIDO: ${listing.externalId}`, {
+          url: listing.originalUrl,
+          motivo: result.reason,
+        });
+      } else if (result.status === "ACTIVE") {
+        activeCount++;
+        events.push({ ...event, type: "listing.alive" });
+        log.debug(`${prefix} ✅ ATIVO: ${listing.externalId}`);
+      } else {
+        failed.push(listing);
+        // Bloqueio ou erro de rede: não publica nada, para evitar falso positivo.
+        log.warn(`${prefix} ⚠️ ERRO/IGNORADO: ${listing.externalId}`, {
+          motivo: result.reason,
+          statusCode: result.statusCode,
+        });
+      }
+
+      if (events.length >= PUBLISH_BLOCK_SIZE) {
+        await flushEvents();
+      }
+      if (config.delayMs > 0) {
+        await sleep(config.delayMs);
+      }
     });
 
-    processed++;
-    const event = {
-      provider: listing.portal,
-      externalId: listing.externalId,
-      observedAt: new Date().toISOString(),
-    };
+    await flushEvents();
+    return failed;
+  };
 
-    if (result.status === "SOLD") {
-      soldCount++;
-      events.push({ ...event, type: "listing.removed" });
-      log.info(`[${processed}/${toCheck.length}] 🛒 VENDIDO / REMOVIDO: ${listing.externalId}`, {
-        url: listing.originalUrl,
-        motivo: result.reason,
-      });
-    } else if (result.status === "ACTIVE") {
-      activeCount++;
-      events.push({ ...event, type: "listing.alive" });
-      log.debug(`[${processed}/${toCheck.length}] ✅ ATIVO: ${listing.externalId}`);
-    } else {
-      errorCount++;
-      // Bloqueio ou erro de rede: não publica nada, para evitar falso positivo.
-      log.warn(`[${processed}/${toCheck.length}] ⚠️ ERRO/IGNORADO: ${listing.externalId}`, {
-        motivo: result.reason,
-        statusCode: result.statusCode,
-      });
-    }
+  const firstPassErrors = await checkPass(toCheck, "");
 
-    if (events.length >= PUBLISH_BLOCK_SIZE) {
-      await flushEvents();
-    }
-    if (config.delayMs > 0) {
-      await sleep(config.delayMs);
-    }
-  });
-
-  await flushEvents();
+  // Repescagem única dos que deram erro, depois de uma pausa para o proxy renovar as sessões.
+  // Quem continuar com erro fica para a próxima execução.
+  let remainingErrors = firstPassErrors;
+  if (firstPassErrors.length > 0) {
+    log.info(
+      `═══ Repescagem de ${firstPassErrors.length} anúncio(s) com erro em ${RETRY_PAUSE_MS / 1000}s ═══`
+    );
+    await sleep(RETRY_PAUSE_MS);
+    remainingErrors = await checkPass(firstPassErrors, "[repescagem] ");
+  }
 
   const durationSeconds = Number(((Date.now() - startTime) / 1000).toFixed(1));
 
   return {
     total,
+    skipped,
     active: activeCount,
     sold: soldCount,
-    errors: errorCount,
+    recovered: firstPassErrors.length - remainingErrors.length,
+    errors: remainingErrors.length,
     durationSeconds,
     dryRun: config.dryRun,
   };

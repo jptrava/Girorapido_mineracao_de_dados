@@ -213,12 +213,25 @@ Calculadas pelo worker para cada chave `(normalized_model, vehicle_year, state, 
 |---|---|
 | `active_count` | Anúncios `ACTIVE` no momento do cálculo. Mesmo valor para 7 e 30 (é um retrato do agora) |
 | `new_count` | Anúncios (qualquer status) com `lot_start` dentro dos últimos `period_days`. Comparado com `sold_count`, indica oferta vs demanda: `new_count > sold_count` = estoque do mercado crescendo |
-| `sold_count` | Anúncios `SOLD` com `sold_at` dentro dos últimos `period_days`, `published_at` preenchido e permanência estritamente maior que 4 dias (`sold_at > published_at + INTERVAL '4 days'`) — mesma amostra de `avg_days_on_lot`; descarta feirões de fim de semana, cancelamentos e baixas espúrias |
-| `avg_days_on_lot` / `median_days_on_lot` | Sobre os vendidos no período: `sold_at − published_at` em dias fracionários. Sem `published_at`, permanência ≤ 4 dias ou negativa: descartado |
+| `sold_count` | Anúncios `SOLD` com `sold_at` dentro dos últimos `period_days`, `published_at` preenchido e permanência estritamente maior que 4 dias (`sold_at > published_at + INTERVAL '4 days'`) e saída detectada até 108 h depois da última vez visto no ar (`sold_at <= last_seen_at + INTERVAL '108 hours'`) — mesma amostra de `avg_days_on_lot`; descarta feirões de fim de semana, cancelamentos, baixas espúrias e vendas com data de saída imprecisa |
+| `avg_days_on_lot` / `median_days_on_lot` | Sobre os vendidos no período: `sold_at − published_at` em dias fracionários. Sem `published_at`, permanência ≤ 4 dias ou negativa, ou janela de detecção > 108 h: descartado |
 | `median_stock_age_days` | Sobre os ativos: `now − lot_start` em dias |
 | `avg_price_active` / `median_price_active` | Preço atual dos ativos |
 | `avg_price_sold` / `median_price_sold` | Último preço dos vendidos no período |
 | `ranking_score` | `sold_count / (avg_days_on_lot + 5)`; 0 sem vendas (fórmula atual mantida) |
+
+**Janela de detecção da saída (regra 4):** `sold_at` é o momento em que o checker *percebeu* a saída, não o momento em que ela aconteceu. A saída real está entre `last_seen_at` (última vez visto no ar, pelo scraper ou pelo checker) e `sold_at`. Quando o checker falha (403/429/5xx/timeout) em rodadas seguidas, essa janela cresce e o giro fica inflado. Por isso a venda só entra nas métricas de venda se `sold_at − last_seen_at ≤ 108 h`. O anúncio continua `SOLD` no banco; só fica fora de `sold_count`, tempo de pátio e preço de venda.
+
+Por que 108 h, com o checker a cada 2 dias (execução de ~3 h para 85 mil anúncios) e o scraper semanal:
+
+| Cenário | Janela máxima | Conta? |
+|---|---|---|
+| Sem falha (inclui o pulo de 24 h depois do scraper) | ~75 h | Sim |
+| 1 falha, último visto pelo checker | ~99 h | Sim |
+| 1 falha, último visto pelo scraper e pulado na rodada seguinte | ~123 h | Não |
+| 2 falhas ou mais | ≥ ~120 h | Não |
+
+Vale enquanto a execução do checker ficar abaixo de ~30 h. Se o intervalo do checker mudar, a constante no `GiroEngineJob` muda junto. Para reduzir as falhas na origem, o checker faz uma repescagem única dos erros no fim de cada execução (2.12).
 
 **Regras de linha:**
 
@@ -606,7 +619,7 @@ INSERT INTO model_market_metrics (
     ranking_score, updated_at)
 WITH base AS (                              -- universo elegível (1.5); limites de outlier entram aqui
     SELECT l.normalized_model, l.vehicle_year, l.state, l.city, l.brand,
-           l.status, l.price, l.sold_at, l.published_at,
+           l.status, l.price, l.sold_at, l.published_at, l.last_seen_at,
            COALESCE(l.published_at, l.first_seen_at) AS lot_start
       FROM listings l
      WHERE l.is_ghost = false
@@ -622,7 +635,8 @@ facts AS (                                  -- 1 linha por anúncio por período
            b.status = 'SOLD'
              AND b.sold_at >= now() - make_interval(days => p.period_days)
              AND b.published_at IS NOT NULL                                 -- regra 2: venda só com data real de publicação
-             AND b.sold_at > b.published_at + INTERVAL '4 days'             AS is_sold,   -- regra 3: anti-feirão (descarta permanência <= 4 dias)
+             AND b.sold_at > b.published_at + INTERVAL '4 days'             -- regra 3: anti-feirão (descarta permanência <= 4 dias)
+             AND b.sold_at <= b.last_seen_at + INTERVAL '108 hours'         AS is_sold,   -- regra 4: saída detectada até 108 h após o último visto
            EXTRACT(EPOCH FROM b.sold_at - b.published_at) / 86400.0         AS days_on_lot,  -- giro 100% sobre published_at
            EXTRACT(EPOCH FROM now() - b.lot_start) / 86400.0                AS stock_age
       FROM base b
@@ -771,8 +785,8 @@ com.girorapido.worker
 | Arquivo | Mudança |
 |---|---|
 | `src/output/redis-output.ts` | Publica envelope v1: `type=listing.observed`, `provider=webmotors`, `payload = JSON.stringify(vehicle)` |
-| `src/output/sweep.ts` | Mantém no Redis SET `girorapido:sweep:webmotors:seen` (TTL 24h) os `externalId` vistos pelo scraper na varredura atual |
-| `src/checker/orchestrator.ts` | Pula os IDs presentes em `girorapido:sweep:webmotors:seen` (já confirmados vivos pela varredura) e, para os ausentes, publica `listing.removed` / `listing.alive` no stream em blocos de 100 |
+| `src/scraper/scraper.ts` | `observedAt` de cada anúncio = hora em que **a fatia** começou a ser coletada (não o início da execução, que pode ter sido horas antes). É o que vira `last_seen_at` |
+| `src/checker/orchestrator.ts` | Pula os anúncios com `last_seen_at` nas últimas 24 h (lido do Postgres, por anúncio). Para os demais, publica `listing.removed` / `listing.alive` no stream em blocos de 100. Ao fim da passada principal, espera 2 min e faz **uma** repescagem só dos que deram erro; quem segue com erro fica para a próxima execução |
 | `src/checker/url-verifier.ts` | Antes de concluir `removed`, **confirmar com 2ª requisição** após alguns segundos — evita falso 404 isolado virar venda |
 | `src/checker/db.ts` | Fica só com o `SELECT` dos anúncios ativos (checker continua **lendo** o Postgres; não escreve mais) |
 | `src/api/detail-api.ts` | **Não cachear erro**: hoje grava `publishedAt = null` permanente no `seen-ids.json` quando o detalhe falha. Cacheando só sucesso, a data é recuperada na coleta seguinte e o worker faz o backfill (2.8) |

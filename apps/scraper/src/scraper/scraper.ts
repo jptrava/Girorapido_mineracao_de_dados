@@ -24,7 +24,6 @@ import {
 } from "../output/checkpoint.js";
 import { saveToJson } from "../output/json-output.js";
 import { sendToRedis } from "../output/redis-output.js";
-import { saveSweepIds, resetSweep } from "../output/sweep.js";
 import { buildPublicUrl } from "../utils/slug.js";
 import { extractStateAbbr } from "../utils/state.js";
 import { log } from "../utils/logger.js";
@@ -53,7 +52,6 @@ export async function runScraper(
   config: ScraperInput
 ): Promise<ScrapedVehicle[]> {
   const startTime = Date.now();
-  const scrapedAt = new Date().toISOString();
   const isDryRun = process.env.DRY_RUN === "true";
 
   log.info("════════════════════════════════════════════════════");
@@ -86,8 +84,22 @@ export async function runScraper(
     singleSlice: config.singleSlice,
   });
 
+  // Rodada manual por faixa (--from-price/--to-price/--single-slice) não zera o checkpoint da varredura completa
+  const isPartialRun =
+    config.fromPrice != null || config.toPrice != null || !!config.singleSlice;
+
   // Filtrar fatias já concluídas
-  const pendingSlices = slices.filter((s) => !completedSet.has(s.id));
+  let pendingSlices = slices.filter((s) => !completedSet.has(s.id));
+
+  // Checkpoint com tudo concluído = varredura anterior terminou sem zerar: começa uma nova
+  if (pendingSlices.length === 0 && !isPartialRun) {
+    log.info("Checkpoint da varredura anterior está completo. Zerando e iniciando nova varredura.");
+    if (!isDryRun) {
+      await resetCheckpoint(config.redisUrl);
+    }
+    completedSet.clear();
+    pendingSlices = slices;
+  }
 
   log.info(
     `Total de fatias planejadas: ${slices.length} | ` +
@@ -98,11 +110,6 @@ export async function runScraper(
   if (pendingSlices.length === 0) {
     log.info("Todas as fatias para o intervalo configurado já foram concluídas no checkpoint!");
     return [];
-  }
-
-  // Varredura nova (nenhuma fatia concluída): zera os IDs vistos da rodada anterior
-  if (!isDryRun && completedSet.size === 0) {
-    await resetSweep(config.redisUrl);
   }
 
   const allVehicles: ScrapedVehicle[] = [];
@@ -116,6 +123,9 @@ export async function runScraper(
    * Retorna true se a fatia foi coletada por completo.
    */
   const collectSlice = async (slice: PriceSlice): Promise<boolean> => {
+    // Hora em que a fatia começou a ser coletada: vira o last_seen_at destes anúncios.
+    // Não usar o início da execução, que pode ter sido horas (ou dias) antes.
+    const sliceSeenAt = new Date().toISOString();
     const { results: searchResults, complete } = await fetchAllListingsForSlice(config, slice);
 
     if (searchResults.length === 0) {
@@ -138,7 +148,7 @@ export async function runScraper(
 
     // Mapear para ScrapedVehicle
     const sliceVehicles = searchResults.map((item) =>
-      mapToScrapedVehicle(item, scrapedAt, publishedDates)
+      mapToScrapedVehicle(item, sliceSeenAt, publishedDates)
     );
 
     allVehicles.push(...sliceVehicles);
@@ -151,13 +161,12 @@ export async function runScraper(
       }
     }
 
-    // Despacho no Redis Stream, IDs vistos e checkpoint (só se a fatia está completa)
+    // Despacho no Redis Stream e checkpoint (só se a fatia está completa)
     if (isDryRun) {
       log.info(`[DRY RUN] Fatia ${slice.id}: ${sliceVehicles.length} veículos coletados (não enviados ao Redis).`);
     } else {
       if (config.redisUrl) {
         await sendToRedis(sliceVehicles, config.redisUrl, config.redisStreamKey);
-        await saveSweepIds(sliceVehicles.map((v) => v.externalId), config.redisUrl);
       }
       if (complete) {
         await saveSliceCheckpoint(slice.id, sliceVehicles.length, config.redisUrl);
@@ -256,6 +265,14 @@ export async function runScraper(
   // Salvar JSON local completo
   if (!isDryRun && allVehicles.length > 0) {
     saveToJson(allVehicles, config.state);
+  }
+
+  // Varredura concluída por inteiro: zera o checkpoint para a próxima rodada começar do início
+  if (!isDryRun && !isPartialRun && stillIncomplete.length === 0) {
+    await resetCheckpoint(config.redisUrl);
+    log.info("Varredura completa. Checkpoint zerado para a próxima rodada.");
+  } else if (stillIncomplete.length > 0) {
+    log.warn(`${stillIncomplete.length} fatia(s) incompleta(s): checkpoint mantido, a próxima rodada retoma a partir delas.`);
   }
 
   // ─── Resumo Final ──────────────────────────────────────────

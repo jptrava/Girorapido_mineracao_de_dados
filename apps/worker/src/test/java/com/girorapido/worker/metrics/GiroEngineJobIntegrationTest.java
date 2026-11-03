@@ -183,6 +183,25 @@ class GiroEngineJobIntegrationTest extends PostgresTestSupport {
     }
 
     @Test
+    @DisplayName("Regra 4: saída detectada mais de 108 h após o último visto não conta como venda")
+    void detectionWindow_discardsUncertainSoldAt() {
+        insertGoldenDataset();
+        // 15 dias de pátio nos dois; só muda a distância entre o último visto no ar e a detecção da saída
+        insert(107, "Campinas", "SOLD", 20, 5, 44000, false);  // janela de 100 h: conta
+        insert(108, "Campinas", "SOLD", 20, 5, 99000, false);  // janela de 120 h: saída imprecisa, fora
+        jdbc.update("UPDATE listings SET last_seen_at = sold_at - INTERVAL '100 hours' WHERE external_id = 'G-107'");
+        jdbc.update("UPDATE listings SET last_seen_at = sold_at - INTERVAL '120 hours' WHERE external_id = 'G-108'");
+
+        job.calculateMarketMetrics();
+
+        Map<String, Object> r = row(2017, "Campinas", 30);
+        assertThat(r.get("active_count")).isEqualTo(2);        // #108 não volta para o estoque
+        assertThat(r.get("sold_count")).isEqualTo(4);          // #3, #4, #5 + #107
+        assertDecimal(r, "avg_days_on_lot", "15.00");          // (5 + 10 + 30 + 15) / 4
+        assertDecimal(r, "avg_price_sold", "44000.00");        // #108 (99k) não contamina
+    }
+
+    @Test
     @DisplayName("Regra 2: venda sem published_at não conta como venda nem entra no giro")
     void soldWithoutPublishedAt_isNotASale() {
         insertGoldenDataset();
