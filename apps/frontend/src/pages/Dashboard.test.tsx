@@ -105,7 +105,7 @@ describe('Dashboard – requisições do ranking', () => {
     render(<Dashboard />);
     await screen.findAllByText('FIAT STRADA');
 
-    expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
+    expect(screen.getByText('Radar de Mercado')).toBeTruthy();
     expect(screen.getByText('Lista de Veículos')).toBeTruthy();
 
     const expandButtons = screen.getAllByRole('button', { name: 'Maximizar no Dashboard' });
@@ -114,12 +114,12 @@ describe('Dashboard – requisições do ranking', () => {
     await waitFor(() => {
       expect(screen.queryByText('Lista de Veículos')).toBeNull();
     });
-    expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
+    expect(screen.getByText('Radar de Mercado')).toBeTruthy();
 
     fireEvent.keyDown(window, { key: 'Escape' });
 
     await waitFor(() => {
-      expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
+      expect(screen.getByText('Radar de Mercado')).toBeTruthy();
       expect(screen.getByText('Lista de Veículos')).toBeTruthy();
     });
   });
@@ -133,7 +133,7 @@ describe('Dashboard – requisições do ranking', () => {
     fireEvent.click(expandButtons[1]);
 
     await waitFor(() => {
-      expect(screen.queryByText('Matriz de Oportunidades')).toBeNull();
+      expect(screen.queryByText('Radar de Mercado')).toBeNull();
     });
     expect(screen.getByText('Lista de Veículos')).toBeTruthy();
 
@@ -141,7 +141,7 @@ describe('Dashboard – requisições do ranking', () => {
     fireEvent.click(restoreBtn);
 
     await waitFor(() => {
-      expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
+      expect(screen.getByText('Radar de Mercado')).toBeTruthy();
       expect(screen.getByText('Lista de Veículos')).toBeTruthy();
     });
   });

@@ -56,13 +56,13 @@ describe('RankingTable', () => {
     expect(within(row).getByText('5 ativos · 21d')).toBeTruthy();
   });
 
-  it('sem venda no período exibe — e badge neutra, sem "Amostra baixa"', () => {
+  it('sem venda no período exibe — e badge neutra, sem "Poucas vendas"', () => {
     renderTable();
     const row = screen.getByText('KIA SOUL').closest('tr')!;
 
     expect(within(row).getByText('—')).toBeTruthy();
     expect(within(row).getByText('Sem vendas').className).toContain('giro-badge--none');
-    expect(within(row).queryByText('Amostra baixa')).toBeNull();
+    expect(within(row).queryByText('Poucas vendas')).toBeNull();
   });
 
   it('nível modelo (ano 0), amostra baixa e preço ausente sem valor inventado', () => {
@@ -70,7 +70,7 @@ describe('RankingTable', () => {
     const row = screen.getByText('JEEP RENEGADE').closest('tr')!;
 
     expect(within(row).getByText('Todos os anos')).toBeTruthy();
-    expect(within(row).getByText('Amostra baixa')).toBeTruthy();
+    expect(within(row).getByText('Poucas vendas')).toBeTruthy();
     expect(within(row).getByText('—')).toBeTruthy();
 
     fireEvent.click(row);

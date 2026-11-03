@@ -152,8 +152,8 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
                       <thead>
                         <tr>
                           <th>Ano</th>
-                          <th>Preço Mediano</th>
-                          <th>Giro (mediana)</th>
+                          <th>Preço de Mercado</th>
+                          <th>Dias para Vender</th>
                           <th>Vendas</th>
                           <th>Estoque</th>
                         </tr>

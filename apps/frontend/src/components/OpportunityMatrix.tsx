@@ -102,14 +102,14 @@ export default function OpportunityMatrix({
     return (
       <section
         className={`matrix-panel ${isExpanded ? 'matrix-panel--expanded' : ''}`}
-        aria-label="Matriz de Oportunidades do Pátio"
+        aria-label="Radar de Mercado"
       >
         <div className="matrix-panel__header">
           <div className="matrix-panel__title-row">
             <div>
-              <h2 className="matrix-panel__title">Matriz de Oportunidades</h2>
+              <h2 className="matrix-panel__title">Radar de Mercado</h2>
               <p className="matrix-panel__subtitle">
-                Velocidade de venda versus tíquete médio em {region}
+                Dias para vender × preço de mercado em {region}
               </p>
             </div>
             {renderExpandButton()}
@@ -166,14 +166,14 @@ export default function OpportunityMatrix({
   return (
     <section
       className={`matrix-panel ${isExpanded ? 'matrix-panel--expanded' : ''}`}
-      aria-label="Matriz de Oportunidades do Pátio"
+      aria-label="Radar de Mercado"
     >
       <div className="matrix-panel__header">
         <div className="matrix-panel__title-row">
           <div>
-            <h2 className="matrix-panel__title">Matriz de Oportunidades</h2>
+            <h2 className="matrix-panel__title">Radar de Mercado</h2>
             <p className="matrix-panel__subtitle">
-              Velocidade de venda versus tíquete médio em {region}
+              Dias para vender × preço de mercado em {region}
             </p>
           </div>
 
@@ -283,16 +283,16 @@ export default function OpportunityMatrix({
 
           {/* Rótulos dos 4 quadrantes */}
           <text x={pad.left + 16} y={pad.top + 22} className="matrix-corner-label">
-            ALTO VALOR · SAÍDA RÁPIDA
+            GIRO RÁPIDO · ALTO VALOR
           </text>
           <text x={pad.left + 16} y={pad.top + plotH - 14} className="matrix-corner-label">
-            BARATO · SAÍDA RÁPIDA
+            GIRO RÁPIDO · BAIXO VALOR
           </text>
           <text x={pad.left + plotW - 16} y={pad.top + 22} textAnchor="end" className="matrix-corner-label">
-            ALTO VALOR · SAÍDA LENTA
+            GIRO LENTO · ALTO VALOR
           </text>
           <text x={pad.left + plotW - 16} y={pad.top + plotH - 14} textAnchor="end" className="matrix-corner-label">
-            BARATO · SAÍDA LENTA
+            GIRO LENTO · BAIXO VALOR
           </text>
 
           {/* Marcadores de média nos eixos */}
@@ -424,15 +424,15 @@ export default function OpportunityMatrix({
 
               <div className="matrix-card-tooltip__rows">
                 <div className="matrix-card-tooltip__row">
-                  <span>Giro (mediana)</span>
+                  <span>Dias para vender</span>
                   <strong>{Math.round(hovered.item.avgDaysOnMarket)} dias</strong>
                 </div>
                 <div className="matrix-card-tooltip__row">
-                  <span>Preço mediano</span>
+                  <span>Preço de mercado</span>
                   <strong>{formatBRL(hovered.price)}</strong>
                 </div>
                 <div className="matrix-card-tooltip__row">
-                  <span>Vendas na janela</span>
+                  <span>Vendas no período</span>
                   <span>{hovered.sample} {hovered.sample === 1 ? 'venda' : 'vendas'}</span>
                 </div>
                 <div className="matrix-card-tooltip__row">

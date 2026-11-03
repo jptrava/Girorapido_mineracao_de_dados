@@ -13,7 +13,7 @@ import {
   rowLabel,
 } from '../utils/matrixUtils';
 
-/** Abaixo disso o giro é estatisticamente frágil: a linha recebe a tag "Amostra baixa". */
+/** Abaixo disso o giro é estatisticamente frágil: a linha recebe a tag "Poucas vendas". */
 const LOW_SAMPLE_SALES = 3;
 
 interface RankingTableProps {
@@ -220,18 +220,18 @@ export default function RankingTable({
                   className="th-sortable"
                   onClick={() => handleSort('days')}
                   aria-sort={filters.sortBy === 'days' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
-                  title="Mediana de dias entre a publicação e a venda, no período"
+                  title="Quantos dias, em geral, o carro fica anunciado até ser vendido"
                 >
-                  Giro <SortIcon col="days" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                  Dias para Vender <SortIcon col="days" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
                 <th
                   className="th-sortable"
                   style={{ textAlign: 'right' }}
                   onClick={() => handleSort('price')}
                   aria-sort={filters.sortBy === 'price' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
-                  title="Preço mediano dos anúncios ativos"
+                  title="Preço mais comum dos anúncios no ar: metade anuncia abaixo, metade acima"
                 >
-                  Preço Mediano <SortIcon col="price" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                  Preço de Mercado <SortIcon col="price" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
                 <th
                   className="th-sortable"
@@ -245,7 +245,7 @@ export default function RankingTable({
                   className="th-sortable"
                   onClick={() => handleSort('stock')}
                   aria-sort={filters.sortBy === 'stock' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
-                  title="Anúncios ativos agora e a mediana da idade deles"
+                  title="Anúncios no ar agora e há quantos dias, em geral, estão anunciados"
                 >
                   Estoque <SortIcon col="stock" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
@@ -289,7 +289,7 @@ export default function RankingTable({
                         </span>
                         {lowSample && (
                           <span className="giro-badge giro-badge--none" title={`Menos de ${LOW_SAMPLE_SALES} vendas no período`}>
-                            Amostra baixa
+                            Poucas vendas
                           </span>
                         )}
                       </div>
