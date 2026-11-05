@@ -67,6 +67,8 @@ export async function fetchWebmotorsApi<T>(
 
     const headers: Record<string, string> = {
       accept: "application/json",
+      // Sem isso a Webmotors devolve o JSON cru (~3x maior), e o proxy cobra por byte.
+      "accept-encoding": "gzip, deflate, br",
       "accept-language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
       referer: "https://www.webmotors.com.br/",
       "sec-fetch-dest": "empty",

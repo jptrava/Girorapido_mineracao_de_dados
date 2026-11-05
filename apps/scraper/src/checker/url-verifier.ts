@@ -59,6 +59,8 @@ export async function verifyListingUrl(
   const headers = isWebmotorsPublic
     ? {
         accept: "application/json",
+        // Sem isso a Webmotors devolve o JSON cru (~7,5 KB em vez de ~2,5 KB), e o proxy cobra por byte.
+        "accept-encoding": "gzip, deflate, br",
         "accept-language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
         referer: "https://www.webmotors.com.br/",
         "sec-fetch-dest": "empty",
@@ -68,6 +70,7 @@ export async function verifyListingUrl(
     : {
         accept:
           "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "accept-encoding": "gzip, deflate, br",
         "accept-language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
         referer: "https://www.webmotors.com.br/",
         "sec-fetch-dest": "document",
