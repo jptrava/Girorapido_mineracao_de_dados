@@ -6,6 +6,7 @@
 
 import { gotScraping } from "got-scraping";
 import { log } from "../utils/logger.js";
+import { getWorkerConnection, dropWorkerConnection, pinHttp1 } from "./proxy-connection.js";
 
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 2000;
@@ -58,6 +59,7 @@ export async function fetchWebmotorsApi<T>(
 ): Promise<T> {
   let lastError: Error | null = null;
   const hasProxyPool = !!(options.proxyUrls && options.proxyUrls.length > 0);
+  const slotKey = options.slot !== undefined ? options.slot : "main";
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     // Sticky (template com {ID}): mesma sessão em todas as tentativas. Sem template: rotaciona.
@@ -76,12 +78,24 @@ export async function fetchWebmotorsApi<T>(
       "sec-fetch-site": "same-origin",
     };
 
+    // Com proxy: túnel persistente do worker, reaproveitado entre requisições (economiza o handshake).
+    const connection = currentProxy ? getWorkerConnection(slotKey, currentProxy) : undefined;
+    if (connection) {
+      pinHttp1(url);
+    }
+
     try {
       const response = await gotScraping({
         url,
         method: "GET",
         headers,
-        proxyUrl: currentProxy || undefined,
+        ...(connection
+          ? {
+              agent: { https: connection.agent },
+              http2: false,
+              context: { sessionData: connection.sessionData },
+            }
+          : {}),
         responseType: "json",
         timeout: {
           request: 30_000,
@@ -105,9 +119,10 @@ export async function fetchWebmotorsApi<T>(
       }
 
       if (response.statusCode === 429 || response.statusCode === 403) {
+        // IP bloqueado: a próxima tentativa sai por túnel novo.
+        dropWorkerConnection(slotKey);
         // Se temos proxy sticky, rotaciona a sessão a CADA 403/429 para que a próxima tentativa use um IP novo
         if (isStickyTemplate(options.proxyUrls)) {
-          const slotKey = options.slot !== undefined ? options.slot : "main";
           const nextGen = rotateStickySession(slotKey);
           log.warn(`Worker [${slotKey}]: HTTP ${response.statusCode} recebido, rotacionando sessão proxy para geração ${nextGen}`);
         }
@@ -148,6 +163,10 @@ export async function fetchWebmotorsApi<T>(
       return response.body as T;
     } catch (error) {
       lastError = error as Error;
+      // Falha de rede/timeout: descarta o túnel, que pode ter ficado inutilizável.
+      if (!(lastError instanceof WebmotorsHttpError)) {
+        dropWorkerConnection(slotKey);
+      }
 
       // Se for erro direto de cota esgotada (HTTP 407/402), não adianta retentar 3x
       if (

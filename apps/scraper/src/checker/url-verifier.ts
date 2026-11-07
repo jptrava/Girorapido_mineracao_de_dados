@@ -9,6 +9,7 @@ import {
   rotateStickySession,
   isStickyTemplate,
 } from "../api/webmotors-client.js";
+import { getWorkerConnection, dropWorkerConnection, pinHttp1 } from "../api/proxy-connection.js";
 
 export type CheckStatus = "ACTIVE" | "SOLD" | "ERROR";
 
@@ -81,11 +82,18 @@ export async function verifyListingUrl(
       };
 
   let lastResult: CheckResult | null = null;
+  const slotKey = options.slot !== undefined ? options.slot : "main";
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const currentProxy = hasProxyPool
       ? resolveProxy(options.proxyUrls!, options.slot)
       : options.proxyUrl;
+
+    // Com proxy: túnel persistente do worker, reaproveitado entre anúncios (economiza o handshake).
+    const connection = currentProxy ? getWorkerConnection(slotKey, currentProxy) : undefined;
+    if (connection) {
+      pinHttp1(targetUrl);
+    }
 
     try {
       const response = await gotScraping({
@@ -94,7 +102,13 @@ export async function verifyListingUrl(
         followRedirect: false,
         throwHttpErrors: false,
         headers,
-        proxyUrl: currentProxy || undefined,
+        ...(connection
+          ? {
+              agent: { https: connection.agent },
+              http2: false,
+              context: { sessionData: connection.sessionData },
+            }
+          : {}),
         timeout: {
           request: timeout,
         },
@@ -157,8 +171,9 @@ export async function verifyListingUrl(
 
       // 4. Bloqueios ou erros temporários (403 / 429)
       if (statusCode === 403 || statusCode === 429) {
+        // IP bloqueado: a próxima tentativa sai por túnel novo.
+        dropWorkerConnection(slotKey);
         if (isStickyTemplate(options.proxyUrls)) {
-          const slotKey = options.slot !== undefined ? options.slot : "main";
           const nextGen = rotateStickySession(slotKey);
           log.warn(
             `Worker [${slotKey}]: HTTP ${statusCode} recebido no verificador, rotacionando sessão proxy para geração ${nextGen}`
@@ -202,8 +217,8 @@ export async function verifyListingUrl(
       };
     } catch (error) {
       const err = error as Error;
+      dropWorkerConnection(slotKey);
       if (isStickyTemplate(options.proxyUrls)) {
-        const slotKey = options.slot !== undefined ? options.slot : "main";
         rotateStickySession(slotKey);
       }
       lastResult = {
