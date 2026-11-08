@@ -1,10 +1,13 @@
 # 🚗 GiroRápido — Scraper & Verificador de Status dos Anúncios
 
-Este módulo contém as ferramentas de coleta e monitoramento de anúncios de veículos (Webmotors) do **GiroRápido**. Ele é responsável por três rotinas:
+Este módulo contém as ferramentas de coleta e monitoramento de anúncios de veículos (Webmotors e, para particulares, OLX) do **GiroRápido**. Ele é responsável por cinco rotinas:
 
 1. **Scraper de Coleta (`main.ts`)**: Coleta anúncios em massa fatiados por preço com data original de publicação (`CreatedDate`), com resiliência a 403 (fallback `publishedAt = null`) e repescagem automática ao final.
 2. **Verificador Ativo de Status (`src/checker`)**: Lê os anúncios `ACTIVE` no banco, testa se continuam no ar e publica `listing.alive` / `listing.removed` no Redis Stream.
 3. **Enriquecedor de Datas em Background (`src/enricher`)**: Consulta anúncios no PostgreSQL que ficaram com `published_at IS NULL` e realiza backfill contínuo de forma suave sem travar ou interromper coletas.
+
+4. **Busca de particulares na OLX (`src/olx/busca.ts`)**: Lê os alvos da semana (`private_targets`, top 30 modelo + ano por UF), busca cada um na OLX filtrando particular e publica `listing.observed` e `search.completed` (provider `olx`). Não varre o mercado: o custo cresce com a lista de alvos.
+5. **Verificador dos particulares (`src/olx/verifica.ts`)**: Confere pela URL os anúncios `ACTIVE` de `private_listings` (só o status, sem baixar a página) e publica `listing.alive` / `listing.removed`.
 
 Contrato do stream e regras aplicadas pelo Worker: [`docs/dados.md`](../../docs/dados.md), seções 2.4 e 2.8.
 
@@ -48,6 +51,26 @@ docker logs -f girorapido-checker
 ```bash
 docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
 ```
+
+---
+
+## 🛒 Particulares da OLX
+
+```bash
+# Busca semanal (só roda se o worker já escolheu os alvos da semana; --ignorar-semana libera teste manual)
+npm run olx:busca:dry          # lista os anúncios por alvo, sem publicar
+npm run olx:busca              # publica no Redis Stream
+# Verificação (a cada 2 dias)
+npm run olx:verifica:dry
+npm run olx:verifica
+
+# Na VPS
+./deploy.sh run-olx-busca --fg
+./deploy.sh run-olx-verifica --fg
+./deploy.sh logs-olx
+```
+
+Variáveis (`OLX_MAX_REQUISICOES`, `OLX_MAX_TENTATIVAS`, `OLX_VERIFICA_*`...) em [`.env.example`](.env.example). Regras e medições: [`docs/dados.md`](../../docs/dados.md), Parte 6. `npm test` roda os testes do parser e da checagem por status.
 
 ---
 
