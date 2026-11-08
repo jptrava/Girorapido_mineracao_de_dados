@@ -16,7 +16,11 @@
     "check:status": "tsx src/checker/index.ts",
     "check:dry": "DRY_RUN=true tsx src/checker/index.ts",
     "check:status:prod": "node dist/checker/index.js",
-    "check:dry:prod": "DRY_RUN=true node dist/checker/index.js"
+    "check:dry:prod": "DRY_RUN=true node dist/checker/index.js",
+    "olx:busca": "tsx src/olx/busca.ts",
+    "olx:busca:dry": "DRY_RUN=true tsx src/olx/busca.ts",
+    "olx:busca:prod": "node dist/olx/busca.js",
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "engines": {
     "node": ">=18.0.0"
