@@ -294,6 +294,22 @@ Substitua `/caminho/para/GiroRapido` pelo caminho real:
 0 4 * * * cd /caminho/para/GiroRapido && docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/enricher/index.js >> enricher.log 2>&1
 ```
 
+### Particulares da OLX (oportunidades de compra)
+
+> **Não ligue estes crons antes da decisão sobre os termos de uso da OLX** (a coleta depende de rotacionar IP para passar do Cloudflare). Sem eles, a aba de oportunidades fica vazia: nada é inventado.
+
+A ordem importa. O worker escolhe os alvos na segunda às 05:00 (`OLX_TARGETS_CRON`); o scraper só busca se a lista for da semana atual; o preço FIPE é calculado todo dia às 07:00 (`OLX_PRICING_CRON`).
+
+```cron
+# 4. Busca semanal de particulares na OLX (segunda 06:00, depois do worker escolher os alvos)
+0 6 * * 1 cd /caminho/para/GiroRapido && ./deploy.sh run-olx-busca --fg >> olx-busca.log 2>&1
+
+# 5. Verificar os anúncios de particular pela URL a cada 2 dias (06:00)
+0 6 */2 * * cd /caminho/para/GiroRapido && ./deploy.sh run-olx-verifica --fg >> olx-verifica.log 2>&1
+```
+
+Custo de proxy estimado: até ~0,33 GB por mês por UF (a busca semanal baixa ~1,6 MB por alvo; a verificação lê só o status). Defina as UFs em `OLX_UFS` (worker) e o teto de requisições em `OLX_MAX_REQUISICOES` (scraper).
+
 
 ---
 

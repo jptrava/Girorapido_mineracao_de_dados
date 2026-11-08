@@ -17,6 +17,9 @@
 #   ./deploy.sh logs-checker    # Acompanha os logs do verificador ao vivo
 #   ./deploy.sh run-enricher    # Inicia o enriquecedor em background
 #   ./deploy.sh logs-enricher   # Acompanha os logs do enriquecedor ao vivo
+#   ./deploy.sh run-olx-busca   # Busca semanal de particulares na OLX (background; --fg na tela)
+#   ./deploy.sh run-olx-verifica# Verifica os anúncios de particular pela URL (background; --fg na tela)
+#   ./deploy.sh logs-olx        # Logs da busca / verificação da OLX (a que estiver rodando)
 # ============================================================
 
 set -e
@@ -77,6 +80,25 @@ if [[ "$SERVICE" =~ ^(run-|log-|logs-) ]]; then
       echo "💡 Pressione Ctrl+C a qualquer momento para sair (o verificador continuará rodando)."
       echo "--------------------------------------------------"
       docker logs -f girorapido-checker
+      ;;
+    run-olx-busca|run-olx-verifica)
+      case "$SERVICE" in
+        run-olx-busca)    OLX_JOB="olx/busca.js";    OLX_NAME="girorapido-olx-busca" ;;
+        run-olx-verifica) OLX_JOB="olx/verifica.js"; OLX_NAME="girorapido-olx-verifica" ;;
+      esac
+      if [[ "$2" == "--fg" ]]; then
+        echo "🛒 Executando $OLX_JOB em primeiro plano..."
+        docker compose -f "$COMPOSE_FILE" run --rm scraper "dist/$OLX_JOB" "${@:3}"
+      else
+        echo "🛒 Iniciando $OLX_JOB em SEGUNDO PLANO..."
+        docker rm -f "$OLX_NAME" 2>/dev/null || true
+        docker compose -f "$COMPOSE_FILE" run -d --name "$OLX_NAME" scraper "dist/$OLX_JOB" "${@:2}"
+        echo ""
+        echo "✅ Iniciado. Para acompanhar: ./deploy.sh logs-olx"
+      fi
+      ;;
+    logs-olx)
+      docker logs -f "$(docker ps -a --filter name=girorapido-olx --format '{{.Names}}' | head -1)"
       ;;
     run-enricher)
       if [[ "$2" == "--fg" ]]; then

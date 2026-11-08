@@ -11,6 +11,7 @@
 | [3](#parte-3--limpeza-do-payload-webmotors) | Limpeza do payload Webmotors | Implementada (3.7) |
 | [4](#parte-4--alinhamento-e-otimização-do-backend) | Alinhamento e otimização do backend e frontend | Implementada (4.8) |
 | [5](#parte-5--brainstorming-dados-em-decisões-do-lojista) | Brainstorming: dados em decisões do lojista | Ideias para o time avaliar |
+| [6](#parte-6--oportunidades-de-compra-de-particular-olx) | Oportunidades de compra de particular (OLX + preço FIPE) | Implementada (6.8) |
 
 ---
 
@@ -1432,3 +1433,76 @@ Esforço: **P** pequeno · **M** médio · **G** grande.
 - **Amostra mínima em tudo**: nenhuma recomendação ("compre", "preço máximo", "baixe X%") com amostra abaixo do limite; mostrar o número em vez da recomendação.
 - **Sem dado inventado**: se faltar base, a tela diz "sem dados suficientes" — mesma regra do dashboard atual.
 - **Onde calcular**: estatística de mercado nova vai para o worker (read model); o backend só lê, compara ou agrega (esclarecimento da Parte 4, seção 4.2).
+
+
+---
+
+# Parte 6 — Oportunidades de compra de particular (OLX)
+
+O lojista vê anúncios de **particular** dos modelos que mais giram, ordenados pela margem bruta estimada: `preço FIPE da versão − preço do anúncio`. Regras que não mudam: particular **nunca** entra no giro (`model_market_metrics`); não guardamos nome nem telefone do anunciante (contato só pelo link); nada de dado inventado na tela; o custo de proxy cresce com a lista de alvos, nunca com o tamanho do mercado.
+
+## 6.1 Fluxo
+
+```
+worker  PrivateTargetsJob (seg 05:00) ──► private_targets (top 30 modelo + ano por UF em OLX_UFS)
+scraper olx:busca (seg 06:00) ── lê private_targets ── XADD provider=olx ──► Redis Stream ──► worker PrivateListingService ──► private_listings
+scraper olx:verifica (a cada 2 dias) ── lê private_listings ── alive / removed ──► (mesmo stream)
+worker  OpportunityPricingJob (diário 07:00) ── preço FIPE da versão ──► private_listings.reference_price
+backend GET /ranking/opportunities[/models|/cities|/brands] ── lê private_listings ⨝ private_targets
+```
+
+Tabelas separadas de `listings`: `GiroEngineJob`, `GhostDetectionJob`, o checker e o enricher só leem `listings`, então a regra "particular não entra no giro" vale por construção. O worker continua sendo o único escritor.
+
+## 6.2 Banco (V3 e V4, no backend)
+
+- `private_targets` (`state`, `normalized_model`, `vehicle_year`, `rank`, `selected_at`): substituída inteira toda semana.
+- `private_listings`: 1 linha por anúncio (`external_id` = `listId` da OLX), com versão (`vehicle_model` da OLX), motor, câmbio, UF, cidade, bairro, preço, preço antigo, km, URL, `published_at`, `first_seen_at`, `last_seen_at`, `status` (ACTIVE/REMOVED), `image_url`, `attributes` (JSONB: `hasAuction`, `isSettled`, `fuel`, `ddd`) e os campos de referência (`reference_price`, `reference_mileage`; `reference_count` não é mais usado).
+
+## 6.3 Envelope (provider `olx`)
+
+| `type` | Quem publica | Payload | Efeito |
+|---|---|---|---|
+| `listing.observed` | `olx:busca` | anúncio enxuto da busca (só `listId`, `url`, preço, `date`, 1 foto, `locationDetails` e 9 propriedades) | upsert em `private_listings` se casar com um alvo |
+| `listing.alive` / `listing.removed` | `olx:verifica` | — | `last_seen_at` / `REMOVED` |
+| `search.completed` | `olx:busca`, depois dos `observed` do alvo | `{state, normalizedModel, vehicleYear, listIds}` | apaga os anúncios do alvo que não voltaram na busca (tabela rotativa) |
+
+Busca que falha em todas as tentativas **não publica nada**: os anúncios da semana anterior ficam e o verificador continua tirando os que saem do ar.
+
+## 6.4 Worker
+
+- `OlxAdapter`: traduz o anúncio (rejeita `professionalAd = true`; km 0 vira nulo; `hasAuction`/`isSettled` só são gravados, como booleanos, quando o anúncio traz a propriedade).
+- `PrivateListingService`: acha o modelo no catálogo **só leitura** (`VehicleCatalogService.matchByVersion`: o nome do modelo abre a versão da OLX; o mais específico vence, "Onix Plus" não vira ONIX) e só guarda o que casa com um alvo da semana. Particular não cria modelo novo.
+- `PrivateTargetsJob`: top N por `ranking_score` (linha da UF, 30 dias, ano > 0, score > 0). Sem candidatos, não troca nada. Roda também 5 min após o boot se a tabela estiver vazia.
+- `OpportunityPricingJob`: `reference_price` = **preço FIPE da versão** (API pública da Parallelum, sem tabela nova; cache em memória). O nome da OLX casa com um modelo FIPE quando os dois têm o mesmo conjunto de termos (sem acento, ordem, portas e "flex") e o modelo é único na marca; o ano e o combustível escolhem o código de ano. Sem casamento certo, `reference_price` fica nulo e o anúncio **fica fora da lista** (nunca se usa média de modelo + ano). Se a FIPE cair ou der 429, a rodada para e o que não foi tratado fica como estava. `reference_mileage` = km mediana das vendas das lojas (modelo + ano + UF, 30 dias, mínimo 3 vendas), só para comparação.
+
+## 6.5 Scraper
+
+- `olx:busca` (`src/olx/busca.ts`): busca `"<marca> <modelo> <ano>"` em minúsculo com `f=p` (só particular), 1 página (50 anúncios) por alvo; só roda se a lista for da semana atual (`--ignorar-semana` libera teste manual); teto `OLX_MAX_REQUISICOES`; 403 troca de IP e tenta de novo (`OLX_MAX_TENTATIVAS`).
+- `olx:verifica`: confere a URL dos ACTIVE de alvos da semana, pulando quem a busca viu há menos de 24 h. 200 = no ar; 404/410 = removido (confirmado por 2ª requisição); 403/erro não publica nada. Lê só o status e fecha a conexão antes do corpo (~800 KB), `fetchStatusOnly` em `checker/url-verifier.ts`.
+- Os anúncios vêm no HTML, em vários `self.__next_f.push`; `parser.ts` concatena e recorta `{"ads":[...]}`. Página sem esse payload é falha, nunca "busca sem anúncios".
+
+## 6.6 API (contrato)
+
+`GET /ranking/opportunities` (JWT + assinatura ativa) aceita `region`, `city`, `brand`, `search`, `page`, `size`; com `model` e `year` juntos devolve todos os anúncios do alvo. Ordem: maior margem em R$.
+
+- Entra na lista: ACTIVE, de um alvo da semana, visto há menos de `OLX_FRESCOR_HORAS` (96), com `reference_price` e desconto ≥ `OPPORTUNITY_MIN_DISCOUNT_PERCENT` (10%). Com um modelo selecionado, sem corte de desconto.
+- `verify = true` quando o desconto passa de `OPPORTUNITY_VERIFY_DISCOUNT_PERCENT` (35%): o anúncio continua na lista, com o selo "Verifique" (pode ser golpe ou erro de digitação). Leilão e "não quitado" são só sinalizados.
+- Item: `externalId`, `normalizedModel`, `brand`, `vehicleYear`, `version`, `price`, `oldPrice`, `referencePrice` (FIPE), `marginValue`, `marginPercent`, `verify`, `mileage`, `referenceMileage`, `city`, `neighborhood`, `state`, `publishedAt`, `firstSeenAt`, `lastSeenAt`, `imageUrl`, `hasAuction`, `isSettled`, `medianDaysOnLot`, `rank`, `url`. Podem vir nulos: `oldPrice`, `mileage`, `referenceMileage`, `publishedAt`, `imageUrl`, `hasAuction`, `isSettled`, `medianDaysOnLot`.
+- Resposta: `content`, `page`, `size`, `totalElements`, `totalPages`, `covered` (`false` = a UF não tem alvos, diferente de "sem oportunidade agora").
+- `GET /ranking/opportunities/models?region=&city=`: top 30 da semana com `opportunityCount`, `bestMargin`, `medianDaysOnLot` e `noReference` (tem anúncios, mas nenhum com preço FIPE).
+
+## 6.7 Medições (08/11/2026, busca real em SP, 227 anúncios de particular)
+
+- A margem sobre a FIPE é comparável à margem sobre a saída das lojas: a mediana do preço das lojas em relação à FIPE é 100% (vendidos e ativos do Polo 2025 em SP); nas faixas abaixo de R$ 100 mil as lojas vendem de 3% a 7% acima, então a margem dessas faixas fica um pouco subestimada.
+- O `vehicle_model` da OLX **não** está no padrão FIPE: casamento por termos com a FIPE, em anúncios com referência única: Polo 2025 92%, HB20 2021 100%, Corolla 2020 56%, Onix 2022 32%, Gol 2017 0%. Onde há diferença de nome de acabamento (ex.: "Onix Hatch Premier" × "ONIX HATCH 1.0 12V TB"), o anúncio fica sem referência.
+- O `date` do anúncio da OLX é a publicação; o último bump vem em `lastBumpAgeSecs` (em todos os 24 anúncios com bump, o bump é mais recente que `date`).
+- Bairro vem em `locationDetails.neighbourhood`.
+- Custo de uma busca: ~1,6 MB por página (a OLX não comprime o HTML).
+
+## 6.8 Limites conhecidos e riscos
+
+- Cobertura do preço FIPE é parcial e varia por modelo (6.7); melhorar o casamento é tarefa à parte.
+- A busca traz só a página 1 (50 anúncios) por alvo; o Polo 2025 em SP tem 129 anúncios de particular.
+- Termos de uso da OLX: a coleta depende de rotacionar IP para passar do Cloudflare; decisão de negócio/jurídica antes de ligar os crons em produção.
+- Foto: a OLX responde 403 quando a imagem é pedida com `Referer` de outro site; a tela mostra o ícone quando a foto falha.
+- Loja anunciando como particular: `professionalAd` e `f=p` filtram o que a OLX identifica; o resto o lojista avalia (selo "Verifique", leilão e "não quitado" ajudam).
