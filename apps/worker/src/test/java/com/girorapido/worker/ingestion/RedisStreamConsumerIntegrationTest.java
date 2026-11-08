@@ -81,16 +81,16 @@ class RedisStreamConsumerIntegrationTest extends PostgresTestSupport {
     @DisplayName("provedor sem adapter: vai para a DLQ com o motivo, e sai do stream")
     void unknownProvider_goesToDlq() {
         publish(Map.of(
-                "schemaVersion", "1", "provider", "olx", "type", "listing.observed",
-                "externalId", "OLX-1", "observedAt", "2026-10-06T13:00:00Z", "payload", "{}"));
+                "schemaVersion", "1", "provider", "icarros", "type", "listing.observed",
+                "externalId", "ICARROS-1", "observedAt", "2026-10-06T13:00:00Z", "payload", "{}"));
 
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
                 assertThat(redis.opsForStream().size(DLQ)).isEqualTo(1));
 
         List<MapRecord<String, Object, Object>> dlq = redis.opsForStream().range(DLQ, org.springframework.data.domain.Range.unbounded());
         assertThat(dlq.get(0).getValue())
-                .containsEntry("externalId", "OLX-1")
-                .containsEntry("error", "Provedor sem adapter: olx")
+                .containsEntry("externalId", "ICARROS-1")
+                .containsEntry("error", "Provedor sem adapter: icarros")
                 .containsKeys("failedAt", "originalId");
         assertThat(redis.opsForStream().size(STREAM)).isZero();
     }

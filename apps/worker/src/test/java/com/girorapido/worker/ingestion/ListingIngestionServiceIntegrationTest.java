@@ -185,7 +185,7 @@ class ListingIngestionServiceIntegrationTest extends PostgresTestSupport {
     @Test
     @DisplayName("provedor sem adapter ou tipo desconhecido: IllegalArgumentException (DLQ)")
     void invalidEnvelope_throws() {
-        StreamEnvelope unknownProvider = new StreamEnvelope(1, "olx", StreamEnvelope.OBSERVED, ID, T1, "{}");
+        StreamEnvelope unknownProvider = new StreamEnvelope(1, "icarros", StreamEnvelope.OBSERVED, ID, T1, "{}");
         StreamEnvelope unknownType = new StreamEnvelope(1, "webmotors", "listing.qualquer", ID, T1, null);
 
         assertThatThrownBy(() -> service.process(unknownProvider)).isInstanceOf(IllegalArgumentException.class);
