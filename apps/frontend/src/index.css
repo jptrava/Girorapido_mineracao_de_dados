@@ -2797,10 +2797,6 @@ a:hover {
   background: #c95555;
 }
 
-.matrix-panel__caption {
-  color: var(--text-tertiary);
-}
-
 /* ── Responsive ───────────────────────────────────────────── */
 @media (max-width: 900px) {
   .auth-swap {

@@ -39,7 +39,6 @@ describe('RankingTable', () => {
         page={0}
         totalPages={1}
         onPageChange={vi.fn()}
-        currentPeriod="LAST_7_DAYS"
       />
     );
     return { onSelectRow };

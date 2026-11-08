@@ -1,9 +1,6 @@
 import { useRef, useEffect } from 'react';
-import type { RankingItem, RankingRowKey, PeriodType, RankingFilters, SortColumn, SortDirection } from '../types';
-import {
-  PERIOD_LABELS,
-  DEFAULT_RANKING_FILTERS,
-} from '../types';
+import type { RankingItem, RankingRowKey, RankingFilters, SortColumn, SortDirection } from '../types';
+import { DEFAULT_RANKING_FILTERS } from '../types';
 import Pagination from './Pagination';
 import FilterToolbar from './FilterToolbar';
 import {
@@ -29,8 +26,6 @@ interface RankingTableProps {
   page: number;
   totalPages: number;
   onPageChange: (page: number) => void;
-  totalElements?: number;
-  currentPeriod?: PeriodType;
   brands?: string[];
   /** Nível "Por modelo": o filtro de ano não se aplica. */
   yearFilterDisabled?: boolean;
@@ -86,8 +81,6 @@ export default function RankingTable({
   page,
   totalPages,
   onPageChange,
-  totalElements,
-  currentPeriod,
   brands = [],
   yearFilterDisabled = false,
   isExpanded = false,
@@ -141,11 +134,6 @@ export default function RankingTable({
         <div className="table-card__title-row">
           <div>
             <h2 className="table-card__title">Lista de Veículos</h2>
-            <p className="table-card__subtitle">
-              {items.length} {items.length === 1 ? 'linha exibida' : 'linhas exibidas'}
-              {currentPeriod && ` · ${PERIOD_LABELS[currentPeriod]}`}
-              {totalElements ? ` de ${totalElements} no total` : ''}
-            </p>
           </div>
 
           {onToggleExpand && (

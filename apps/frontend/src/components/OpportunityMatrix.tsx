@@ -467,10 +467,6 @@ export default function OpportunityMatrix({
             Acima de 30 dias (lenta)
           </span>
         </div>
-
-        <div className="matrix-panel__caption">
-          Médias: {avgDays} dias · {formatBRL(avgPrice)}
-        </div>
       </div>
     </section>
   );

@@ -324,8 +324,6 @@ export default function Dashboard() {
                         page={page}
                         totalPages={totalPages}
                         onPageChange={handlePageChange}
-                        totalElements={totalElements}
-                        currentPeriod={period}
                         brands={availableBrands}
                         yearFilterDisabled={level === 'model'}
                         isExpanded={expandedView === 'table'}
