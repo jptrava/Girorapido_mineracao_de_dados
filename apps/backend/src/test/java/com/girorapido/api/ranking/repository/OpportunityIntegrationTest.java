@@ -78,6 +78,11 @@ class OpportunityIntegrationTest {
 
         assertThat(top.marginValue()).isEqualByComparingTo("40000");
         assertThat(top.marginPercent()).isEqualByComparingTo("40.0");
+        assertThat(top.verify()).isTrue(); // 40% acima do limite de 35%: pode ser golpe ou erro de digitação
+
+        OpportunityItemResponse second = service.getOpportunities(filters(null, null, null), 0, 20).content().get(1);
+        assertThat(second.marginPercent()).isEqualByComparingTo("30.0");
+        assertThat(second.verify()).isFalse();
         assertThat(top.neighborhood()).isEqualTo("Centro");
     }
 

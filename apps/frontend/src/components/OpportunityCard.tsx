@@ -71,8 +71,16 @@ export default function OpportunityCard({ item, onSelect }: OpportunityCardProps
         )}
         {onSelect && item.version && <p className="opportunity-card__version">{item.version}</p>}
 
-        {(item.hasAuction === true || item.isSettled === false) && (
+        {(item.verify || item.hasAuction === true || item.isSettled === false) && (
           <div className="opportunity-card__tags">
+            {item.verify && (
+              <span
+                className="opportunity-card__tag opportunity-card__tag--warning"
+                title="Desconto muito acima do normal: pode ser golpe ou erro de digitação"
+              >
+                Verifique
+              </span>
+            )}
             {item.hasAuction === true && (
               <span className="opportunity-card__tag opportunity-card__tag--danger">Leilão</span>
             )}

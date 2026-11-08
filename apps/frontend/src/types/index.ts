@@ -59,6 +59,8 @@ export interface OpportunityItem extends RankingRowKey {
   referencePrice: number;
   marginValue: number;
   marginPercent: number;
+  /** Desconto acima do limite de sanidade: pode ser golpe ou erro de digitação. */
+  verify: boolean;
   mileage: number | null;
   referenceMileage: number | null;
   city: string | null;

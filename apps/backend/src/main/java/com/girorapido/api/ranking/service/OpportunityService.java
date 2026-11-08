@@ -36,16 +36,19 @@ public class OpportunityService {
     private final PrivateListingRepository repository;
     private final ModelMarketMetricRepository metricRepository;
     private final BigDecimal minDiscountPercent;
+    private final BigDecimal verifyDiscountPercent;
     private final Duration maxAge;
 
     public OpportunityService(
             PrivateListingRepository repository,
             ModelMarketMetricRepository metricRepository,
             @Value("${app.opportunities.min-discount-percent:10}") BigDecimal minDiscountPercent,
+            @Value("${app.opportunities.verify-discount-percent:35}") BigDecimal verifyDiscountPercent,
             @Value("${app.opportunities.freshness-hours:96}") long freshnessHours) {
         this.repository = repository;
         this.metricRepository = metricRepository;
         this.minDiscountPercent = minDiscountPercent;
+        this.verifyDiscountPercent = verifyDiscountPercent;
         this.maxAge = Duration.ofHours(freshnessHours);
     }
 
@@ -180,7 +183,7 @@ public class OpportunityService {
         return new OpportunityItemResponse(
                 l.getExternalId(), l.getNormalizedModel(), l.getBrand(), l.getVehicleYear(), l.getVersion(),
                 l.getPrice(), l.getOldPrice(), l.getReferencePrice(),
-                margin, discount.setScale(1, RoundingMode.HALF_UP),
+                margin, discount.setScale(1, RoundingMode.HALF_UP), discount.compareTo(verifyDiscountPercent) > 0,
                 l.getMileage(), l.getReferenceMileage(),
                 l.getCity(), l.getNeighborhood(), l.getState(),
                 l.getPublishedAt(), l.getFirstSeenAt(), l.getLastSeenAt(),

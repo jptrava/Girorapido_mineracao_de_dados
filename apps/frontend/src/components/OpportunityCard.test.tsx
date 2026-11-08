@@ -15,6 +15,7 @@ const item: OpportunityItem = {
   referencePrice: 73315,
   marginValue: 18715,
   marginPercent: 25.5,
+  verify: false,
   mileage: 51000,
   referenceMileage: 38000,
   city: 'Itapevi',
@@ -49,6 +50,14 @@ describe('OpportunityCard', () => {
     expect(screen.getByText('51 mil km · grupo: 38 mil')).toBeTruthy();
     expect(screen.getByText('No ar há 5 dias · verificado há 6 h')).toBeTruthy();
     expect(screen.getByText('Vende em ~12 dias · #3 em SP')).toBeTruthy();
+  });
+
+  it('selo "Verifique" só aparece quando o desconto passa do limite de sanidade', () => {
+    const { rerender } = render(<OpportunityCard item={item} onSelect={vi.fn()} />);
+    expect(screen.queryByText('Verifique')).toBeNull();
+
+    rerender(<OpportunityCard item={{ ...item, marginPercent: 87.4, verify: true }} onSelect={vi.fn()} />);
+    expect(screen.getByText('Verifique')).toBeTruthy();
   });
 
   it('só mostra selos quando o dado existe', () => {
