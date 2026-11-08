@@ -13,7 +13,7 @@ interface OpportunityModelListProps {
 
 function offersText(model: OpportunityModel): string {
   if (model.opportunityCount === 0) {
-    return model.lowReference ? 'Poucas vendas de referência' : 'Sem oferta com desconto';
+    return model.noReference ? 'Sem preço FIPE para os anúncios' : 'Sem oferta com desconto';
   }
   const offers = model.opportunityCount === 1 ? '1 oferta' : `${model.opportunityCount} ofertas`;
   return model.bestMargin === null ? offers : `${offers} · até +${formatBRL(model.bestMargin)}`;

@@ -57,7 +57,6 @@ export interface OpportunityItem extends RankingRowKey {
   price: number;
   oldPrice: number | null;
   referencePrice: number;
-  referenceCount: number;
   marginValue: number;
   marginPercent: number;
   mileage: number | null;
@@ -92,8 +91,8 @@ export interface OpportunityModel extends RankingRowKey {
   medianDaysOnLot: number | null;
   opportunityCount: number;
   bestMargin: number | null;
-  /** Sem oportunidade só porque o grupo tem poucas vendas de referência. */
-  lowReference: boolean;
+  /** Tem anúncios, mas nenhum com preço FIPE de referência. */
+  noReference: boolean;
 }
 
 export const opportunityModelKey = (m: RankingRowKey): string => `${m.normalizedModel}|${m.vehicleYear}`;

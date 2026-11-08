@@ -13,7 +13,6 @@ const item: OpportunityItem = {
   price: 54600,
   oldPrice: 57500,
   referencePrice: 73315,
-  referenceCount: 12,
   marginValue: 18715,
   marginPercent: 25.5,
   mileage: 51000,
@@ -46,6 +45,7 @@ describe('OpportunityCard', () => {
   it('mostra margem, km do grupo, tempo no ar e giro', () => {
     render(<OpportunityCard item={item} onSelect={vi.fn()} />);
     expect(screen.getByText(/18\.715/)).toBeTruthy();
+    expect(screen.getByText(/Preço FIPE.*73\.315/)).toBeTruthy();
     expect(screen.getByText('51 mil km · grupo: 38 mil')).toBeTruthy();
     expect(screen.getByText('No ar há 5 dias · verificado há 6 h')).toBeTruthy();
     expect(screen.getByText('Vende em ~12 dias · #3 em SP')).toBeTruthy();

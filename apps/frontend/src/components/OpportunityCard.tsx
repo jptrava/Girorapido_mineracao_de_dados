@@ -108,7 +108,7 @@ export default function OpportunityCard({ item, onSelect }: OpportunityCardProps
         </div>
 
         <p className="opportunity-card__context">
-          Referência {formatBRL(item.referencePrice)} · {item.referenceCount} vendas
+          Preço FIPE {formatBRL(item.referencePrice)}
         </p>
         {onSelect && (item.medianDaysOnLot !== null || item.rank !== null) && (
           <p className="opportunity-card__context">
