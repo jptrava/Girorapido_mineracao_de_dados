@@ -8,6 +8,7 @@ const AuthPage = lazy(() => import('./pages/AuthPage'));
 const CheckoutSuccessPage = lazy(() => import('./pages/CheckoutSuccessPage'));
 const SubscriptionPage = lazy(() => import('./pages/SubscriptionPage'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Oportunidades = lazy(() => import('./pages/Oportunidades'));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = getToken();
@@ -43,6 +44,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <Dashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/oportunidades"
+            element={
+              <ProtectedRoute>
+                <Oportunidades />
               </ProtectedRoute>
             }
           />

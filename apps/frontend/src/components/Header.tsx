@@ -1,6 +1,12 @@
 import { useState } from 'react';
+import { NavLink } from 'react-router-dom';
 import { createPortalSession, logout } from '../services/api';
 import BrandMark from './BrandMark';
+
+const NAV_ITEMS = [
+  { to: '/dashboard', label: 'Ranking' },
+  { to: '/oportunidades', label: 'Oportunidades' },
+];
 
 export default function Header() {
   const [portalFailed, setPortalFailed] = useState(false);
@@ -21,8 +27,26 @@ export default function Header() {
           <BrandMark size={32} />
           <span className="header__brand-name">GiroRápido</span>
         </div>
-        <span className="header__badge">Painel do Lojista</span>
       </div>
+
+      <nav className="segmented-control header__nav" aria-label="Navegação principal">
+        {NAV_ITEMS.map(({ to, label }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              `segmented-control__item ${isActive ? 'segmented-control__item--active' : ''}`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                {isActive && <span className="segmented-control__pill" />}
+                <span className="segmented-control__label">{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
 
       <div className="header__actions">
         <div className="header__status" title="Base de dados do mercado automotivo">

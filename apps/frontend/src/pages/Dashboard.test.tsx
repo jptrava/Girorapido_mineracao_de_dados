@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   logout: vi.fn(),
 }));
 vi.mock('../services/api', () => api);
+vi.mock('../components/Header', () => ({ default: () => null }));
 
 import Dashboard from './Dashboard';
 
