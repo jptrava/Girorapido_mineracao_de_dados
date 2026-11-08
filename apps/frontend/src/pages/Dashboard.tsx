@@ -348,6 +348,7 @@ export default function Dashboard() {
             period={period}
             row={selectedRow}
             onClose={() => setSelectedRow(null)}
+            showOpportunities
           />
         )}
       </AnimatePresence>

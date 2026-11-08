@@ -47,6 +47,63 @@ export interface RankingResponse {
   totalPages: number;
 }
 
+/* ── Oportunidades de particular ──────────────────────────── */
+
+/** Anúncio de particular com a margem estimada. Campos nulos = o dado não existe. */
+export interface OpportunityItem extends RankingRowKey {
+  externalId: string;
+  brand: string;
+  version: string | null;
+  price: number;
+  oldPrice: number | null;
+  referencePrice: number;
+  referenceCount: number;
+  marginValue: number;
+  marginPercent: number;
+  mileage: number | null;
+  referenceMileage: number | null;
+  city: string | null;
+  neighborhood: string | null;
+  state: string;
+  publishedAt: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  imageUrl: string | null;
+  hasAuction: boolean | null;
+  isSettled: boolean | null;
+  medianDaysOnLot: number | null;
+  rank: number | null;
+  url: string;
+}
+
+export interface OpportunityResponse {
+  content: OpportunityItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  /** false = a coleta de particular ainda não cobre a UF. */
+  covered: boolean;
+}
+
+/** Alvo do top 30 da semana com as oportunidades dele. */
+export interface OpportunityModel extends RankingRowKey {
+  rank: number;
+  medianDaysOnLot: number | null;
+  opportunityCount: number;
+  bestMargin: number | null;
+  /** Sem oportunidade só porque o grupo tem poucas vendas de referência. */
+  lowReference: boolean;
+}
+
+export const opportunityModelKey = (m: RankingRowKey): string => `${m.normalizedModel}|${m.vehicleYear}`;
+
+export interface OpportunityFilters {
+  city: string;
+  brand: string;
+  search: string;
+}
+
 /* ── Overview Types ───────────────────────────────────────── */
 
 /** Ponto da matriz: só linhas com venda e preço no período. */

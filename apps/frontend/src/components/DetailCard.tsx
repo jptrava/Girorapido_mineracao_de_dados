@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
+import { Link } from 'react-router-dom';
 import type { PeriodType, RankingDetail, RankingRowKey } from '../types';
-import { getRankingDetail } from '../services/api';
+import { getOpportunityModels, getRankingDetail } from '../services/api';
 import { rowLabel } from '../utils/matrixUtils';
 import MetricCards from './MetricCards';
 
@@ -12,6 +13,8 @@ interface DetailModalProps {
   period: PeriodType;
   row: RankingRowKey;
   onClose: () => void;
+  /** Mostra o atalho para as oportunidades de particular do modelo (só no Ranking). */
+  showOpportunities?: boolean;
 }
 
 function formatCurrency(value: number | null | undefined): string {
@@ -55,7 +58,8 @@ function formatDays(value: number | null | undefined): string {
   return value == null ? '—' : `${Math.round(value)} dias`;
 }
 
-export default function DetailModal({ region, city, period, row, onClose }: DetailModalProps) {
+export default function DetailModal({ region, city, period, row, onClose, showOpportunities = false }: DetailModalProps) {
+  const [opportunityCount, setOpportunityCount] = useState(0);
   const [detail, setDetail] = useState<RankingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -72,6 +76,23 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
       setLoading(false);
     }
   }, [region, row, city, period]);
+
+  // Só modelo + ano do top 30 tem oportunidades; se a consulta falhar, o atalho não aparece.
+  useEffect(() => {
+    if (!showOpportunities || !row.vehicleYear) return;
+    let isCurrent = true;
+    getOpportunityModels(region)
+      .then((models) => {
+        const target = models.find(
+          (m) => m.normalizedModel === row.normalizedModel && m.vehicleYear === row.vehicleYear
+        );
+        if (isCurrent) setOpportunityCount(target?.opportunityCount ?? 0);
+      })
+      .catch(() => { if (isCurrent) setOpportunityCount(0); });
+    return () => {
+      isCurrent = false;
+    };
+  }, [showOpportunities, region, row]);
 
   useEffect(() => {
     void fetchDetail();
@@ -160,6 +181,19 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
           {!loading && !error && detail && (
             <>
               <MetricCards detail={detail} />
+
+              {opportunityCount > 0 && (
+                <Link
+                  className="btn btn--primary btn--sm modal__opportunity-link"
+                  to={`/oportunidades?${new URLSearchParams({
+                    uf: region,
+                    modelo: row.normalizedModel,
+                    ano: String(row.vehicleYear),
+                  })}`}
+                >
+                  Ver {opportunityCount === 1 ? '1 oportunidade' : `${opportunityCount} oportunidades`} de particular
+                </Link>
+              )}
 
               {detail.otherYears.length > 0 && (
                 <>

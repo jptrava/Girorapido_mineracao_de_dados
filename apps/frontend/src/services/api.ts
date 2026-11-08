@@ -10,6 +10,9 @@ import type {
   RankingLevel,
   PeriodType,
   RankingFilters,
+  OpportunityFilters,
+  OpportunityModel,
+  OpportunityResponse,
 } from '../types';
 
 /* ── Constants ────────────────────────────────────────────── */
@@ -197,6 +200,43 @@ export async function getRanking(
   const { data } = await api.get<RankingResponse>('/ranking', {
     params: { region, period, level, page, size, ...toRankingParams(filters) },
   });
+  return data;
+}
+
+/* ── Oportunidades de particular ──────────────────────────── */
+
+export async function getOpportunities(
+  region: string,
+  page: number,
+  size: number,
+  filters: OpportunityFilters,
+  target?: RankingRowKey
+): Promise<OpportunityResponse> {
+  // Com modelo selecionado, marca e busca só afetam a coluna do top 30.
+  const optional = target
+    ? { city: filters.city, model: target.normalizedModel, year: target.vehicleYear }
+    : { city: filters.city, brand: filters.brand, search: filters.search.trim() };
+  const { data } = await api.get<OpportunityResponse>('/ranking/opportunities', {
+    params: { region, page, size, ...Object.fromEntries(Object.entries(optional).filter(([, v]) => v !== '')) },
+  });
+  return data;
+}
+
+/** Top 30 da semana na UF, com quantidade de ofertas e melhor margem de cada modelo. */
+export async function getOpportunityModels(region: string, city: string = ''): Promise<OpportunityModel[]> {
+  const { data } = await api.get<OpportunityModel[]>('/ranking/opportunities/models', {
+    params: city ? { region, city } : { region },
+  });
+  return data;
+}
+
+export async function getOpportunityCities(region: string): Promise<string[]> {
+  const { data } = await api.get<string[]>('/ranking/opportunities/cities', { params: { region } });
+  return data;
+}
+
+export async function getOpportunityBrands(region: string): Promise<string[]> {
+  const { data } = await api.get<string[]>('/ranking/opportunities/brands', { params: { region } });
   return data;
 }
 
