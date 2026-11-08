@@ -3,6 +3,7 @@
 // ============================================================
 
 import { gotScraping } from "got-scraping";
+import type { IncomingHttpHeaders } from "node:http";
 import { log } from "../utils/logger.js";
 import {
   resolveProxy,
@@ -12,6 +13,37 @@ import {
 import { getWorkerConnection, dropWorkerConnection, pinHttp1 } from "../api/proxy-connection.js";
 
 export type CheckStatus = "ACTIVE" | "SOLD" | "ERROR";
+
+/**
+ * Lê só o status e os headers e fecha a conexão antes do corpo. A página de anúncio da OLX tem ~800 KB sem
+ * compressão e o "removido" vem pelo status (410), então baixar o corpo seria pagar proxy à toa.
+ */
+export function fetchStatusOnly(
+  options: Parameters<typeof gotScraping.stream>[0]
+): Promise<{ statusCode: number; headers: IncomingHttpHeaders }> {
+  return new Promise((resolve, reject) => {
+    const stream = gotScraping.stream(options);
+    let answered = false;
+    stream.on("response", (response: { statusCode: number; headers: IncomingHttpHeaders }) => {
+      answered = true;
+      resolve({ statusCode: response.statusCode, headers: response.headers });
+      stream.destroy();
+    });
+    // destroy() dispara erro depois da resposta: só importa se veio antes dela.
+    stream.on("error", (error: Error) => {
+      if (!answered) reject(error);
+    });
+  });
+}
+
+/** Anúncio da OLX (particulares): a checagem é a própria página, lida só até o status. */
+const isOlxUrl = (url: string): boolean => {
+  try {
+    return new URL(url).hostname.endsWith("olx.com.br");
+  } catch {
+    return false;
+  }
+};
 
 export interface CheckResult {
   status: CheckStatus;
@@ -73,7 +105,7 @@ export async function verifyListingUrl(
           "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
         "accept-encoding": "gzip, deflate, br",
         "accept-language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
-        referer: "https://www.webmotors.com.br/",
+        referer: isOlxUrl(url) ? "https://www.olx.com.br/" : "https://www.webmotors.com.br/",
         "sec-fetch-dest": "document",
         "sec-fetch-mode": "navigate",
         "sec-fetch-site": "same-origin",
@@ -96,9 +128,9 @@ export async function verifyListingUrl(
     }
 
     try {
-      const response = await gotScraping({
+      const requestOptions = {
         url: targetUrl,
-        method: "GET",
+        method: "GET" as const,
         followRedirect: false,
         throwHttpErrors: false,
         headers,
@@ -115,7 +147,10 @@ export async function verifyListingUrl(
         retry: {
           limit: 0,
         },
-      });
+      };
+      const response = isOlxUrl(url)
+        ? await fetchStatusOnly(requestOptions)
+        : await gotScraping(requestOptions);
 
       const statusCode = response.statusCode;
 

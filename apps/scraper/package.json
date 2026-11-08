@@ -20,7 +20,10 @@
     "olx:busca": "tsx src/olx/busca.ts",
     "olx:busca:dry": "DRY_RUN=true tsx src/olx/busca.ts",
     "olx:busca:prod": "node dist/olx/busca.js",
-    "test": "tsx --test \"src/**/*.test.ts\""
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "olx:verifica": "tsx src/olx/verifica.ts",
+    "olx:verifica:dry": "DRY_RUN=true tsx src/olx/verifica.ts",
+    "olx:verifica:prod": "node dist/olx/verifica.js"
   },
   "engines": {
     "node": ">=18.0.0"
