@@ -66,6 +66,7 @@ export const PREVIEW_ROWS = [
   { segment: 'Hatch 1.0 flex', days: 12, price: 64900, status: 'fast' },
   { segment: 'SUV compacto turbo', days: 17, price: 118500, status: 'fast' },
   { segment: 'Sedã médio automático', days: 24, price: 97300, status: 'normal' },
+  { segment: 'Hatch premium automático', days: 19, price: 89900, status: 'normal' },
   { segment: 'Picape média diesel', days: 31, price: 189900, status: 'slow' },
   { segment: 'Minivan 7 lugares', days: 46, price: 79900, status: 'slow' },
 ] as const;

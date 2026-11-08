@@ -1,0 +1,25 @@
+
+
+Sou estudante de Analise e Desenvolvimento de Sistemas e venho construindo minha trajetoria em tecnologia com foco em desenvolvimento full-stack, automacao e integracao de sistemas. O que mais me motiva e trabalhar em produtos que melhorem a experiencia das pessoas na pratica, com software confiavel, bem estruturado e capaz de dar suporte a operacoes reais. Por isso, vejo a Cinemark como uma empresa interessante para contribuir, por unir tecnologia, operacao e experiencia do cliente em um ambiente onde qualidade e consistencia fazem diferenca.
+
+Ao longo da minha formacao e experiencia, trabalhei com Node.js, Laravel, Spring Boot, n8n, REST APIs, PostgreSQL, MySQL, MongoDB, Redis, Docker, Git, React, React Native, TypeScript e Supabase. Com isso, desenvolvi uma visao de generalista, com facilidade para transitar entre front-end, back-end, modelagem de dados e fluxos de automacao. Gosto de entender o sistema como um todo, nao apenas uma parte isolada, porque acredito que isso ajuda a tomar decisoes tecnicas melhores e a entregar solucoes mais uteis.
+
+Um dos projetos que melhor representa meu perfil foi um sistema academico de compras, construido com Node.js, Express e React. Nele, implementei rotas de API, regras de negocio e integracao com banco de dados, alem de desenvolver telas de cadastro, listagem e acompanhamento. Esse trabalho me ensinou a conectar necessidades do negocio com implementacao tecnica, pensar em casos de borda desde cedo e manter a organizacao do sistema conforme ele cresce.
+
+Tambem desenvolvi o App Block AI, um aplicativo de produtividade feito com React Native, TypeScript e Supabase. Nesse projeto, atuei com autenticacao, recuperacao de conta, gerenciamento de tarefas, calendario e historico, arquitetura modular de front-end, estado global, assinaturas, controle de acesso premium e funcionalidades com apoio de IA, incluindo moderacao e fluxo de consentimento. Essa experiencia reforcou minha capacidade de atuar em diferentes camadas do produto e me mostrou a importancia de construir features usaveis, claras e estaveis.
+
+Fora do desenvolvimento de produto, tenho experiencia com automacao e integracoes usando n8n. Ja criei fluxos que conectam APIs internas e externas, tratam autenticacao, monitoram execucoes e lidam com falhas de forma resiliente. Tambem participei de melhorias de confiabilidade em arquitetura orientada a eventos, incluindo integracoes entre SAP e WinAir. Na parte de infraestrutura, trabalhei com Hetzner Cloud, incluindo configuracao de subnets privadas, firewalls, backups e decisoes voltadas a resiliencia. Essas experiencias me ensinaram a ser pratico: escolher solucoes simples, mas robustas, observaveis e faceis de manter.
+
+O que eu posso oferecer a Cinemark e uma postura de mao na massa, com facilidade para transformar requisitos ainda vagos em software funcional. Posso contribuir com interfaces em React e TypeScript, APIs, automacoes, servicos de back-end, integracao entre sistemas e tambem com melhorias em fluxos internos e processos operacionais. Tenho facilidade para aprender rapido, gosto de colaborar com outras pessoas e levo a serio a qualidade do que entrego. Tambem valorizo feedback e responsabilidade, porque sei que software bom precisa ser util hoje e sustentavel no longo prazo.
+
+Tenho interesse em ambientes onde experiencia do usuario, operacao e execucao caminham juntas. Acredito que meu perfil, que combina desenvolvimento full-stack, integracoes, automacao e curiosidade por IA, pode ajudar a Cinemark em iniciativas que exijam rapidez, confiabilidade e visao pratica.
+
+FOCO PROFISSIONAL
+
+Estou direcionando minha carreira para o desenvolvimento backend robusto e escalavel, com Java como foco principal. Quero aprofundar meus conhecimentos em arquitetura de sistemas, boas praticas de design, seguranca em aplicacoes corporativas e patterns que priorizem confiabilidade e performance. Independente da linguagem, meu interesse esta em construir solucoes que sejam nao apenas funcionais, mas estaveis, faceis de manter e preparadas para crescimento. Tenho particular interesse em trabalhar com Docker para containerizacao e AWS para infraestrutura em cloud, entendendo deployment, escalabilidade e observabilidade como pilares essenciais. Meu objetivo e evoluir para um perfil capaz de arquitetar e entregar sistemas que exijam confiabilidade absoluta em producao, onde a qualidade tecnica e a robustez sao nao-negociaveis.
+
+Em resumo, trago adaptabilidade, disciplina tecnica e vontade de assumir responsabilidade. Ainda estou no inicio da minha carreira, mas ja construo uma base solida em desenvolvimento de software e em sistemas que precisam funcionar de forma consistente. Gostaria de contribuir com essa energia para a Cinemark e continuar evoluindo junto com a equipe.
+
+Atenciosamente,
+
+Leonardo de Oliveira
