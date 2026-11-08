@@ -15,9 +15,11 @@
 -- 5. Casos-limite (ghost, não classificado, sem ano, sem cidade)
 -- 6. Exemplos detalhados (consulta de detalhe)
 -- 7. Histórico de preço
+-- 8. Cálculo das métricas do ranking
+-- 9. Oportunidades de particular (private_targets, private_listings)
 
 -- 1. LIMPEZA
-TRUNCATE TABLE listings, model_market_metrics, vehicle_models, users RESTART IDENTITY CASCADE;
+TRUNCATE TABLE listings, model_market_metrics, vehicle_models, users, private_listings, private_targets RESTART IDENTITY CASCADE;
 
 
 -- 2. USUÁRIOS DE TESTE (Senha: admin1234)
@@ -387,4 +389,74 @@ SELECT normalized_model, vehicle_year, state, city, period_days, brand,
   FROM agg
  WHERE NOT (is_state_row = 0 AND city IS NULL)
    AND (active_count > 0 OR sold_count > 0);
+
+
+-- 9. OPORTUNIDADES DE PARTICULAR (fictícias, só para desenvolvimento local)
+--    Alvos = top 30 de cada UF. Cada alvo tem 3 anúncios com desconto variado (4% a 41%):
+--    abaixo de 10% não entra na lista.
+--    Casos-limite: poucas vendas no grupo, campos nulos, removido, sem verificação recente, modelo fora dos alvos.
+INSERT INTO private_targets (state, normalized_model, vehicle_year, rank, selected_at)
+SELECT state, normalized_model, vehicle_year, posicao, now()
+  FROM (
+    SELECT state, normalized_model, vehicle_year,
+           row_number() OVER (PARTITION BY state ORDER BY ranking_score DESC, normalized_model, vehicle_year) AS posicao
+      FROM model_market_metrics
+     WHERE city = '' AND period_days = 30 AND vehicle_year > 0 AND median_price_sold IS NOT NULL
+  ) ranqueados
+ WHERE posicao <= 30;
+
+INSERT INTO private_listings (
+    id, external_id, brand, normalized_model, vehicle_year, version, engine, transmission,
+    state, city, neighborhood, price, old_price, mileage, original_url,
+    published_at, first_seen_at, last_seen_at, status, removed_at,
+    reference_price, reference_count, reference_mileage, attributes)
+WITH anuncios AS (
+    SELECT t.state, t.normalized_model, t.vehicle_year, t.rank, n,
+           m.brand, m.median_price_sold, m.sold_count,
+           (4 + (t.rank * 7 + n * 11) % 38)::numeric AS desconto,
+           c.cidades[1 + (t.rank + n) % 3] AS cidade,
+           (ARRAY['Centro', 'Jardim Paulista', 'Vila Nova', 'Jardim das Flores', 'Parque Industrial'])
+               [1 + (t.rank * n) % 5] AS bairro
+      FROM private_targets t
+      JOIN model_market_metrics m
+        ON m.normalized_model = t.normalized_model AND m.vehicle_year = t.vehicle_year
+       AND m.state = t.state AND m.city = '' AND m.period_days = 30
+      JOIN (VALUES
+            ('SP', ARRAY['São Paulo', 'Campinas', 'Itapevi']),
+            ('RJ', ARRAY['Rio de Janeiro', 'Niterói', 'Duque de Caxias']),
+            ('MG', ARRAY['Belo Horizonte', 'Contagem', 'Uberlândia']),
+            ('BA', ARRAY['Salvador', 'Feira de Santana', 'Camaçari']),
+            ('CE', ARRAY['Fortaleza', 'Caucaia', 'Sobral'])
+           ) AS c(uf, cidades) ON c.uf = t.state
+     CROSS JOIN generate_series(1, 5) AS n
+     WHERE n <= 3 OR t.rank <= 2  -- 4º anúncio = removido; 5º = sem verificação recente
+)
+SELECT gen_random_uuid(),
+       'seed-' || state || '-' || rank || '-' || n,
+       brand, normalized_model, vehicle_year,
+       initcap(substr(normalized_model, strpos(normalized_model, ' ') + 1)) || ' 1.0 Flex 12V 5P',
+       '1.0',
+       CASE WHEN n = 1 THEN 'Manual' WHEN n = 2 THEN 'Automático' END,  -- a OLX nem sempre informa o câmbio
+       state, cidade, bairro,
+       round(median_price_sold * (1 - desconto / 100), 2),
+       CASE WHEN n = 2 THEN round(median_price_sold * (1 - desconto / 100) * 1.05, 2) END,
+       CASE WHEN n = 3 AND rank % 5 = 0 THEN NULL ELSE 30000 + rank * 1700 + n * 4100 END,
+       'https://www.olx.com.br/seed/' || lower(state) || '-' || rank || '-' || n,
+       CASE WHEN rank % 7 <> 0 THEN now() - make_interval(days => n + rank % 6 + 1) END,
+       now() - make_interval(days => n + rank % 6 + 10),
+       CASE WHEN n = 5 THEN now() - INTERVAL '8 days' ELSE now() - make_interval(hours => rank % 20) END,
+       CASE WHEN n = 4 THEN 'REMOVED' ELSE 'ACTIVE' END,
+       CASE WHEN n = 4 THEN now() - INTERVAL '1 hour' END,
+       median_price_sold,
+       CASE WHEN rank % 9 = 0 THEN 3 ELSE GREATEST(sold_count, 5) END,
+       CASE WHEN rank % 8 = 0 THEN NULL ELSE 28000 + rank * 1500 END,
+       jsonb_build_object('color', 'Branco', 'hasAuction', rank % 11 = 0, 'isSettled', rank % 4 <> 0)
+  FROM anuncios;
+
+-- Modelo fora dos alvos: não pode aparecer na lista.
+INSERT INTO private_listings (
+    id, external_id, brand, normalized_model, vehicle_year, state, city, price, original_url,
+    first_seen_at, last_seen_at, reference_price, reference_count)
+VALUES (gen_random_uuid(), 'seed-fora-dos-alvos', 'FIAT', 'FIAT UNO', 2015, 'SP', 'São Paulo', 20000.00,
+        'https://www.olx.com.br/seed/fora-dos-alvos', now() - INTERVAL '2 days', now(), 35000.00, 8);
 
