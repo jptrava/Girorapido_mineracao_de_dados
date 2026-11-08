@@ -1,0 +1,2054 @@
+{
+ "ads": [
+  {
+   "subject": "Chevrolet Onix Plus LT 1.0 12V TB Flex Mec. 4P 2022",
+   "priceValue": "R$ 55.990",
+   "oldPrice": null,
+   "professionalAd": false,
+   "listId": 1551153447,
+   "lastBumpAgeSecs": "0",
+   "categoryName": "Carros, vans e utilitários",
+   "fixedOnTop": true,
+   "isFavorited": false,
+   "hasRealEstateHighlight": false,
+   "priceReductionBadge": false,
+   "view360": {
+    "url": null
+   },
+   "images": [
+    {
+     "original": "https://img.olx.com.br/images/42/426663346602109.jpg",
+     "originalWebp": "https://img.olx.com.br/images/42/426663346602109.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/44/444639461578432.jpg",
+     "originalWebp": "https://img.olx.com.br/images/44/444639461578432.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/46/466683344057384.jpg",
+     "originalWebp": "https://img.olx.com.br/images/46/466683344057384.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/48/482677704721988.jpg",
+     "originalWebp": "https://img.olx.com.br/images/48/482677704721988.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/50/505653701922166.jpg",
+     "originalWebp": "https://img.olx.com.br/images/50/505653701922166.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/51/512633588970359.jpg",
+     "originalWebp": "https://img.olx.com.br/images/51/512633588970359.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/52/528639226977617.jpg",
+     "originalWebp": "https://img.olx.com.br/images/52/528639226977617.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/54/545605464979019.jpg",
+     "originalWebp": "https://img.olx.com.br/images/54/545605464979019.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/55/555685345618741.jpg",
+     "originalWebp": "https://img.olx.com.br/images/55/555685345618741.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/57/575662342466851.jpg",
+     "originalWebp": "https://img.olx.com.br/images/57/575662342466851.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/58/588693221026113.jpg",
+     "originalWebp": "https://img.olx.com.br/images/58/588693221026113.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/58/586677346381374.jpg",
+     "originalWebp": "https://img.olx.com.br/images/58/586677346381374.webp"
+    }
+   ],
+   "videoCount": 0,
+   "location": "Bauru, Jardim Terra Branca",
+   "properties": [
+    {
+     "name": "category",
+     "value": "Carros, vans e utilitários",
+     "label": "Categoria"
+    },
+    {
+     "name": "vehicle_model",
+     "value": "Onix Plus LT 1.0 12V TB Flex Mec. 4P",
+     "label": "Modelo"
+    },
+    {
+     "name": "vehicle_brand",
+     "value": "Chevrolet",
+     "label": "Marca"
+    },
+    {
+     "name": "cartype",
+     "value": "Sedã",
+     "label": "Tipo de veículo"
+    },
+    {
+     "name": "regdate",
+     "value": "2022",
+     "label": "Ano"
+    },
+    {
+     "name": "mileage",
+     "value": "107000",
+     "label": "Quilometragem"
+    },
+    {
+     "name": "motorpower",
+     "value": "1.0",
+     "label": "Potência do motor"
+    },
+    {
+     "name": "fuel",
+     "value": "Flex",
+     "label": "Combustível"
+    },
+    {
+     "name": "gearbox",
+     "value": "Manual",
+     "label": "Câmbio"
+    },
+    {
+     "name": "car_steering",
+     "value": "Elétrica",
+     "label": "Direção"
+    },
+    {
+     "name": "carcolor",
+     "value": "Branco",
+     "label": "Cor"
+    },
+    {
+     "name": "doors",
+     "value": "4 portas",
+     "label": "Portas"
+    },
+    {
+     "name": "owner",
+     "value": "Não",
+     "label": "Único dono"
+    },
+    {
+     "name": "financial",
+     "value": "IPVA Pago, De leilão",
+     "label": "Estado financeiro"
+    },
+    {
+     "name": "car_features",
+     "value": "Air bag, Ar condicionado, Alarme, Computador de bordo, Conexão USB, Controle automático de velocidade, Interface bluetooth, Rodas de liga leve, Som, Trava elétrica, Vidro elétrico, Volante multifuncional",
+     "label": "Opcionais"
+    },
+    {
+     "name": "owner_manual",
+     "value": "Não",
+     "label": "Com manual"
+    },
+    {
+     "name": "extra_key",
+     "value": "Não",
+     "label": "Chave reserva"
+    },
+    {
+     "name": "dealership_review",
+     "value": "Não",
+     "label": "Revisões feitas em concessionária"
+    },
+    {
+     "name": "warranty",
+     "value": "Não",
+     "label": "Com garantia"
+    },
+    {
+     "name": "has_gnv_kit",
+     "value": "Não",
+     "label": "Possui Kit GNV"
+    },
+    {
+     "name": "has_auction",
+     "value": "Sim",
+     "label": "De leilão"
+    },
+    {
+     "name": "has_paid_ipva",
+     "value": "Sim",
+     "label": "IPVA pago"
+    },
+    {
+     "name": "has_with_fine",
+     "value": "Não",
+     "label": "Com multas"
+    },
+    {
+     "name": "has_hydraulic_steering",
+     "value": "Não",
+     "label": "Direção hidráulica"
+    },
+    {
+     "name": "is_settled",
+     "value": "Sim",
+     "label": "Quitado"
+    },
+    {
+     "name": "is_funded",
+     "value": "Não",
+     "label": "Financiado"
+    },
+    {
+     "name": "indexed_financial_status",
+     "value": "Quitado",
+     "label": "Status financeiro"
+    },
+    {
+     "name": "documentation_and_regularization",
+     "value": "IPVA Pago, De leilão",
+     "label": "Documentação e regularização"
+    },
+    {
+     "name": "conservation_and_warranty",
+     "value": "0",
+     "label": "Conservação e garantia"
+    },
+    {
+     "name": "indexed_car_steering",
+     "value": "Elétrica",
+     "label": "Tipo de direção"
+    },
+    {
+     "name": "on_autos_fair",
+     "value": "Não",
+     "label": "No Festival de Carros/Feirão de Autos"
+    }
+   ],
+   "searchCategoryLevelZero": 2000,
+   "searchCategoryLevelOne": 2020,
+   "olxPay": {
+    "enabled": false,
+    "dynamicBadgeProps": [],
+    "transactionalBadges": [],
+    "installments": [],
+    "transactionalSellerRating": null,
+    "transactionalSellerName": "Newton Carlos",
+    "transactionalBuyerRating": null
+   },
+   "zapDetails": null,
+   "matchingAds": null,
+   "olxDelivery": {
+    "enabled": false
+   },
+   "vehicleTags": [
+    "vehiclehistory"
+   ],
+   "carSpecificData": {
+    "hasAutosInspectionReport": false
+   },
+   "locationDetails": {
+    "municipality": "Bauru",
+    "ddd": "14",
+    "neighbourhood": "Jardim Terra Branca",
+    "uf": "SP"
+   },
+   "price": "R$ 55.990",
+   "userGoogleReviewsVisible": false,
+   "userGoogleRating": null,
+   "isFeatured": true,
+   "listingCategoryId": "2020",
+   "isChatEnabled": true,
+   "url": "https://sp.olx.com.br/regiao-de-bauru-e-marilia/autos-e-pecas/carros-vans-e-utilitarios/chevrolet-onix-plus-lt-1-0-12v-tb-flex-mec-4p-2022-1551153447",
+   "date": 1794093158,
+   "imageCount": 12,
+   "category": "Carros, vans e utilitários",
+   "position": 0,
+   "isOnline": false,
+   "olxPayBadgeEnabled": false,
+   "olxDeliveryBadgeEnabled": false,
+   "installments": false,
+   "vehicleReportEnabled": true,
+   "vehicleHasInspectionReport": false,
+   "vehiclePills": [
+    {
+     "label": "Carro de leilão"
+    },
+    {
+     "label": "IPVA pago"
+    }
+   ]
+  },
+  {
+   "subject": "Chevrolet Onix Sedan Plus Premier 1.0 12V TB Flex Aut. 4P 2022",
+   "priceValue": "R$ 74.000",
+   "oldPrice": null,
+   "professionalAd": false,
+   "listId": 1550514449,
+   "lastBumpAgeSecs": "13528",
+   "categoryName": "Carros, vans e utilitários",
+   "fixedOnTop": false,
+   "isFavorited": false,
+   "hasRealEstateHighlight": false,
+   "priceReductionBadge": false,
+   "view360": {
+    "url": null
+   },
+   "images": [
+    {
+     "original": "https://img.olx.com.br/images/80/806645703670011.jpg",
+     "originalWebp": "https://img.olx.com.br/images/80/806645703670011.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/80/808632580820894.jpg",
+     "originalWebp": "https://img.olx.com.br/images/80/808632580820894.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/80/803604587042601.jpg",
+     "originalWebp": "https://img.olx.com.br/images/80/803604587042601.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/14/149671947014666.jpg",
+     "originalWebp": "https://img.olx.com.br/images/14/149671947014666.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/80/801658703620479.jpg",
+     "originalWebp": "https://img.olx.com.br/images/80/801658703620479.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/80/801652822292754.jpg",
+     "originalWebp": "https://img.olx.com.br/images/80/801652822292754.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/80/809659462945615.jpg",
+     "originalWebp": "https://img.olx.com.br/images/80/809659462945615.webp"
+    }
+   ],
+   "videoCount": 0,
+   "location": "Lorena, Vila Hepacare",
+   "properties": [
+    {
+     "name": "category",
+     "value": "Carros, vans e utilitários",
+     "label": "Categoria"
+    },
+    {
+     "name": "vehicle_model",
+     "value": "Onix Sedan Plus Premier 1.0 12V TB Flex Aut. 4P",
+     "label": "Modelo"
+    },
+    {
+     "name": "vehicle_brand",
+     "value": "Chevrolet",
+     "label": "Marca"
+    },
+    {
+     "name": "cartype",
+     "value": "Sedã",
+     "label": "Tipo de veículo"
+    },
+    {
+     "name": "regdate",
+     "value": "2022",
+     "label": "Ano"
+    },
+    {
+     "name": "mileage",
+     "value": "150000",
+     "label": "Quilometragem"
+    },
+    {
+     "name": "motorpower",
+     "value": "1.0",
+     "label": "Potência do motor"
+    },
+    {
+     "name": "fuel",
+     "value": "Flex",
+     "label": "Combustível"
+    },
+    {
+     "name": "gearbox",
+     "value": "Automático",
+     "label": "Câmbio"
+    },
+    {
+     "name": "car_steering",
+     "value": "Elétrica",
+     "label": "Direção"
+    },
+    {
+     "name": "carcolor",
+     "value": "Prata",
+     "label": "Cor"
+    },
+    {
+     "name": "doors",
+     "value": "4 portas",
+     "label": "Portas"
+    },
+    {
+     "name": "end_tag",
+     "value": "5",
+     "label": "Final de placa"
+    },
+    {
+     "name": "owner",
+     "value": "Sim",
+     "label": "Único dono"
+    },
+    {
+     "name": "exchange",
+     "value": "Não",
+     "label": "Aceita trocas"
+    },
+    {
+     "name": "financial",
+     "value": "IPVA Pago",
+     "label": "Estado financeiro"
+    },
+    {
+     "name": "car_features",
+     "value": "Air bag, Ar condicionado, Alarme, Câmera de ré, Computador de bordo, Conexão USB, Controle automático de velocidade, Rodas de liga leve, Sensor de ré, Trava elétrica, Vidro elétrico, Volante multifuncional",
+     "label": "Opcionais"
+    },
+    {
+     "name": "gnv_kit",
+     "value": "Não",
+     "label": "Kit GNV"
+    },
+    {
+     "name": "owner_manual",
+     "value": "Sim",
+     "label": "Com manual"
+    },
+    {
+     "name": "extra_key",
+     "value": "Sim",
+     "label": "Chave reserva"
+    },
+    {
+     "name": "dealership_review",
+     "value": "Sim",
+     "label": "Revisões feitas em concessionária"
+    },
+    {
+     "name": "warranty",
+     "value": "Não",
+     "label": "Com garantia"
+    },
+    {
+     "name": "has_gnv_kit",
+     "value": "Não",
+     "label": "Possui Kit GNV"
+    },
+    {
+     "name": "has_auction",
+     "value": "Não",
+     "label": "De leilão"
+    },
+    {
+     "name": "has_paid_ipva",
+     "value": "Sim",
+     "label": "IPVA pago"
+    },
+    {
+     "name": "has_with_fine",
+     "value": "Não",
+     "label": "Com multas"
+    },
+    {
+     "name": "has_hydraulic_steering",
+     "value": "Não",
+     "label": "Direção hidráulica"
+    },
+    {
+     "name": "is_settled",
+     "value": "Sim",
+     "label": "Quitado"
+    },
+    {
+     "name": "is_funded",
+     "value": "Não",
+     "label": "Financiado"
+    },
+    {
+     "name": "indexed_financial_status",
+     "value": "Quitado",
+     "label": "Status financeiro"
+    },
+    {
+     "name": "documentation_and_regularization",
+     "value": "IPVA Pago",
+     "label": "Documentação e regularização"
+    },
+    {
+     "name": "conservation_and_warranty",
+     "value": "Único dono, Com manual, Chave reserva",
+     "label": "Conservação e garantia"
+    },
+    {
+     "name": "indexed_car_steering",
+     "value": "Elétrica",
+     "label": "Tipo de direção"
+    },
+    {
+     "name": "on_autos_fair",
+     "value": "Não",
+     "label": "No Festival de Carros/Feirão de Autos"
+    }
+   ],
+   "searchCategoryLevelZero": 2000,
+   "searchCategoryLevelOne": 2020,
+   "olxPay": {
+    "enabled": false,
+    "dynamicBadgeProps": [],
+    "transactionalBadges": [],
+    "installments": [],
+    "transactionalSellerRating": 5,
+    "transactionalSellerName": "Mariana Rangel",
+    "transactionalBuyerRating": null
+   },
+   "zapDetails": null,
+   "matchingAds": null,
+   "olxDelivery": {
+    "enabled": false
+   },
+   "vehicleTags": [
+    "vehiclehistory"
+   ],
+   "carSpecificData": {
+    "hasAutosInspectionReport": false
+   },
+   "locationDetails": {
+    "municipality": "Lorena",
+    "ddd": "12",
+    "neighbourhood": "Vila Hepacare",
+    "uf": "SP"
+   },
+   "price": "R$ 74.000",
+   "userGoogleReviewsVisible": false,
+   "userGoogleRating": null,
+   "isFeatured": true,
+   "listingCategoryId": "2020",
+   "isChatEnabled": true,
+   "url": "https://sp.olx.com.br/vale-do-paraiba-e-litoral-norte/autos-e-pecas/carros-vans-e-utilitarios/chevrolet-onix-sedan-plus-premier-1-0-12v-tb-flex-aut-4p-2022-1550514449",
+   "date": 1794154114,
+   "imageCount": 7,
+   "category": "Carros, vans e utilitários",
+   "position": 1,
+   "isOnline": false,
+   "olxPayBadgeEnabled": false,
+   "olxDeliveryBadgeEnabled": false,
+   "installments": false,
+   "vehicleReportEnabled": true,
+   "vehicleHasInspectionReport": false,
+   "vehiclePills": [
+    {
+     "label": "IPVA pago"
+    },
+    {
+     "label": "Não aceita troca"
+    },
+    {
+     "label": "Único dono"
+    }
+   ]
+  },
+  {
+   "subject": "Chevrolet Onix Hatch LTZ 1.0 12V TB Flex Aut. 5P 2022",
+   "priceValue": "R$ 70.500",
+   "oldPrice": null,
+   "professionalAd": false,
+   "listId": 1551248033,
+   "lastBumpAgeSecs": "0",
+   "categoryName": "Carros, vans e utilitários",
+   "fixedOnTop": false,
+   "isFavorited": false,
+   "hasRealEstateHighlight": false,
+   "priceReductionBadge": false,
+   "view360": {
+    "url": null
+   },
+   "images": [
+    {
+     "original": "https://img.olx.com.br/images/40/404661223849336.jpg",
+     "originalWebp": "https://img.olx.com.br/images/40/404661223849336.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/42/428610820142197.jpg",
+     "originalWebp": "https://img.olx.com.br/images/42/428610820142197.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/44/445629821637922.jpg",
+     "originalWebp": "https://img.olx.com.br/images/44/445629821637922.webp"
+    }
+   ],
+   "videoCount": 0,
+   "location": "Itapetininga, Jardim Santa Inêz",
+   "properties": [
+    {
+     "name": "category",
+     "value": "Carros, vans e utilitários",
+     "label": "Categoria"
+    },
+    {
+     "name": "vehicle_model",
+     "value": "Onix Hatch LTZ 1.0 12V TB Flex Aut. 5P",
+     "label": "Modelo"
+    },
+    {
+     "name": "vehicle_brand",
+     "value": "Chevrolet",
+     "label": "Marca"
+    },
+    {
+     "name": "cartype",
+     "value": "Hatch",
+     "label": "Tipo de veículo"
+    },
+    {
+     "name": "regdate",
+     "value": "2022",
+     "label": "Ano"
+    },
+    {
+     "name": "mileage",
+     "value": "53000",
+     "label": "Quilometragem"
+    },
+    {
+     "name": "motorpower",
+     "value": "1.0",
+     "label": "Potência do motor"
+    },
+    {
+     "name": "fuel",
+     "value": "Flex",
+     "label": "Combustível"
+    },
+    {
+     "name": "gearbox",
+     "value": "Automático",
+     "label": "Câmbio"
+    },
+    {
+     "name": "car_steering",
+     "value": "Elétrica",
+     "label": "Direção"
+    },
+    {
+     "name": "carcolor",
+     "value": "Branco",
+     "label": "Cor"
+    },
+    {
+     "name": "doors",
+     "value": "4 portas",
+     "label": "Portas"
+    },
+    {
+     "name": "owner",
+     "value": "Não",
+     "label": "Único dono"
+    },
+    {
+     "name": "car_features",
+     "value": "Air bag, Ar condicionado, Alarme, Câmera de ré, Computador de bordo, Conexão USB, Controle automático de velocidade, Rodas de liga leve, Sensor de ré, Trava elétrica, Vidro elétrico, Volante multifuncional",
+     "label": "Opcionais"
+    },
+    {
+     "name": "owner_manual",
+     "value": "Não",
+     "label": "Com manual"
+    },
+    {
+     "name": "extra_key",
+     "value": "Sim",
+     "label": "Chave reserva"
+    },
+    {
+     "name": "dealership_review",
+     "value": "Não",
+     "label": "Revisões feitas em concessionária"
+    },
+    {
+     "name": "warranty",
+     "value": "Sim",
+     "label": "Com garantia"
+    },
+    {
+     "name": "has_gnv_kit",
+     "value": "Não",
+     "label": "Possui Kit GNV"
+    },
+    {
+     "name": "has_auction",
+     "value": "Não",
+     "label": "De leilão"
+    },
+    {
+     "name": "has_paid_ipva",
+     "value": "Não",
+     "label": "IPVA pago"
+    },
+    {
+     "name": "has_with_fine",
+     "value": "Não",
+     "label": "Com multas"
+    },
+    {
+     "name": "has_hydraulic_steering",
+     "value": "Não",
+     "label": "Direção hidráulica"
+    },
+    {
+     "name": "is_settled",
+     "value": "Sim",
+     "label": "Quitado"
+    },
+    {
+     "name": "is_funded",
+     "value": "Não",
+     "label": "Financiado"
+    },
+    {
+     "name": "indexed_financial_status",
+     "value": "Quitado",
+     "label": "Status financeiro"
+    },
+    {
+     "name": "documentation_and_regularization",
+     "value": "0",
+     "label": "Documentação e regularização"
+    },
+    {
+     "name": "conservation_and_warranty",
+     "value": "Chave reserva, Com garantia",
+     "label": "Conservação e garantia"
+    },
+    {
+     "name": "indexed_car_steering",
+     "value": "Elétrica",
+     "label": "Tipo de direção"
+    },
+    {
+     "name": "on_autos_fair",
+     "value": "Não",
+     "label": "No Festival de Carros/Feirão de Autos"
+    }
+   ],
+   "searchCategoryLevelZero": 2000,
+   "searchCategoryLevelOne": 2020,
+   "olxPay": {
+    "enabled": false,
+    "dynamicBadgeProps": [],
+    "transactionalBadges": [],
+    "installments": [],
+    "transactionalSellerRating": null,
+    "transactionalSellerName": "Daniele",
+    "transactionalBuyerRating": null
+   },
+   "zapDetails": null,
+   "matchingAds": null,
+   "olxDelivery": {
+    "enabled": false
+   },
+   "vehicleTags": [],
+   "carSpecificData": {
+    "hasAutosInspectionReport": false
+   },
+   "locationDetails": {
+    "municipality": "Itapetininga",
+    "ddd": "15",
+    "neighbourhood": "Jardim Santa Inêz",
+    "uf": "SP"
+   },
+   "price": "R$ 70.500",
+   "userGoogleReviewsVisible": false,
+   "userGoogleRating": null,
+   "isFeatured": false,
+   "listingCategoryId": "2020",
+   "isChatEnabled": true,
+   "url": "https://sp.olx.com.br/regiao-de-sorocaba/autos-e-pecas/carros-vans-e-utilitarios/chevrolet-onix-hatch-ltz-1-0-12v-tb-flex-aut-5p-2022-1551248033",
+   "date": 1794152397,
+   "imageCount": 3,
+   "category": "Carros, vans e utilitários",
+   "position": 2,
+   "isOnline": false,
+   "olxPayBadgeEnabled": false,
+   "olxDeliveryBadgeEnabled": false,
+   "installments": false,
+   "vehicleReportEnabled": false,
+   "vehicleHasInspectionReport": false,
+   "vehiclePills": []
+  },
+  {
+   "subject": "Chevrolet Onix Hatch 1.0 12V TB Flex Aut. 4P 2022",
+   "priceValue": "R$ 61.000",
+   "oldPrice": null,
+   "professionalAd": false,
+   "listId": 1551109470,
+   "lastBumpAgeSecs": "0",
+   "categoryName": "Carros, vans e utilitários",
+   "fixedOnTop": false,
+   "isFavorited": false,
+   "hasRealEstateHighlight": false,
+   "priceReductionBadge": false,
+   "view360": {
+    "url": null
+   },
+   "images": [
+    {
+     "original": "https://img.olx.com.br/images/76/766640827119673.jpg",
+     "originalWebp": "https://img.olx.com.br/images/76/766640827119673.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/83/836663582382106.jpg",
+     "originalWebp": "https://img.olx.com.br/images/83/836663582382106.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/88/888657823721450.jpg",
+     "originalWebp": "https://img.olx.com.br/images/88/888657823721450.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/90/909605227066518.jpg",
+     "originalWebp": "https://img.olx.com.br/images/90/909605227066518.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/93/932682229239289.jpg",
+     "originalWebp": "https://img.olx.com.br/images/93/932682229239289.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/96/966618467371122.jpg",
+     "originalWebp": "https://img.olx.com.br/images/96/966618467371122.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/98/988604707492063.jpg",
+     "originalWebp": "https://img.olx.com.br/images/98/988604707492063.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/11/110665227766265.jpg",
+     "originalWebp": "https://img.olx.com.br/images/11/110665227766265.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/14/142646585071888.jpg",
+     "originalWebp": "https://img.olx.com.br/images/14/142646585071888.webp"
+    }
+   ],
+   "videoCount": 0,
+   "location": "Jacareí, Parque Califórnia",
+   "properties": [
+    {
+     "name": "category",
+     "value": "Carros, vans e utilitários",
+     "label": "Categoria"
+    },
+    {
+     "name": "vehicle_model",
+     "value": "Onix Hatch 1.0 12V TB Flex Aut. 4P",
+     "label": "Modelo"
+    },
+    {
+     "name": "vehicle_brand",
+     "value": "Chevrolet",
+     "label": "Marca"
+    },
+    {
+     "name": "cartype",
+     "value": "Hatch",
+     "label": "Tipo de veículo"
+    },
+    {
+     "name": "regdate",
+     "value": "2022",
+     "label": "Ano"
+    },
+    {
+     "name": "mileage",
+     "value": "45911",
+     "label": "Quilometragem"
+    },
+    {
+     "name": "motorpower",
+     "value": "1.0",
+     "label": "Potência do motor"
+    },
+    {
+     "name": "fuel",
+     "value": "Flex",
+     "label": "Combustível"
+    },
+    {
+     "name": "gearbox",
+     "value": "Automático",
+     "label": "Câmbio"
+    },
+    {
+     "name": "car_steering",
+     "value": "Elétrica",
+     "label": "Direção"
+    },
+    {
+     "name": "carcolor",
+     "value": "Cinza",
+     "label": "Cor"
+    },
+    {
+     "name": "doors",
+     "value": "4 portas",
+     "label": "Portas"
+    },
+    {
+     "name": "owner",
+     "value": "Sim",
+     "label": "Único dono"
+    },
+    {
+     "name": "financial",
+     "value": "IPVA Pago",
+     "label": "Estado financeiro"
+    },
+    {
+     "name": "car_features",
+     "value": "Air bag, Ar condicionado, Alarme, Computador de bordo, Conexão USB, Sensor de ré, Som, Trava elétrica, Vidro elétrico, Volante multifuncional",
+     "label": "Opcionais"
+    },
+    {
+     "name": "owner_manual",
+     "value": "Sim",
+     "label": "Com manual"
+    },
+    {
+     "name": "extra_key",
+     "value": "Sim",
+     "label": "Chave reserva"
+    },
+    {
+     "name": "dealership_review",
+     "value": "Sim",
+     "label": "Revisões feitas em concessionária"
+    },
+    {
+     "name": "warranty",
+     "value": "Sim",
+     "label": "Com garantia"
+    },
+    {
+     "name": "on_autos_fair",
+     "value": "Não",
+     "label": "No Festival de Carros/Feirão de Autos"
+    }
+   ],
+   "searchCategoryLevelZero": 2000,
+   "searchCategoryLevelOne": 2020,
+   "olxPay": {
+    "enabled": false,
+    "dynamicBadgeProps": [],
+    "transactionalBadges": [],
+    "installments": [],
+    "transactionalSellerRating": null,
+    "transactionalSellerName": "Leonardo Bispo",
+    "transactionalBuyerRating": null
+   },
+   "zapDetails": null,
+   "matchingAds": null,
+   "olxDelivery": {
+    "enabled": false
+   },
+   "vehicleTags": [],
+   "carSpecificData": {
+    "hasAutosInspectionReport": false
+   },
+   "locationDetails": {
+    "municipality": "Jacareí",
+    "ddd": "12",
+    "neighbourhood": "Parque Califórnia",
+    "uf": "SP"
+   },
+   "price": "R$ 61.000",
+   "userGoogleReviewsVisible": false,
+   "userGoogleRating": null,
+   "isFeatured": false,
+   "listingCategoryId": "2020",
+   "isChatEnabled": true,
+   "url": "https://sp.olx.com.br/vale-do-paraiba-e-litoral-norte/autos-e-pecas/carros-vans-e-utilitarios/chevrolet-onix-hatch-1-0-12v-tb-flex-aut-4p-2022-1551109470",
+   "date": 1794076892,
+   "imageCount": 9,
+   "category": "Carros, vans e utilitários",
+   "position": 3,
+   "isOnline": false,
+   "olxPayBadgeEnabled": false,
+   "olxDeliveryBadgeEnabled": false,
+   "installments": false,
+   "vehicleReportEnabled": false,
+   "vehicleHasInspectionReport": false,
+   "vehiclePills": [
+    {
+     "label": "IPVA pago"
+    },
+    {
+     "label": "Único dono"
+    }
+   ]
+  },
+  {
+   "subject": "Chevrolet Onix Hatch Premier 1.0 12V TB Flex Aut. 4P 2022",
+   "priceValue": "R$ 70.000",
+   "oldPrice": "R$ 71.000",
+   "professionalAd": false,
+   "listId": 1547625048,
+   "lastBumpAgeSecs": "96312",
+   "categoryName": "Carros, vans e utilitários",
+   "fixedOnTop": false,
+   "isFavorited": false,
+   "hasRealEstateHighlight": false,
+   "priceReductionBadge": false,
+   "view360": {
+    "url": null
+   },
+   "images": [
+    {
+     "original": "https://img.olx.com.br/images/15/152666451375571.jpg",
+     "originalWebp": "https://img.olx.com.br/images/15/152666451375571.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/31/318664814301873.jpg",
+     "originalWebp": "https://img.olx.com.br/images/31/318664814301873.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/32/323611339010213.jpg",
+     "originalWebp": "https://img.olx.com.br/images/32/323611339010213.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/32/324635930305105.jpg",
+     "originalWebp": "https://img.olx.com.br/images/32/324635930305105.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/31/318664456025668.jpg",
+     "originalWebp": "https://img.olx.com.br/images/31/318664456025668.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/32/324654455602536.jpg",
+     "originalWebp": "https://img.olx.com.br/images/32/324654455602536.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/32/320654218112043.jpg",
+     "originalWebp": "https://img.olx.com.br/images/32/320654218112043.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/31/318616455650468.jpg",
+     "originalWebp": "https://img.olx.com.br/images/31/318616455650468.webp"
+    }
+   ],
+   "videoCount": 0,
+   "location": "São Caetano do Sul, Cerâmica",
+   "properties": [
+    {
+     "name": "category",
+     "value": "Carros, vans e utilitários",
+     "label": "Categoria"
+    },
+    {
+     "name": "vehicle_model",
+     "value": "Onix Hatch Premier 1.0 12V TB Flex Aut. 4P",
+     "label": "Modelo"
+    },
+    {
+     "name": "vehicle_brand",
+     "value": "Chevrolet",
+     "label": "Marca"
+    },
+    {
+     "name": "cartype",
+     "value": "Hatch",
+     "label": "Tipo de veículo"
+    },
+    {
+     "name": "regdate",
+     "value": "2022",
+     "label": "Ano"
+    },
+    {
+     "name": "mileage",
+     "value": "68000",
+     "label": "Quilometragem"
+    },
+    {
+     "name": "motorpower",
+     "value": "1.0",
+     "label": "Potência do motor"
+    },
+    {
+     "name": "fuel",
+     "value": "Flex",
+     "label": "Combustível"
+    },
+    {
+     "name": "gearbox",
+     "value": "Automático",
+     "label": "Câmbio"
+    },
+    {
+     "name": "car_steering",
+     "value": "Elétrica",
+     "label": "Direção"
+    },
+    {
+     "name": "carcolor",
+     "value": "Preto",
+     "label": "Cor"
+    },
+    {
+     "name": "doors",
+     "value": "4 portas",
+     "label": "Portas"
+    },
+    {
+     "name": "end_tag",
+     "value": "7",
+     "label": "Final de placa"
+    },
+    {
+     "name": "owner",
+     "value": "Não",
+     "label": "Único dono"
+    },
+    {
+     "name": "exchange",
+     "value": "Não",
+     "label": "Aceita trocas"
+    },
+    {
+     "name": "car_features",
+     "value": "Air bag, Ar condicionado, Alarme, Bancos de couro, Câmera de ré, Computador de bordo, Conexão USB, Controle automático de velocidade, Interface bluetooth, Navegador GPS, Rodas de liga leve, Sensor de ré, Som, Vidro elétrico, Volante multifuncional",
+     "label": "Opcionais"
+    },
+    {
+     "name": "gnv_kit",
+     "value": "Não",
+     "label": "Kit GNV"
+    },
+    {
+     "name": "owner_manual",
+     "value": "Sim",
+     "label": "Com manual"
+    },
+    {
+     "name": "extra_key",
+     "value": "Sim",
+     "label": "Chave reserva"
+    },
+    {
+     "name": "dealership_review",
+     "value": "Sim",
+     "label": "Revisões feitas em concessionária"
+    },
+    {
+     "name": "warranty",
+     "value": "Não",
+     "label": "Com garantia"
+    },
+    {
+     "name": "has_gnv_kit",
+     "value": "Não",
+     "label": "Possui Kit GNV"
+    },
+    {
+     "name": "has_auction",
+     "value": "Não",
+     "label": "De leilão"
+    },
+    {
+     "name": "has_paid_ipva",
+     "value": "Sim",
+     "label": "IPVA pago"
+    },
+    {
+     "name": "has_with_fine",
+     "value": "Não",
+     "label": "Com multas"
+    },
+    {
+     "name": "has_hydraulic_steering",
+     "value": "Não",
+     "label": "Direção hidráulica"
+    },
+    {
+     "name": "is_settled",
+     "value": "Sim",
+     "label": "Quitado"
+    },
+    {
+     "name": "is_funded",
+     "value": "Não",
+     "label": "Financiado"
+    },
+    {
+     "name": "indexed_financial_status",
+     "value": "Quitado",
+     "label": "Status financeiro"
+    },
+    {
+     "name": "documentation_and_regularization",
+     "value": "IPVA Pago",
+     "label": "Documentação e regularização"
+    },
+    {
+     "name": "conservation_and_warranty",
+     "value": "Com manual, Chave reserva",
+     "label": "Conservação e garantia"
+    },
+    {
+     "name": "indexed_car_steering",
+     "value": "Elétrica",
+     "label": "Tipo de direção"
+    },
+    {
+     "name": "on_autos_fair",
+     "value": "Não",
+     "label": "No Festival de Carros/Feirão de Autos"
+    }
+   ],
+   "searchCategoryLevelZero": 2000,
+   "searchCategoryLevelOne": 2020,
+   "olxPay": {
+    "enabled": false,
+    "dynamicBadgeProps": [],
+    "transactionalBadges": [],
+    "installments": [],
+    "transactionalSellerRating": null,
+    "transactionalSellerName": "Cleber",
+    "transactionalBuyerRating": null
+   },
+   "zapDetails": null,
+   "matchingAds": null,
+   "olxDelivery": {
+    "enabled": false
+   },
+   "vehicleTags": [
+    "vehiclehistory"
+   ],
+   "carSpecificData": {
+    "hasAutosInspectionReport": false
+   },
+   "locationDetails": {
+    "municipality": "São Caetano do Sul",
+    "ddd": "11",
+    "neighbourhood": "Cerâmica",
+    "uf": "SP"
+   },
+   "price": "R$ 70.000",
+   "userGoogleReviewsVisible": false,
+   "userGoogleRating": null,
+   "isFeatured": true,
+   "listingCategoryId": "2020",
+   "isChatEnabled": true,
+   "url": "https://sp.olx.com.br/sao-paulo-e-regiao/autos-e-pecas/carros-vans-e-utilitarios/chevrolet-onix-hatch-premier-1-0-12v-tb-flex-aut-4p-2022-1547625048",
+   "date": 1794071330,
+   "imageCount": 8,
+   "category": "Carros, vans e utilitários",
+   "position": 4,
+   "isOnline": false,
+   "olxPayBadgeEnabled": false,
+   "olxDeliveryBadgeEnabled": false,
+   "installments": false,
+   "vehicleReportEnabled": true,
+   "vehicleHasInspectionReport": false,
+   "vehiclePills": [
+    {
+     "label": "Não aceita troca"
+    }
+   ]
+  },
+  {
+   "subject": "Chevrolet Onix Plus LTZ 1.0 12V TB Flex Mec. 4P 2022",
+   "priceValue": "R$ 69.500",
+   "oldPrice": null,
+   "professionalAd": false,
+   "listId": 1551084458,
+   "lastBumpAgeSecs": "0",
+   "categoryName": "Carros, vans e utilitários",
+   "fixedOnTop": false,
+   "isFavorited": false,
+   "hasRealEstateHighlight": false,
+   "priceReductionBadge": false,
+   "view360": {
+    "url": null
+   },
+   "images": [
+    {
+     "original": "https://img.olx.com.br/images/21/211626460369063.jpg",
+     "originalWebp": "https://img.olx.com.br/images/21/211626460369063.webp"
+    }
+   ],
+   "videoCount": 0,
+   "location": "Mogi das Cruzes, Jardim Cecília",
+   "properties": [
+    {
+     "name": "category",
+     "value": "Carros, vans e utilitários",
+     "label": "Categoria"
+    },
+    {
+     "name": "vehicle_model",
+     "value": "Onix Plus LTZ 1.0 12V TB Flex Mec. 4P",
+     "label": "Modelo"
+    },
+    {
+     "name": "vehicle_brand",
+     "value": "Chevrolet",
+     "label": "Marca"
+    },
+    {
+     "name": "cartype",
+     "value": "Sedã",
+     "label": "Tipo de veículo"
+    },
+    {
+     "name": "regdate",
+     "value": "2022",
+     "label": "Ano"
+    },
+    {
+     "name": "mileage",
+     "value": "62000",
+     "label": "Quilometragem"
+    },
+    {
+     "name": "motorpower",
+     "value": "1.0",
+     "label": "Potência do motor"
+    },
+    {
+     "name": "fuel",
+     "value": "Flex",
+     "label": "Combustível"
+    },
+    {
+     "name": "gearbox",
+     "value": "Manual",
+     "label": "Câmbio"
+    },
+    {
+     "name": "car_steering",
+     "value": "Elétrica",
+     "label": "Direção"
+    },
+    {
+     "name": "carcolor",
+     "value": "Vermelho",
+     "label": "Cor"
+    },
+    {
+     "name": "doors",
+     "value": "4 portas",
+     "label": "Portas"
+    },
+    {
+     "name": "end_tag",
+     "value": "4",
+     "label": "Final de placa"
+    },
+    {
+     "name": "owner",
+     "value": "Sim",
+     "label": "Único dono"
+    },
+    {
+     "name": "financial",
+     "value": "Financiado, IPVA Pago",
+     "label": "Estado financeiro"
+    },
+    {
+     "name": "car_features",
+     "value": "Air bag, Ar condicionado, Alarme, Câmera de ré, Computador de bordo, Conexão USB, Controle automático de velocidade, Navegador GPS, Rodas de liga leve, Sensor de ré, Trava elétrica, Vidro elétrico, Volante multifuncional",
+     "label": "Opcionais"
+    },
+    {
+     "name": "owner_manual",
+     "value": "Sim",
+     "label": "Com manual"
+    },
+    {
+     "name": "extra_key",
+     "value": "Sim",
+     "label": "Chave reserva"
+    },
+    {
+     "name": "dealership_review",
+     "value": "Sim",
+     "label": "Revisões feitas em concessionária"
+    },
+    {
+     "name": "warranty",
+     "value": "Sim",
+     "label": "Com garantia"
+    },
+    {
+     "name": "has_gnv_kit",
+     "value": "Não",
+     "label": "Possui Kit GNV"
+    },
+    {
+     "name": "has_auction",
+     "value": "Não",
+     "label": "De leilão"
+    },
+    {
+     "name": "has_paid_ipva",
+     "value": "Sim",
+     "label": "IPVA pago"
+    },
+    {
+     "name": "has_with_fine",
+     "value": "Não",
+     "label": "Com multas"
+    },
+    {
+     "name": "has_hydraulic_steering",
+     "value": "Não",
+     "label": "Direção hidráulica"
+    },
+    {
+     "name": "is_settled",
+     "value": "Não",
+     "label": "Quitado"
+    },
+    {
+     "name": "is_funded",
+     "value": "Sim",
+     "label": "Financiado"
+    },
+    {
+     "name": "indexed_financial_status",
+     "value": "Financiado",
+     "label": "Status financeiro"
+    },
+    {
+     "name": "documentation_and_regularization",
+     "value": "IPVA Pago",
+     "label": "Documentação e regularização"
+    },
+    {
+     "name": "conservation_and_warranty",
+     "value": "Único dono, Com manual, Chave reserva, Com garantia",
+     "label": "Conservação e garantia"
+    },
+    {
+     "name": "indexed_car_steering",
+     "value": "Elétrica",
+     "label": "Tipo de direção"
+    },
+    {
+     "name": "on_autos_fair",
+     "value": "Não",
+     "label": "No Festival de Carros/Feirão de Autos"
+    }
+   ],
+   "searchCategoryLevelZero": 2000,
+   "searchCategoryLevelOne": 2020,
+   "olxPay": {
+    "enabled": false,
+    "dynamicBadgeProps": [],
+    "transactionalBadges": [],
+    "installments": [],
+    "transactionalSellerRating": null,
+    "transactionalSellerName": "Sandro",
+    "transactionalBuyerRating": null
+   },
+   "zapDetails": null,
+   "matchingAds": null,
+   "olxDelivery": {
+    "enabled": false
+   },
+   "vehicleTags": [],
+   "carSpecificData": {
+    "hasAutosInspectionReport": false
+   },
+   "locationDetails": {
+    "municipality": "Mogi das Cruzes",
+    "ddd": "11",
+    "neighbourhood": "Jardim Cecília",
+    "uf": "SP"
+   },
+   "price": "R$ 69.500",
+   "userGoogleReviewsVisible": false,
+   "userGoogleRating": null,
+   "isFeatured": false,
+   "listingCategoryId": "2020",
+   "isChatEnabled": true,
+   "url": "https://sp.olx.com.br/sao-paulo-e-regiao/autos-e-pecas/carros-vans-e-utilitarios/chevrolet-onix-plus-ltz-1-0-12v-tb-flex-mec-4p-2022-1551084458",
+   "date": 1794070409,
+   "imageCount": 1,
+   "category": "Carros, vans e utilitários",
+   "position": 5,
+   "isOnline": false,
+   "olxPayBadgeEnabled": false,
+   "olxDeliveryBadgeEnabled": false,
+   "installments": false,
+   "vehicleReportEnabled": false,
+   "vehicleHasInspectionReport": false,
+   "vehiclePills": [
+    {
+     "label": "Carro Financiado"
+    },
+    {
+     "label": "IPVA pago"
+    },
+    {
+     "label": "Único dono"
+    }
+   ]
+  },
+  {
+   "subject": "Chevrolet Onix Hatch LT 1.0 12V Flex Mec. 4P 2022",
+   "priceValue": "R$ 55.900",
+   "oldPrice": null,
+   "professionalAd": false,
+   "listId": 1548355941,
+   "lastBumpAgeSecs": "156045",
+   "categoryName": "Carros, vans e utilitários",
+   "fixedOnTop": false,
+   "isFavorited": false,
+   "hasRealEstateHighlight": false,
+   "priceReductionBadge": false,
+   "view360": {
+    "url": null
+   },
+   "images": [
+    {
+     "original": "https://img.olx.com.br/images/56/560641579758232.jpg",
+     "originalWebp": "https://img.olx.com.br/images/56/560641579758232.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/57/577664936534502.jpg",
+     "originalWebp": "https://img.olx.com.br/images/57/577664936534502.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/58/586694578566078.jpg",
+     "originalWebp": "https://img.olx.com.br/images/58/586694578566078.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/59/594657219388721.jpg",
+     "originalWebp": "https://img.olx.com.br/images/59/594657219388721.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/60/604606214425536.jpg",
+     "originalWebp": "https://img.olx.com.br/images/60/604606214425536.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/61/613641934091415.jpg",
+     "originalWebp": "https://img.olx.com.br/images/61/613641934091415.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/62/628694573840648.jpg",
+     "originalWebp": "https://img.olx.com.br/images/62/628694573840648.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/62/629662454609473.jpg",
+     "originalWebp": "https://img.olx.com.br/images/62/629662454609473.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/63/636644096462508.jpg",
+     "originalWebp": "https://img.olx.com.br/images/63/636644096462508.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/64/648670575426995.jpg",
+     "originalWebp": "https://img.olx.com.br/images/64/648670575426995.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/65/657670694643246.jpg",
+     "originalWebp": "https://img.olx.com.br/images/65/657670694643246.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/66/664631092934344.jpg",
+     "originalWebp": "https://img.olx.com.br/images/66/664631092934344.webp"
+    }
+   ],
+   "videoCount": 0,
+   "location": "São Paulo, Parque Cocaia",
+   "properties": [
+    {
+     "name": "category",
+     "value": "Carros, vans e utilitários",
+     "label": "Categoria"
+    },
+    {
+     "name": "vehicle_model",
+     "value": "Onix Hatch LT 1.0 12V Flex Mec. 4P",
+     "label": "Modelo"
+    },
+    {
+     "name": "vehicle_brand",
+     "value": "Chevrolet",
+     "label": "Marca"
+    },
+    {
+     "name": "cartype",
+     "value": "Hatch",
+     "label": "Tipo de veículo"
+    },
+    {
+     "name": "regdate",
+     "value": "2022",
+     "label": "Ano"
+    },
+    {
+     "name": "mileage",
+     "value": "143150",
+     "label": "Quilometragem"
+    },
+    {
+     "name": "motorpower",
+     "value": "1.0",
+     "label": "Potência do motor"
+    },
+    {
+     "name": "fuel",
+     "value": "Flex",
+     "label": "Combustível"
+    },
+    {
+     "name": "gearbox",
+     "value": "Manual",
+     "label": "Câmbio"
+    },
+    {
+     "name": "car_steering",
+     "value": "Elétrica",
+     "label": "Direção"
+    },
+    {
+     "name": "carcolor",
+     "value": "Cinza",
+     "label": "Cor"
+    },
+    {
+     "name": "doors",
+     "value": "4 portas",
+     "label": "Portas"
+    },
+    {
+     "name": "end_tag",
+     "value": "7",
+     "label": "Final de placa"
+    },
+    {
+     "name": "owner",
+     "value": "Sim",
+     "label": "Único dono"
+    },
+    {
+     "name": "exchange",
+     "value": "Não",
+     "label": "Aceita trocas"
+    },
+    {
+     "name": "car_features",
+     "value": "Air bag, Ar condicionado, Alarme, Câmera de ré, Computador de bordo, Conexão USB, Rodas de liga leve, Sensor de ré, Trava elétrica, Vidro elétrico, Volante multifuncional",
+     "label": "Opcionais"
+    },
+    {
+     "name": "gnv_kit",
+     "value": "Não",
+     "label": "Kit GNV"
+    },
+    {
+     "name": "owner_manual",
+     "value": "Sim",
+     "label": "Com manual"
+    },
+    {
+     "name": "extra_key",
+     "value": "Sim",
+     "label": "Chave reserva"
+    },
+    {
+     "name": "dealership_review",
+     "value": "Não",
+     "label": "Revisões feitas em concessionária"
+    },
+    {
+     "name": "warranty",
+     "value": "Não",
+     "label": "Com garantia"
+    },
+    {
+     "name": "has_gnv_kit",
+     "value": "Não",
+     "label": "Possui Kit GNV"
+    },
+    {
+     "name": "has_auction",
+     "value": "Não",
+     "label": "De leilão"
+    },
+    {
+     "name": "has_paid_ipva",
+     "value": "Não",
+     "label": "IPVA pago"
+    },
+    {
+     "name": "has_with_fine",
+     "value": "Não",
+     "label": "Com multas"
+    },
+    {
+     "name": "has_hydraulic_steering",
+     "value": "Não",
+     "label": "Direção hidráulica"
+    },
+    {
+     "name": "is_settled",
+     "value": "Sim",
+     "label": "Quitado"
+    },
+    {
+     "name": "is_funded",
+     "value": "Não",
+     "label": "Financiado"
+    },
+    {
+     "name": "indexed_financial_status",
+     "value": "Quitado",
+     "label": "Status financeiro"
+    },
+    {
+     "name": "documentation_and_regularization",
+     "value": "0",
+     "label": "Documentação e regularização"
+    },
+    {
+     "name": "conservation_and_warranty",
+     "value": "Único dono, Com manual, Chave reserva",
+     "label": "Conservação e garantia"
+    },
+    {
+     "name": "indexed_car_steering",
+     "value": "Elétrica",
+     "label": "Tipo de direção"
+    },
+    {
+     "name": "on_autos_fair",
+     "value": "Não",
+     "label": "No Festival de Carros/Feirão de Autos"
+    }
+   ],
+   "searchCategoryLevelZero": 2000,
+   "searchCategoryLevelOne": 2020,
+   "olxPay": {
+    "enabled": false,
+    "dynamicBadgeProps": [],
+    "transactionalBadges": [],
+    "installments": [],
+    "transactionalSellerRating": null,
+    "transactionalSellerName": "Matheus",
+    "transactionalBuyerRating": null
+   },
+   "zapDetails": null,
+   "matchingAds": null,
+   "olxDelivery": {
+    "enabled": false
+   },
+   "vehicleTags": [],
+   "carSpecificData": {
+    "hasAutosInspectionReport": false
+   },
+   "locationDetails": {
+    "municipality": "São Paulo",
+    "ddd": "11",
+    "neighbourhood": "Parque Cocaia",
+    "uf": "SP"
+   },
+   "price": "R$ 55.900",
+   "userGoogleReviewsVisible": false,
+   "userGoogleRating": null,
+   "isFeatured": true,
+   "listingCategoryId": "2020",
+   "isChatEnabled": true,
+   "url": "https://sp.olx.com.br/sao-paulo-e-regiao/autos-e-pecas/carros-vans-e-utilitarios/chevrolet-onix-hatch-lt-1-0-12v-flex-mec-4p-2022-1548355941",
+   "date": 1794011597,
+   "imageCount": 12,
+   "category": "Carros, vans e utilitários",
+   "position": 7,
+   "isOnline": false,
+   "olxPayBadgeEnabled": false,
+   "olxDeliveryBadgeEnabled": false,
+   "installments": false,
+   "vehicleReportEnabled": false,
+   "vehicleHasInspectionReport": false,
+   "vehiclePills": [
+    {
+     "label": "Não aceita troca"
+    },
+    {
+     "label": "Único dono"
+    }
+   ]
+  },
+  {
+   "subject": "Chevrolet Onix Plus LTZ 1.0 12V TB Flex Aut. 4P 2022",
+   "priceValue": "R$ 67.900",
+   "oldPrice": null,
+   "professionalAd": false,
+   "listId": 1550855372,
+   "lastBumpAgeSecs": "0",
+   "categoryName": "Carros, vans e utilitários",
+   "fixedOnTop": false,
+   "isFavorited": false,
+   "hasRealEstateHighlight": false,
+   "priceReductionBadge": false,
+   "view360": {
+    "url": null
+   },
+   "images": [
+    {
+     "original": "https://img.olx.com.br/images/54/541612345345134.jpg",
+     "originalWebp": "https://img.olx.com.br/images/54/541612345345134.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/54/547614463167678.jpg",
+     "originalWebp": "https://img.olx.com.br/images/54/547614463167678.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/54/549609700844224.jpg",
+     "originalWebp": "https://img.olx.com.br/images/54/549609700844224.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/54/544665825441833.jpg",
+     "originalWebp": "https://img.olx.com.br/images/54/544665825441833.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/55/554694581192506.jpg",
+     "originalWebp": "https://img.olx.com.br/images/55/554694581192506.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/54/545643949768294.jpg",
+     "originalWebp": "https://img.olx.com.br/images/54/545643949768294.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/54/548627229168830.jpg",
+     "originalWebp": "https://img.olx.com.br/images/54/548627229168830.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/94/943612462650141.jpg",
+     "originalWebp": "https://img.olx.com.br/images/94/943612462650141.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/94/941631343186091.jpg",
+     "originalWebp": "https://img.olx.com.br/images/94/941631343186091.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/54/540608701059354.jpg",
+     "originalWebp": "https://img.olx.com.br/images/54/540608701059354.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/54/547614701138977.jpg",
+     "originalWebp": "https://img.olx.com.br/images/54/547614701138977.webp"
+    },
+    {
+     "original": "https://img.olx.com.br/images/54/541601226615067.jpg",
+     "originalWebp": "https://img.olx.com.br/images/54/541601226615067.webp"
+    }
+   ],
+   "videoCount": 0,
+   "location": "Franca, Centro",
+   "properties": [
+    {
+     "name": "category",
+     "value": "Carros, vans e utilitários",
+     "label": "Categoria"
+    },
+    {
+     "name": "vehicle_model",
+     "value": "Onix Plus LTZ 1.0 12V TB Flex Aut. 4P",
+     "label": "Modelo"
+    },
+    {
+     "name": "vehicle_brand",
+     "value": "Chevrolet",
+     "label": "Marca"
+    },
+    {
+     "name": "cartype",
+     "value": "Sedã",
+     "label": "Tipo de veículo"
+    },
+    {
+     "name": "regdate",
+     "value": "2022",
+     "label": "Ano"
+    },
+    {
+     "name": "mileage",
+     "value": "81081",
+     "label": "Quilometragem"
+    },
+    {
+     "name": "motorpower",
+     "value": "1.0",
+     "label": "Potência do motor"
+    },
+    {
+     "name": "fuel",
+     "value": "Flex",
+     "label": "Combustível"
+    },
+    {
+     "name": "gearbox",
+     "value": "Automático",
+     "label": "Câmbio"
+    },
+    {
+     "name": "car_steering",
+     "value": "Elétrica",
+     "label": "Direção"
+    },
+    {
+     "name": "carcolor",
+     "value": "Branco",
+     "label": "Cor"
+    },
+    {
+     "name": "doors",
+     "value": "4 portas",
+     "label": "Portas"
+    },
+    {
+     "name": "end_tag",
+     "value": "3",
+     "label": "Final de placa"
+    },
+    {
+     "name": "financial",
+     "value": "IPVA Pago",
+     "label": "Estado financeiro"
+    },
+    {
+     "name": "car_features",
+     "value": "Air bag, Ar condicionado, Alarme, Câmera de ré, Computador de bordo, Conexão USB, Controle automático de velocidade, Rodas de liga leve, Sensor de ré, Som, Trava elétrica, Vidro elétrico, Volante multifuncional",
+     "label": "Opcionais"
+    },
+    {
+     "name": "owner_manual",
+     "value": "Sim",
+     "label": "Com manual"
+    },
+    {
+     "name": "extra_key",
+     "value": "Sim",
+     "label": "Chave reserva"
+    },
+    {
+     "name": "has_gnv_kit",
+     "value": "Não",
+     "label": "Possui Kit GNV"
+    },
+    {
+     "name": "has_auction",
+     "value": "Não",
+     "label": "De leilão"
+    },
+    {
+     "name": "has_paid_ipva",
+     "value": "Sim",
+     "label": "IPVA pago"
+    },
+    {
+     "name": "has_with_fine",
+     "value": "Não",
+     "label": "Com multas"
+    },
+    {
+     "name": "has_hydraulic_steering",
+     "value": "Não",
+     "label": "Direção hidráulica"
+    },
+    {
+     "name": "is_settled",
+     "value": "Sim",
+     "label": "Quitado"
+    },
+    {
+     "name": "is_funded",
+     "value": "Não",
+     "label": "Financiado"
+    },
+    {
+     "name": "indexed_financial_status",
+     "value": "Quitado",
+     "label": "Status financeiro"
+    },
+    {
+     "name": "documentation_and_regularization",
+     "value": "IPVA Pago",
+     "label": "Documentação e regularização"
+    },
+    {
+     "name": "conservation_and_warranty",
+     "value": "Com manual, Chave reserva",
+     "label": "Conservação e garantia"
+    },
+    {
+     "name": "indexed_car_steering",
+     "value": "Elétrica",
+     "label": "Tipo de direção"
+    },
+    {
+     "name": "on_autos_fair",
+     "value": "Não",
+     "label": "No Festival de Carros/Feirão de Autos"
+    }
+   ],
+   "searchCategoryLevelZero": 2000,
+   "searchCategoryLevelOne": 2020,
+   "olxPay": {
+    "enabled": false,
+    "dynamicBadgeProps": [],
+    "transactionalBadges": [],
+    "installments": [],
+    "transactionalSellerRating": 5,
+    "transactionalSellerName": "Guilherme",
+    "transactionalBuyerRating": null
+   },
+   "zapDetails": null,
+   "matchingAds": null,
+   "olxDelivery": {
+    "enabled": false
+   },
+   "vehicleTags": [],
+   "carSpecificData": {
+    "hasAutosInspectionReport": false
+   },
+   "locationDetails": {
+    "municipality": "Franca",
+    "ddd": "16",
+    "neighbourhood": "Centro",
+    "uf": "SP"
+   },
+   "price": "R$ 67.900",
+   "userGoogleReviewsVisible": false,
+   "userGoogleRating": null,
+   "isFeatured": false,
+   "listingCategoryId": "2020",
+   "isChatEnabled": true,
+   "url": "https://sp.olx.com.br/regiao-de-ribeirao-preto/autos-e-pecas/carros-vans-e-utilitarios/chevrolet-onix-plus-ltz-1-0-12v-tb-flex-aut-4p-2022-1550855372",
+   "date": 1793987015,
+   "imageCount": 12,
+   "category": "Carros, vans e utilitários",
+   "position": 9,
+   "isOnline": false,
+   "olxPayBadgeEnabled": false,
+   "olxDeliveryBadgeEnabled": false,
+   "installments": false,
+   "vehicleReportEnabled": false,
+   "vehicleHasInspectionReport": false,
+   "vehiclePills": [
+    {
+     "label": "IPVA pago"
+    }
+   ]
+  }
+ ],
+ "totalOfAds": 83
+}

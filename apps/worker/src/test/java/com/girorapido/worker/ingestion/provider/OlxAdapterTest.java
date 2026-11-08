@@ -4,6 +4,9 @@ import com.girorapido.worker.ingestion.CanonicalListing;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -86,6 +89,39 @@ class OlxAdapterTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("schemaVersion");
         assertThatThrownBy(() -> adapter.toCanonical("{não é json", 1))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("anúncios reais da OLX (busca Polo 2025 e Onix 2022 em SP): todos traduzem, com bairro, preço e ano")
+    void translatesRealSearchResults() throws IOException {
+        int total = 0;
+        for (String file : new String[]{"/olx/busca_polo2025_sp.json", "/olx/busca_onix2022_sp.json"}) {
+            try (var in = OlxAdapterTest.class.getResourceAsStream(file)) {
+                JsonNode ads = new ObjectMapper().readTree(in).get("ads");
+                for (JsonNode ad : ads) {
+                    CanonicalListing c = adapter.toCanonical(ad.toString(), 1);
+                    assertThat(c.brand()).isNotBlank();
+                    assertThat(c.version()).isNotBlank();
+                    assertThat(c.model()).isNull();
+                    assertThat(c.price().signum()).isPositive();
+                    assertThat(c.vehicleYear()).isBetween(2021, 2026);
+                    assertThat(c.state()).isEqualTo("SP");
+                    assertThat(c.city()).isNotBlank();
+                    assertThat(c.originalUrl()).startsWith("https://");
+                    assertThat(c.publishedAt()).isNotNull();
+                    assertThat(c.attributes()).containsKeys("neighborhood", "imageUrl");
+                    // quando o anúncio traz o selo, vira booleano; sem a propriedade, a chave não existe
+                    for (String flag : new String[]{"hasAuction", "isSettled"}) {
+                        if (c.attributes().containsKey(flag)) {
+                            assertThat(c.attributes().get(flag)).isInstanceOf(Boolean.class);
+                        }
+                    }
+                    assertThat(c.attributes().toString()).doesNotContainIgnoringCase("phone");
+                    total++;
+                }
+            }
+        }
+        assertThat(total).isEqualTo(17);
     }
 
     private static String fixture() throws IOException {
