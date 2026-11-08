@@ -2,6 +2,7 @@ package com.girorapido.api.ranking.controller;
 
 import com.girorapido.api.config.GlobalExceptionHandler;
 import com.girorapido.api.ranking.dto.*;
+import com.girorapido.api.ranking.service.OpportunityService;
 import com.girorapido.api.ranking.service.RankingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RankingControllerTest {
 
     @Mock private RankingService rankingService;
+    @Mock private OpportunityService opportunityService;
     @InjectMocks private RankingController controller;
 
     private MockMvc mockMvc;

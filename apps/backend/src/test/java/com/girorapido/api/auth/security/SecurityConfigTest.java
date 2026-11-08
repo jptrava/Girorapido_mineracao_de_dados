@@ -6,6 +6,7 @@ import com.girorapido.api.auth.repository.UserRepository;
 import com.girorapido.api.billing.entity.Subscription;
 import com.girorapido.api.billing.repository.SubscriptionRepository;
 import com.girorapido.api.ranking.controller.RankingController;
+import com.girorapido.api.ranking.service.OpportunityService;
 import com.girorapido.api.ranking.service.RankingService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ class SecurityConfigTest {
     @Autowired private JwtService jwtService;
 
     @MockitoBean private RankingService rankingService;
+    @MockitoBean private OpportunityService opportunityService;
     @MockitoBean private UserRepository userRepository;
     @MockitoBean private SubscriptionRepository subscriptionRepository;
 

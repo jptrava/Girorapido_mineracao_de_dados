@@ -249,7 +249,7 @@ public class RankingService {
                 : weightedSum.divide(BigDecimal.valueOf(weight), 2, RoundingMode.HALF_UP);
     }
 
-    private static String blankToNull(String value) {
+    static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
