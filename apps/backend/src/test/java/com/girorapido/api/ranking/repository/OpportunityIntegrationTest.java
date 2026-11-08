@@ -128,6 +128,45 @@ class OpportunityIntegrationTest {
     }
 
     @Test
+    @DisplayName("modelo selecionado traz todos os anúncios com referência, sem corte de desconto")
+    void modelListings() {
+        OpportunityResponse polo = service.getOpportunities(filters(null, null, null), "VOLKSWAGEN POLO", 2021, 0, 50);
+
+        assertThat(polo.content()).extracting(OpportunityItemResponse::externalId)
+                .containsExactly("desconto-40", "poucas", "margem-20", "limite-10", "desconto-9");
+        assertThat(service.getOpportunities(filters(null, null, null), "FIAT UNO", 2015, 0, 50).content()).isEmpty();
+        assertThatThrownBy(() -> service.getOpportunities(filters(null, null, null), "VOLKSWAGEN POLO", null, 0, 50))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @DisplayName("modelos do top 30 trazem quantidade e melhor margem; sem oportunidade vem zerado")
+    void models() {
+        target("FIAT ARGO", 2022);
+
+        var models = service.getModels("SP", null);
+        assertThat(models).hasSize(3);
+        var polo = models.stream().filter(m -> m.normalizedModel().equals("VOLKSWAGEN POLO")).findFirst().orElseThrow();
+        assertThat(polo.opportunityCount()).isEqualTo(3);
+        assertThat(polo.bestMargin()).isEqualByComparingTo("40000");
+        var argo = models.stream().filter(m -> m.normalizedModel().equals("FIAT ARGO")).findFirst().orElseThrow();
+        assertThat(argo.opportunityCount()).isZero();
+        assertThat(argo.bestMargin()).isNull();
+        assertThat(argo.lowReference()).isFalse();
+        assertThat(polo.lowReference()).isFalse();
+
+        target("FIAT MOBI", 2023);
+        listing("so-3-vendas", "FIAT MOBI", 2023, "Campinas", "70000", "100000", 3);
+        assertThat(service.getModels("SP", null).stream().filter(m -> m.normalizedModel().equals("FIAT MOBI"))
+                .findFirst().orElseThrow().lowReference()).isTrue();
+
+        var santos = service.getModels("SP", "Santos");
+        assertThat(santos.stream().filter(m -> m.normalizedModel().equals("HONDA CIVIC")).findFirst().orElseThrow()
+                .opportunityCount()).isEqualTo(1);
+        assertThat(service.getModels("RJ", null)).isEmpty();
+    }
+
+    @Test
     @DisplayName("filtra por cidade, marca e busca de modelo + ano; outra UF fica fora")
     void filtersApply() {
         assertThat(ids(filters("Santos", null, null))).containsExactly("margem-30");
