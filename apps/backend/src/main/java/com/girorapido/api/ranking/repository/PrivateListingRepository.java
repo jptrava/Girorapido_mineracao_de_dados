@@ -25,7 +25,6 @@ public interface PrivateListingRepository extends JpaRepository<PrivateListing, 
                             AND t.id.normalizedModel = l.normalizedModel
                             AND t.id.vehicleYear = l.vehicleYear)
              AND l.lastSeenAt >= :minLastSeen
-             AND l.referenceCount >= :minReferenceCount
              AND l.referencePrice > 0
              AND l.price <= l.referencePrice * :maxPriceRatio
              AND (CAST(:city AS string) IS NULL OR l.city = CAST(:city AS string))
@@ -47,7 +46,6 @@ public interface PrivateListingRepository extends JpaRepository<PrivateListing, 
                                            @Param("brand") String brand,
                                            @Param("search") String search,
                                            @Param("minLastSeen") Instant minLastSeen,
-                                           @Param("minReferenceCount") int minReferenceCount,
                                            @Param("maxPriceRatio") BigDecimal maxPriceRatio,
                                            Pageable pageable);
 
@@ -83,7 +81,6 @@ public interface PrivateListingRepository extends JpaRepository<PrivateListing, 
                                                      @Param("brand") String brand,
                                                      @Param("search") String search,
                                                      @Param("minLastSeen") Instant minLastSeen,
-                                                     @Param("minReferenceCount") int minReferenceCount,
                                                      @Param("maxPriceRatio") BigDecimal maxPriceRatio);
 
     /** Cidades que têm oportunidade na UF: mesmas regras da lista, com os filtros opcionais nulos. */
@@ -94,7 +91,6 @@ public interface PrivateListingRepository extends JpaRepository<PrivateListing, 
                                        @Param("brand") String brand,
                                        @Param("search") String search,
                                        @Param("minLastSeen") Instant minLastSeen,
-                                       @Param("minReferenceCount") int minReferenceCount,
                                        @Param("maxPriceRatio") BigDecimal maxPriceRatio);
 
     /** Marcas que têm oportunidade na UF: mesmas regras da lista, com os filtros opcionais nulos. */
@@ -104,8 +100,27 @@ public interface PrivateListingRepository extends JpaRepository<PrivateListing, 
                                        @Param("brand") String brand,
                                        @Param("search") String search,
                                        @Param("minLastSeen") Instant minLastSeen,
-                                       @Param("minReferenceCount") int minReferenceCount,
                                        @Param("maxPriceRatio") BigDecimal maxPriceRatio);
+
+    /** Anúncios ativos de alvos que ainda não têm preço de referência (a FIPE não casou), por modelo + ano. */
+    @Query("""
+            SELECT new com.girorapido.api.ranking.repository.OpportunityModelStats(
+                   l.normalizedModel, l.vehicleYear, COUNT(l), MAX(l.referencePrice - l.price))
+              FROM PrivateListing l
+             WHERE l.status = com.girorapido.api.ranking.entity.PrivateListingStatus.ACTIVE
+               AND l.state = :state
+               AND EXISTS (SELECT 1 FROM PrivateTarget t
+                            WHERE t.id.state = l.state
+                              AND t.id.normalizedModel = l.normalizedModel
+                              AND t.id.vehicleYear = l.vehicleYear)
+               AND l.lastSeenAt >= :minLastSeen
+               AND l.referencePrice IS NULL
+               AND (CAST(:city AS string) IS NULL OR l.city = CAST(:city AS string))
+             GROUP BY l.normalizedModel, l.vehicleYear
+            """)
+    List<OpportunityModelStats> findUnpricedStats(@Param("state") String state,
+                                                  @Param("city") String city,
+                                                  @Param("minLastSeen") Instant minLastSeen);
 
     /** Alvos dos modelos de uma página (posição no ranking da UF). */
     @Query("SELECT t FROM PrivateTarget t WHERE t.id.state = :state AND t.id.normalizedModel IN :models")

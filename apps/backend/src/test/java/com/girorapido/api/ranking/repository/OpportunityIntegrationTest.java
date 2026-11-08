@@ -49,20 +49,19 @@ class OpportunityIntegrationTest {
         target("VOLKSWAGEN POLO", 2021);
         target("HONDA CIVIC", 2020);
 
-        //       id            modelo             ano   cidade      preço    referência vendas
-        listing("margem-20",  "VOLKSWAGEN POLO", 2021, "Campinas", "80000", "100000", 12);
-        listing("margem-30",  "HONDA CIVIC",     2020, "Santos",   "70000", "100000", 8);
-        listing("desconto-40",  "VOLKSWAGEN POLO", 2021, "Campinas", "60000", "100000", 12);
-        listing("limite-10",  "VOLKSWAGEN POLO", 2021, "Campinas", "90000", "100000", 5);
-        listing("desconto-9", "VOLKSWAGEN POLO", 2021, "Campinas", "91000", "100000", 12);
-        listing("poucas",     "VOLKSWAGEN POLO", 2021, "Campinas", "70000", "100000", 4);
-        listing("fora-alvo",  "FIAT UNO",        2015, "Campinas", "20000", "100000", 12);
-        listing("outro-ano",  "HONDA CIVIC",     2019, "Campinas", "20000", "100000", 12);
-        listing("sem-ref",    "VOLKSWAGEN POLO", 2021, "Campinas", "20000", null,     null);
+        //       id            modelo             ano   cidade      preço    referência (FIPE)
+        listing("margem-20",  "VOLKSWAGEN POLO", 2021, "Campinas", "80000", "100000");
+        listing("margem-30",  "HONDA CIVIC",     2020, "Santos",   "70000", "100000");
+        listing("desconto-40",  "VOLKSWAGEN POLO", 2021, "Campinas", "60000", "100000");
+        listing("limite-10",  "VOLKSWAGEN POLO", 2021, "Campinas", "90000", "100000");
+        listing("desconto-9", "VOLKSWAGEN POLO", 2021, "Campinas", "91000", "100000");
+        listing("fora-alvo",  "FIAT UNO",        2015, "Campinas", "20000", "100000");
+        listing("outro-ano",  "HONDA CIVIC",     2019, "Campinas", "20000", "100000");
+        listing("sem-ref",    "VOLKSWAGEN POLO", 2021, "Campinas", "20000", null);
 
-        listing("removido",   "VOLKSWAGEN POLO", 2021, "Campinas", "50000", "100000", 12);
+        listing("removido",   "VOLKSWAGEN POLO", 2021, "Campinas", "50000", "100000");
         jdbc.update("UPDATE private_listings SET status = 'REMOVED', removed_at = now() WHERE external_id = 'removido'");
-        listing("antigo",     "VOLKSWAGEN POLO", 2021, "Campinas", "50000", "100000", 12);
+        listing("antigo",     "VOLKSWAGEN POLO", 2021, "Campinas", "50000", "100000");
         jdbc.update("UPDATE private_listings SET last_seen_at = now() - interval '97 hours', first_seen_at = now() - interval '200 hours' WHERE external_id = 'antigo'");
     }
 
@@ -133,7 +132,7 @@ class OpportunityIntegrationTest {
         OpportunityResponse polo = service.getOpportunities(filters(null, null, null), "VOLKSWAGEN POLO", 2021, 0, 50);
 
         assertThat(polo.content()).extracting(OpportunityItemResponse::externalId)
-                .containsExactly("desconto-40", "poucas", "margem-20", "limite-10", "desconto-9");
+                .containsExactly("desconto-40", "margem-20", "limite-10", "desconto-9");
         assertThat(service.getOpportunities(filters(null, null, null), "FIAT UNO", 2015, 0, 50).content()).isEmpty();
         assertThatThrownBy(() -> service.getOpportunities(filters(null, null, null), "VOLKSWAGEN POLO", null, 0, 50))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -152,13 +151,13 @@ class OpportunityIntegrationTest {
         var argo = models.stream().filter(m -> m.normalizedModel().equals("FIAT ARGO")).findFirst().orElseThrow();
         assertThat(argo.opportunityCount()).isZero();
         assertThat(argo.bestMargin()).isNull();
-        assertThat(argo.lowReference()).isFalse();
-        assertThat(polo.lowReference()).isFalse();
+        assertThat(argo.noReference()).isFalse();
+        assertThat(polo.noReference()).isFalse();
 
         target("FIAT MOBI", 2023);
-        listing("so-3-vendas", "FIAT MOBI", 2023, "Campinas", "70000", "100000", 3);
+        listing("mobi-sem-fipe", "FIAT MOBI", 2023, "Campinas", "70000", null);
         assertThat(service.getModels("SP", null).stream().filter(m -> m.normalizedModel().equals("FIAT MOBI"))
-                .findFirst().orElseThrow().lowReference()).isTrue();
+                .findFirst().orElseThrow().noReference()).isTrue();
 
         var santos = service.getModels("SP", "Santos");
         assertThat(santos.stream().filter(m -> m.normalizedModel().equals("HONDA CIVIC")).findFirst().orElseThrow()
@@ -202,12 +201,12 @@ class OpportunityIntegrationTest {
                 model, year);
     }
 
-    private void listing(String id, String model, int year, String city, String price, String reference, Integer count) {
+    private void listing(String id, String model, int year, String city, String price, String reference) {
         jdbc.update("""
                 INSERT INTO private_listings (id, external_id, brand, normalized_model, vehicle_year, state, city,
-                    neighborhood, price, original_url, first_seen_at, last_seen_at, reference_price, reference_count)
+                    neighborhood, price, original_url, first_seen_at, last_seen_at, reference_price)
                 VALUES (gen_random_uuid(), ?, split_part(?, ' ', 1), ?, ?, 'SP', ?, 'Centro', CAST(? AS numeric),
-                        'https://www.olx.com.br/x', now() - interval '2 days', now(), CAST(? AS numeric), ?)
-                """, id, model, model, year, city, price, reference, count);
+                        'https://www.olx.com.br/x', now() - interval '2 days', now(), CAST(? AS numeric))
+                """, id, model, model, year, city, price, reference);
     }
 }

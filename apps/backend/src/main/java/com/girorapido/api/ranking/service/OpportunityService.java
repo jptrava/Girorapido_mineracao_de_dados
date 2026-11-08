@@ -36,19 +36,16 @@ public class OpportunityService {
     private final PrivateListingRepository repository;
     private final ModelMarketMetricRepository metricRepository;
     private final BigDecimal minDiscountPercent;
-    private final int minReferenceCount;
     private final Duration maxAge;
 
     public OpportunityService(
             PrivateListingRepository repository,
             ModelMarketMetricRepository metricRepository,
             @Value("${app.opportunities.min-discount-percent:10}") BigDecimal minDiscountPercent,
-            @Value("${app.opportunities.min-reference-count:5}") int minReferenceCount,
             @Value("${app.opportunities.freshness-hours:96}") long freshnessHours) {
         this.repository = repository;
         this.metricRepository = metricRepository;
         this.minDiscountPercent = minDiscountPercent;
-        this.minReferenceCount = minReferenceCount;
         this.maxAge = Duration.ofHours(freshnessHours);
     }
 
@@ -81,7 +78,6 @@ public class OpportunityService {
                 brand == null ? null : brand.toUpperCase(),
                 search == null ? null : RankingService.escapeLike(search),
                 Instant.now().minus(maxAge),
-                minReferenceCount,
                 maxPriceRatio(),
                 PageRequest.of(page, size));
 
@@ -98,11 +94,10 @@ public class OpportunityService {
 
         Map<String, OpportunityModelStats> stats = new HashMap<>();
         repository.findOpportunityStats(state, RankingService.blankToNull(city), null, null,
-                        Instant.now().minus(maxAge), minReferenceCount, maxPriceRatio())
+                        Instant.now().minus(maxAge), maxPriceRatio())
                 .forEach(s -> stats.put(key(s.normalizedModel(), s.vehicleYear()), s));
-        // Com referência mínima de 1 venda: quem só aparece aqui ficou de fora por poucas vendas.
-        Set<String> withDiscount = repository.findOpportunityStats(state, RankingService.blankToNull(city), null, null,
-                        Instant.now().minus(maxAge), 1, maxPriceRatio())
+        // Alvos com anúncios, mas sem nenhum preço FIPE: a lista fica vazia por falta de referência, não de desconto.
+        Set<String> unpriced = repository.findUnpricedStats(state, RankingService.blankToNull(city), Instant.now().minus(maxAge))
                 .stream().map(s -> key(s.normalizedModel(), s.vehicleYear())).collect(Collectors.toSet());
         Map<String, BigDecimal> daysOnLot = daysOnLot(state,
                 targets.stream().map(t -> t.getId().getNormalizedModel()).collect(Collectors.toSet()));
@@ -112,7 +107,7 @@ public class OpportunityService {
             OpportunityModelStats s = stats.get(modelYear);
             return new OpportunityModelResponse(t.getId().getNormalizedModel(), t.getId().getVehicleYear(), t.getRank(),
                     daysOnLot.get(modelYear), s == null ? 0 : s.opportunityCount(), s == null ? null : s.bestMargin(),
-                    s == null && withDiscount.contains(modelYear));
+                    s == null && unpriced.contains(modelYear));
         }).toList();
     }
 
@@ -157,12 +152,12 @@ public class OpportunityService {
 
     public List<String> getCities(String region) {
         return repository.findOpportunityCities(RankingService.requireState(region), null, null, null,
-                Instant.now().minus(maxAge), minReferenceCount, maxPriceRatio());
+                Instant.now().minus(maxAge), maxPriceRatio());
     }
 
     public List<String> getBrands(String region) {
         return repository.findOpportunityBrands(RankingService.requireState(region), null, null, null,
-                Instant.now().minus(maxAge), minReferenceCount, maxPriceRatio());
+                Instant.now().minus(maxAge), maxPriceRatio());
     }
 
     private BigDecimal maxPriceRatio() {
@@ -184,7 +179,7 @@ public class OpportunityService {
         BigDecimal discount = margin.multiply(HUNDRED).divide(l.getReferencePrice(), 4, RoundingMode.HALF_UP);
         return new OpportunityItemResponse(
                 l.getExternalId(), l.getNormalizedModel(), l.getBrand(), l.getVehicleYear(), l.getVersion(),
-                l.getPrice(), l.getOldPrice(), l.getReferencePrice(), l.getReferenceCount(),
+                l.getPrice(), l.getOldPrice(), l.getReferencePrice(),
                 margin, discount.setScale(1, RoundingMode.HALF_UP),
                 l.getMileage(), l.getReferenceMileage(),
                 l.getCity(), l.getNeighborhood(), l.getState(),
