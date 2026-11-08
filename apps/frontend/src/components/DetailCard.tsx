@@ -169,7 +169,7 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
                       {row.vehicleYear ? 'Outros anos' : 'Anos'} de {row.normalizedModel} no mesmo mercado e período
                     </p>
                   </div>
-                  <div className="table-container">
+                  <div className="table-container table-container--limitado">
                     <table className="table detail-table">
                       <thead>
                         <tr>

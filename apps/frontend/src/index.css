@@ -2375,6 +2375,18 @@ a:hover {
   scroll-behavior: smooth;
 }
 
+/* Mostra no máximo 6 linhas (cabeçalho 37px + 6 × 47px); o resto rola com o cabeçalho fixo. */
+.table-container--limitado {
+  max-height: calc(37px + 6 * 47px);
+  overflow-y: auto;
+}
+
+.table-container--limitado thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
 /* Detail listings table */
 .detail-table td {
   font-size: 14px;
