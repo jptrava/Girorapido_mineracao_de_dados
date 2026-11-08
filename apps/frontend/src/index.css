@@ -670,11 +670,6 @@ a:hover {
   color: var(--verde-tinta);
 }
 
-.dashboard-kpi-card__sub {
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
 /* ── Filter Bar ───────────────────────────────────────────── */
 .filter-bar {
   display: flex;
@@ -2107,59 +2102,6 @@ a:hover {
 
 .dashboard__subtitle strong {
   color: var(--text-primary);
-}
-
-.dealer-legend {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  background: var(--bg-surface-glass);
-  backdrop-filter: var(--backdrop-blur);
-  -webkit-backdrop-filter: var(--backdrop-blur);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  padding: 10px 16px;
-}
-
-.dealer-legend__item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-
-.dealer-legend__pill {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: var(--raio-botao);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-}
-
-.dealer-legend__pill--fast {
-  background: rgba(102, 156, 89, 0.22);
-  color: #7ab66c;
-  border: 1px solid rgba(102, 156, 89, 0.35);
-}
-
-.dealer-legend__pill--normal {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary);
-  border: 1px solid var(--border-subtle);
-}
-
-.dealer-legend__pill--slow {
-  background: rgba(201, 138, 43, 0.2);
-  color: #f6ad55;
-  border: 1px solid rgba(201, 138, 43, 0.3);
-}
-
-.dealer-legend__desc {
-  color: var(--text-tertiary);
-  font-size: 12px;
 }
 
 .dashboard__filters {

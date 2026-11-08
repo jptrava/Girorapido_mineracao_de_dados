@@ -208,29 +208,14 @@ export default function Dashboard() {
             <p className="dashboard__subtitle">
               Modelos mais rápidos de venda na região de <strong>{region}</strong>
               {filters.city && ` · ${filters.city}`}
-              {!initialLoading && totalElements > 0 && ` · ${PERIOD_LABELS[period]} · ${totalElements} ${level === 'model' ? 'modelos' : 'modelos/ano'}`}
+              {!initialLoading && totalElements > 0 && ` · ${PERIOD_LABELS[period]}`}
             </p>
-          </div>
-
-          <div className="dealer-legend">
-            <div className="dealer-legend__item" title="Veículos com alta saída do pátio">
-              <span className="dealer-legend__pill dealer-legend__pill--fast">Até 15 dias</span>
-              <span className="dealer-legend__desc">Alta liquidez</span>
-            </div>
-            <div className="dealer-legend__item" title="Prazo padrão de venda de estoque">
-              <span className="dealer-legend__pill dealer-legend__pill--normal">16 a 30 dias</span>
-              <span className="dealer-legend__desc">Giro regular</span>
-            </div>
-            <div className="dealer-legend__item" title="Atenção para capital travado em estoque">
-              <span className="dealer-legend__pill dealer-legend__pill--slow">&gt; 30 dias</span>
-              <span className="dealer-legend__desc">Giro lento</span>
-            </div>
           </div>
         </div>
 
         {/* Resumo de KPIs Regionais */}
         {!initialLoading && (
-          <DashboardKpiBar overview={overview} region={filters.city || region} level={level} />
+          <DashboardKpiBar overview={overview} />
         )}
 
         <div className="dashboard__filters">
