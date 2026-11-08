@@ -29,6 +29,11 @@ public record StreamEnvelope(
      */
     public static final String SEARCH_COMPLETED = "search.completed";
 
+    /** Mesmo envelope com outro payload (usado em testes). */
+    public StreamEnvelope withPayload(String newPayload) {
+        return new StreamEnvelope(schemaVersion, provider, type, externalId, observedAt, newPayload);
+    }
+
     /** Lê o envelope dos campos da mensagem. Campo ausente/inválido → {@link IllegalArgumentException} (vai para a DLQ). */
     public static StreamEnvelope from(Map<String, String> fields) {
         String type = required(fields, "type");

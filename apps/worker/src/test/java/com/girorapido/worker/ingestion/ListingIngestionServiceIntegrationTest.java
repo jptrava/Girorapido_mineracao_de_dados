@@ -26,7 +26,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @ActiveProfiles("jpa-test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ListingIngestionService.class, VehicleCatalogService.class, WebmotorsAdapter.class})
+@Import({ListingIngestionService.class, VehicleCatalogService.class, WebmotorsAdapter.class,
+        com.girorapido.worker.ingestion.provider.OlxAdapter.class, com.girorapido.worker.privatelisting.PrivateListingService.class})
 @DisplayName("ListingIngestionService — integração")
 class ListingIngestionServiceIntegrationTest extends PostgresTestSupport {
 

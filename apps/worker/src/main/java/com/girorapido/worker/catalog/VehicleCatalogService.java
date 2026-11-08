@@ -171,6 +171,33 @@ public class VehicleCatalogService {
     }
 
     /**
+     * Modelo do catálogo cujo nome abre a versão do anúncio, escolhendo o mais específico
+     * ("Onix Plus 1.0" → ONIX PLUS, não ONIX). Usado pelos particulares da OLX, onde só chega a versão
+     * no padrão FIPE ("Polo Track 1.0 Flex 12V 5P"). Só lê o catálogo: nunca registra modelo novo.
+     *
+     * @param brandText marca como a OLX escreve; casa com a marca do catálogo se uma contém a outra
+     *                  ("GM - Chevrolet" ~ CHEVROLET)
+     */
+    public Optional<ResolvedModel> matchByVersion(String brandText, String version) {
+        if (brandText == null || version == null) {
+            return Optional.empty();
+        }
+        String brand = canonicalText(brandText);
+        List<String> versionTokens = List.of(canonicalText(version).split(" "));
+
+        return catalog.stream()
+                .filter(e -> brand.contains(e.brand()) || e.brand().contains(brand))
+                .filter(e -> startsWithTokens(versionTokens, List.of(e.model().split(" "))))
+                .max(Comparator.comparingInt((CatalogEntry e) -> e.model().split(" ").length)
+                        .thenComparingInt(e -> e.model().length()))
+                .map(e -> new ResolvedModel(e.brand(), e.model(), e.normalized()));
+    }
+
+    private static boolean startsWithTokens(List<String> tokens, List<String> prefix) {
+        return tokens.size() >= prefix.size() && tokens.subList(0, prefix.size()).equals(prefix);
+    }
+
+    /**
      * Normaliza um texto bruto de modelo para a forma canônica do catálogo (fuzzy).
      *
      * @param rawModel texto bruto (ex: {@code "gol 1.0 4p flex"})

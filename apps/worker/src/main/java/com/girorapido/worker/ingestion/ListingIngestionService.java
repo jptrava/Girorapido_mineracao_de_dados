@@ -5,6 +5,7 @@ import com.girorapido.worker.catalog.VehicleCatalogService.ResolvedModel;
 import com.girorapido.worker.entity.DealerListing;
 import com.girorapido.worker.entity.ListingPriceHistory;
 import com.girorapido.worker.ingestion.provider.ProviderAdapter;
+import com.girorapido.worker.privatelisting.PrivateListingService;
 import com.girorapido.worker.repository.DealerListingRepository;
 import com.girorapido.worker.repository.ListingPriceHistoryRepository;
 import org.slf4j.Logger;
@@ -33,19 +34,27 @@ public class ListingIngestionService {
     private final VehicleCatalogService catalogService;
     private final DealerListingRepository listingRepository;
     private final ListingPriceHistoryRepository priceHistoryRepository;
+    private final PrivateListingService privateListingService;
 
     public ListingIngestionService(List<ProviderAdapter> adapters,
                                    VehicleCatalogService catalogService,
                                    DealerListingRepository listingRepository,
-                                   ListingPriceHistoryRepository priceHistoryRepository) {
+                                   ListingPriceHistoryRepository priceHistoryRepository,
+                                   PrivateListingService privateListingService) {
         this.adapters = adapters.stream().collect(Collectors.toMap(ProviderAdapter::provider, Function.identity()));
         this.catalogService = catalogService;
         this.listingRepository = listingRepository;
         this.priceHistoryRepository = priceHistoryRepository;
+        this.privateListingService = privateListingService;
     }
 
     @Transactional
     public void process(StreamEnvelope envelope) {
+        // Particular da OLX tem tabela própria: nunca passa pelo pipeline de listings (nem pelo giro).
+        if (PrivateListingService.PROVIDER.equals(envelope.provider())) {
+            privateListingService.process(envelope);
+            return;
+        }
         switch (envelope.type()) {
             case StreamEnvelope.OBSERVED -> observed(envelope);
             case StreamEnvelope.ALIVE -> alive(envelope);
