@@ -892,7 +892,7 @@ Função pura: mesmo JSON, mesmo resultado.
 | `store` | `sellerName` | `trim`; vazio → `null` |
 | `originalUrl` | `url` | Como veio |
 | `publishedAt` | `publishedAt` | ISO-8601 → `Instant`. Futuro (> `observedAt` + 1 dia) ou anterior a 2000 → `null` + warn |
-| `attributes` | todos os demais | `fipePercent`, `yearFabrication`, `sellerType`, `sellerAdType`, `bodyType`, `color`, `armored`, `vehicleAttributes`, `goodDeal`, `auction`, `longComment`, `transmissionRaw` |
+| `attributes` | todos os demais | `fipePercent`, `yearFabrication`, `sellerType`, `sellerAdType`, `bodyType`, `color`, `armored`, `vehicleAttributes`, `goodDeal`, `auction`, `longComment`, `zipCode` (CEP do anunciante, 8 dígitos), `neighborhood` (bairro), `transmissionRaw` |
 
 **Rejeitar vs anular:** rejeita (exceção → DLQ) só quando o anúncio fica **inutilizável**: sem preço, sem UF, ou sem marca **e** sem modelo. Campo opcional ruim vira `null` com log — o anúncio ainda conta nas outras métricas.
 

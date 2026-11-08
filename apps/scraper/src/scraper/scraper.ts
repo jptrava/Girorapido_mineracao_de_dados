@@ -308,6 +308,8 @@ function mapToScrapedVehicle(
   const spec = item.Specification;
   const seller = item.Seller;
   const stateAbbr = extractStateAbbr(seller.State);
+  const localizacao = seller.Localization?.[0];
+  const cep = (localizacao?.ZipCode || "").replace(/\D/g, "");
 
   return {
     externalId: id,
@@ -328,6 +330,8 @@ function mapToScrapedVehicle(
     sellerName: seller.FantasyName || "",
     city: seller.City || "",
     state: seller.State || "",
+    zipCode: cep.length === 8 ? cep : "",
+    neighborhood: (localizacao?.Neighborhood || "").trim(),
     bodyType: spec.BodyType || "",
     transmission: spec.Transmission || "",
     color: spec.Color?.Primary || "",
