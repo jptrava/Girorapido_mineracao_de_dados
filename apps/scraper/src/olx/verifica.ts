@@ -29,7 +29,7 @@ async function main(): Promise<void> {
   const dryRun = process.env.DRY_RUN === "true";
   const redisUrl = process.env.REDIS_URL || null;
   const streamKey = process.env.REDIS_STREAM_KEY || "girorapido:events";
-  const proxyUrls = (process.env.PROXY_URLS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const proxyUrls = (process.env.OLX_PROXY_URLS ?? process.env.PROXY_URLS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
   const concurrency = Math.max(1, int("OLX_VERIFICA_CONCORRENCIA", 5));
   const delayMs = int("OLX_VERIFICA_PAUSA_MS", 300);
   const skipHours = int("OLX_VERIFICA_PULAR_HORAS", 24);

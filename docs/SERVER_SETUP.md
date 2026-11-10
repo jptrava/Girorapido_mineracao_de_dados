@@ -200,11 +200,20 @@ O script gerencia a inicialização desacoplada e o acompanhamento dos logs auto
 ./deploy.sh run-enricher      # Inicia em segundo plano (pode fechar o terminal)
 ./deploy.sh logs-enricher     # Abre o stream de logs ao vivo (Ctrl+C sai sem parar o enriquecedor)
 
+# 🛒 4. Particulares da OLX (leia o aviso sobre os termos de uso abaixo)
+./deploy.sh run-olx-busca     # Busca os anúncios dos alvos da semana, em segundo plano
+./deploy.sh run-olx-verifica  # Confere pela URL se os anúncios seguem no ar, em segundo plano
+./deploy.sh logs-olx          # Abre o stream de logs da rotina da OLX (Ctrl+C sai sem parar a rotina)
+
 # 💡 Dica: Se quiser rodar na tela (em primeiro plano) para testar rapidamente:
 ./deploy.sh run-scraper --fg
 ./deploy.sh run-checker --fg
 ./deploy.sh run-enricher --fg
+./deploy.sh run-olx-busca --fg
+./deploy.sh run-olx-verifica --fg
 ```
+
+> ⚠️ **Particulares da OLX:** não coloque estas rotinas em produção antes da decisão sobre os termos de uso da OLX (a coleta depende de rotacionar IP para passar do Cloudflare). A busca só roda se `private_targets` tiver a lista da semana atual (o worker a gera na segunda às 05:00, `OLX_TARGETS_CRON`); fora disso, ela encerra com log, sem publicar nada.
 
 #### 💡 Ciclo de Coleta e Resiliência da Data de Publicação (`published_at`)
 
@@ -269,6 +278,47 @@ docker logs -f girorapido-scraper-dry
 # Verificador em simulação (segundo plano):
 docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker-dry -e DRY_RUN=true scraper dist/checker/index.js
 docker logs -f girorapido-checker-dry
+```
+
+#### 🛒 5. Particulares da OLX (Busca e Verificação)
+
+Antes de rodar, veja o aviso sobre os termos de uso na Opção 1.
+
+```bash
+# BUSCA — iniciar em segundo plano com nome fixo (PODE FECHAR O TERMINAL / SSH):
+docker rm -f girorapido-olx-busca 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-olx-busca scraper dist/olx/busca.js
+
+# Acompanhar os logs a qualquer momento:
+docker logs -f girorapido-olx-busca
+# (Pressione Ctrl+C para sair dos logs; a busca continua rodando no servidor)
+
+# Parar/cancelar a execução se necessário:
+docker rm -f girorapido-olx-busca
+```
+
+```bash
+# VERIFICAÇÃO — iniciar em segundo plano com nome fixo (PODE FECHAR O TERMINAL / SSH):
+docker rm -f girorapido-olx-verifica 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-olx-verifica scraper dist/olx/verifica.js
+
+# Acompanhar os logs a qualquer momento:
+docker logs -f girorapido-olx-verifica
+# (Pressione Ctrl+C para sair dos logs; a verificação continua rodando no servidor)
+
+# Parar/cancelar a execução se necessário:
+docker rm -f girorapido-olx-verifica
+```
+
+```bash
+# Modo simulação (DRY RUN — não publica no Redis, mas faz as requisições à OLX):
+docker rm -f girorapido-olx-busca-dry 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-olx-busca-dry -e DRY_RUN=true scraper dist/olx/busca.js
+docker logs -f girorapido-olx-busca-dry
+
+docker rm -f girorapido-olx-verifica-dry 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-olx-verifica-dry -e DRY_RUN=true scraper dist/olx/verifica.js
+docker logs -f girorapido-olx-verifica-dry
 ```
 
 ---

@@ -7,7 +7,6 @@
 import { gotScraping } from "got-scraping";
 import { log } from "../utils/logger.js";
 import type { PrivateTarget } from "./db.js";
-import { getWorkerConnection, dropWorkerConnection, pinHttp1 } from "../api/proxy-connection.js";
 import { isStickyTemplate, resolveProxy, rotateStickySession, sleep } from "../api/webmotors-client.js";
 
 /** Busca por texto: "<marca> <modelo> <ano>" em minúsculo, só particulares, na UF do alvo. */
@@ -36,13 +35,12 @@ export async function fetchOlxPage(url: string, options: OlxFetchOptions): Promi
 
   for (let attempt = 1; attempt <= options.maxAttempts; attempt++) {
     const proxyUrl = hasProxy ? resolveProxy(options.proxyUrls, options.slot) : undefined;
-    const connection = proxyUrl ? getWorkerConnection(options.slot, proxyUrl) : undefined;
-    if (connection) pinHttp1(url);
 
     options.stats.requests++;
     try {
       const response = await gotScraping({
         url,
+        proxyUrl,
         headers: { "accept-encoding": "gzip, deflate, br" },
         headerGeneratorOptions: {
           browsers: [{ name: "chrome", minVersion: 120 }],
@@ -50,9 +48,6 @@ export async function fetchOlxPage(url: string, options: OlxFetchOptions): Promi
           operatingSystems: ["windows"],
           locales: ["pt-BR"],
         },
-        ...(connection
-          ? { agent: { https: connection.agent }, http2: false, context: { sessionData: connection.sessionData } }
-          : {}),
         throwHttpErrors: false,
         timeout: { request: 30_000 },
         retry: { limit: 0 },
@@ -67,12 +62,11 @@ export async function fetchOlxPage(url: string, options: OlxFetchOptions): Promi
       }
 
       // 403 (Cloudflare) e 429: IP bloqueado. Próxima tentativa sai por outro.
-      dropWorkerConnection(options.slot);
       if (isStickyTemplate(options.proxyUrls)) rotateStickySession(options.slot);
       log.warn(`OLX HTTP ${response.statusCode}; tentativa ${attempt}/${options.maxAttempts}`);
     } catch (error) {
       if (error instanceof ProxyQuotaError) throw error;
-      dropWorkerConnection(options.slot);
+      if (isStickyTemplate(options.proxyUrls)) rotateStickySession(options.slot);
       log.warn(`OLX falha de rede (${(error as Error).message}); tentativa ${attempt}/${options.maxAttempts}`);
     }
 

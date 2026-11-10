@@ -42,7 +42,7 @@ function loadConfig(): BuscaConfig {
   return {
     dryRun: process.env.DRY_RUN === "true",
     ignoreWeek: process.argv.includes("--ignorar-semana"),
-    proxyUrls: (process.env.PROXY_URLS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
+    proxyUrls: (process.env.OLX_PROXY_URLS ?? process.env.PROXY_URLS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     redisUrl: process.env.REDIS_URL || null,
     redisStreamKey: process.env.REDIS_STREAM_KEY || "girorapido:events",
     maxAttempts: Math.max(1, int("OLX_MAX_TENTATIVAS", 5)),
