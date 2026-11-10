@@ -4,31 +4,20 @@ import { formatBRL } from '../utils/matrixUtils';
 
 interface OpportunityCardProps {
   item: OpportunityItem;
-  /** Sem ele o card não é clicável (lista de um modelo já selecionado) e omite o giro, que está no título. */
+  /** Sem ele o card não é clicável (lista de um modelo já selecionado). */
   onSelect?: (row: RankingRowKey) => void;
 }
 
-const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
 
 function formatKm(km: number): string {
   return km < 1000 ? `${km} km` : `${Math.round(km / 1000)} mil km`;
 }
 
-function mileageText(mileage: number | null, reference: number | null): string {
-  const own = mileage === null ? 'Km não informada' : formatKm(mileage);
-  return reference === null ? own : `${own} · grupo: ${formatKm(reference).replace(' km', '')}`;
-}
-
 function daysAgo(iso: string): string {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / (24 * HOUR_MS));
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / DAY_MS);
   if (days <= 0) return 'hoje';
   return days === 1 ? 'há 1 dia' : `há ${days} dias`;
-}
-
-function verifiedAgo(iso: string): string {
-  const hours = Math.floor((Date.now() - new Date(iso).getTime()) / HOUR_MS);
-  if (hours < 1) return 'há menos de 1 h';
-  return hours < 24 ? `há ${hours} h` : daysAgo(iso);
 }
 
 /** Card de um anúncio de particular: foto, dados do carro e margem estimada. */
@@ -92,25 +81,13 @@ export default function OpportunityCard({ item, onSelect }: OpportunityCardProps
         )}
 
         <ul className="opportunity-card__facts">
-          <li>{mileageText(item.mileage, item.referenceMileage)}</li>
+          <li>{item.mileage === null ? 'Km não informada' : formatKm(item.mileage)}</li>
           {location && <li>{location}</li>}
-          <li>
-            No ar {daysAgo(item.publishedAt ?? item.firstSeenAt)} · verificado {verifiedAgo(item.lastSeenAt)}
-          </li>
+          <li>Anunciado {daysAgo(item.publishedAt ?? item.firstSeenAt)}</li>
         </ul>
       </div>
 
       <div className="opportunity-card__panel">
-        <span
-          className="opportunity-card__label"
-          title="Mediana do último preço anunciado pelas lojas nas vendas do grupo, menos o preço do particular. Não desconta custos."
-        >
-          Margem estimada
-        </span>
-        <strong className={`opportunity-card__margin ${item.marginValue <= 0 ? 'opportunity-card__margin--none' : ''}`}>
-          {item.marginValue > 0 && '+'}{formatBRL(item.marginValue)} <small>({item.marginPercent.toLocaleString('pt-BR')}%)</small>
-        </strong>
-
         <div className="opportunity-card__price">
           <span>{formatBRL(item.price)}</span>
           {item.oldPrice !== null && item.oldPrice > item.price && <s>{formatBRL(item.oldPrice)}</s>}
@@ -119,13 +96,16 @@ export default function OpportunityCard({ item, onSelect }: OpportunityCardProps
         <p className="opportunity-card__context">
           Preço FIPE {formatBRL(item.referencePrice)}
         </p>
-        {onSelect && (item.medianDaysOnLot !== null || item.rank !== null) && (
-          <p className="opportunity-card__context">
-            {item.medianDaysOnLot !== null && `Vende em ~${Math.round(item.medianDaysOnLot)} dias`}
-            {item.medianDaysOnLot !== null && item.rank !== null && ' · '}
-            {item.rank !== null && `#${item.rank} em ${item.state}`}
-          </p>
-        )}
+
+        <span
+          className="opportunity-card__label"
+          title="Preço FIPE menos o preço do anúncio. Não desconta custos."
+        >
+          Margem estimada
+        </span>
+        <strong className={`opportunity-card__margin ${item.marginValue <= 0 ? 'opportunity-card__margin--none' : ''}`}>
+          {item.marginValue > 0 && '+'}{formatBRL(item.marginValue)} <small>({item.marginPercent.toLocaleString('pt-BR')}%)</small>
+        </strong>
 
         <a
           className="btn btn--primary btn--sm opportunity-card__link"

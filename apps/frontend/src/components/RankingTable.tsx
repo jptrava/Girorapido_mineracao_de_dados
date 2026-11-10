@@ -29,7 +29,9 @@ interface RankingTableProps {
   brands?: string[];
   /** Nível "Por modelo": o filtro de ano não se aplica. */
   yearFilterDisabled?: boolean;
+  /** Lista sozinha na tela (gráfico oculto). */
   isExpanded?: boolean;
+  /** Mostra ou oculta o gráfico ao lado da lista. */
   onToggleExpand?: () => void;
 }
 
@@ -42,9 +44,9 @@ function getPositionClass(position: number): string {
 
 function getGiroStatus(days: number | null | undefined): { label: string; className: string } {
   if (days == null) return { label: 'Sem vendas', className: 'giro-badge--none' };
-  if (days <= 15) return { label: 'Alta Saída', className: 'giro-badge--fast' };
-  if (days <= 30) return { label: 'Giro Normal', className: 'giro-badge--normal' };
-  return { label: 'Giro Lento', className: 'giro-badge--slow' };
+  if (days <= 15) return { label: 'Rápido', className: 'giro-badge--fast' };
+  if (days <= 30) return { label: 'Normal', className: 'giro-badge--normal' };
+  return { label: 'Lento', className: 'giro-badge--slow' };
 }
 
 /** Retorna o ícone de ordenação baseado na coluna e estado atual. */
@@ -137,29 +139,9 @@ export default function RankingTable({
           </div>
 
           {onToggleExpand && (
-            <div className="card-action-group">
-              <button
-                type="button"
-                className={`card-action-btn card-action-btn--hide-mobile ${isExpanded ? 'card-action-btn--active' : ''}`}
-                onClick={onToggleExpand}
-                title={isExpanded ? 'Restaurar visualização (Esc)' : 'Maximizar no Dashboard'}
-                aria-label={isExpanded ? 'Restaurar visualização' : 'Maximizar no Dashboard'}
-              >
-                {isExpanded ? (
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                ) : (
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="15 3 21 3 21 9" />
-                    <polyline points="9 21 3 21 3 15" />
-                    <line x1="21" y1="3" x2="14" y2="10" />
-                    <line x1="3" y1="21" x2="10" y2="14" />
-                  </svg>
-                )}
-              </button>
-            </div>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={onToggleExpand}>
+              {isExpanded ? 'Ver gráfico' : 'Ocultar gráfico'}
+            </button>
           )}
         </div>
 
@@ -225,15 +207,15 @@ export default function RankingTable({
                   className="th-sortable"
                   onClick={() => handleSort('sales')}
                   aria-sort={filters.sortBy === 'sales' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
-                  title="Vendas e novos anúncios no período: mais entradas que vendas = oferta crescendo"
+                  title="Carros vendidos e novos anúncios no período"
                 >
-                  Vendas × Entradas <SortIcon col="sales" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                  Vendidos / Novos <SortIcon col="sales" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
                 <th
                   className="th-sortable"
                   onClick={() => handleSort('stock')}
                   aria-sort={filters.sortBy === 'stock' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
-                  title="Anúncios no ar agora e há quantos dias, em geral, estão anunciados"
+                  title="Anúncios no ar agora"
                 >
                   Estoque <SortIcon col="stock" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
@@ -289,14 +271,13 @@ export default function RankingTable({
                     </td>
                     <td>
                       <span className="sample-value">
-                        {item.soldCount} {item.soldCount === 1 ? 'venda' : 'vendas'} × {item.newCount}{' '}
-                        {item.newCount === 1 ? 'entrada' : 'entradas'}
+                        {item.soldCount} {item.soldCount === 1 ? 'vendido' : 'vendidos'} / {item.newCount}{' '}
+                        {item.newCount === 1 ? 'novo' : 'novos'}
                       </span>
                     </td>
                     <td>
                       <span className="sample-value">
-                        {item.activeCount} {item.activeCount === 1 ? 'ativo' : 'ativos'}
-                        {item.medianStockAgeDays != null && ` · ${Math.round(item.medianStockAgeDays)}d`}
+                        {item.activeCount} à venda
                       </span>
                     </td>
                   </tr>

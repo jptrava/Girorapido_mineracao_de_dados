@@ -454,27 +454,6 @@ a:hover {
   white-space: nowrap;
 }
 
-.header__status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  padding: 0 12px;
-}
-
-.header__status .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--verde);
-  box-shadow: 0 0 8px var(--verde);
-}
-
-.header__status-text {
-  font-weight: 500;
-}
-
 /* ── Buttons — Dovetail style ─────────────────────────────── */
 .btn {
   display: inline-flex;
@@ -2101,16 +2080,6 @@ a:hover {
   color: var(--text-primary);
 }
 
-.dashboard__subtitle {
-  font-size: 14px;
-  color: var(--text-secondary);
-  font-weight: 400;
-}
-
-.dashboard__subtitle strong {
-  color: var(--text-primary);
-}
-
 .dashboard__filters {
   display: flex;
   align-items: center;
@@ -2285,11 +2254,6 @@ a:hover {
   color: #e9dee7;
   padding: 2px 8px;
   border-radius: 4px;
-}
-
-.modal__tag-type {
-  font-size: 12px;
-  color: var(--text-tertiary);
 }
 
 .modal__title {
@@ -2819,12 +2783,6 @@ a:hover {
   }
 }
 
-@media (max-width: 1279px) {
-  .header__status {
-    display: none;
-  }
-}
-
 @media (max-width: 768px) {
   .header {
     height: auto;
@@ -3024,6 +2982,7 @@ a:hover {
 
 .opportunity-card__label {
   width: fit-content;
+  margin-top: var(--esp-2);
   font-size: 12px;
   color: var(--text-secondary);
   cursor: help;
@@ -3048,8 +3007,7 @@ a:hover {
   display: flex;
   align-items: baseline;
   gap: var(--esp-2);
-  margin: var(--esp-1) 0;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: var(--text-primary);
 }

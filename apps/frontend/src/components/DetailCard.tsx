@@ -130,7 +130,6 @@ export default function DetailModal({ region, city, period, row, onClose, showOp
           <div className="modal__title-box">
             <div className="modal__pre-title">
               <span className="modal__tag-region">Região: {region}{city && ` · ${city}`}</span>
-              <span className="modal__tag-type">Mercado Concorrente</span>
             </div>
             <h2 className="modal__title">
               <span className="modal__car-icon">

@@ -197,7 +197,7 @@ export default function FilterToolbar({
     pills.push({ key: 'price', label: `Preço: ${rangeLabel(price, PRICE_PRESETS, formatPrice)}`, onRemove: () => update({ minPrice: null, maxPrice: null }) });
   }
   if (formatRange(days)) {
-    pills.push({ key: 'days', label: `Giro: ${rangeLabel(days, GIRO_PRESETS, formatDays)}`, onRemove: () => update({ minDays: null, maxDays: null }) });
+    pills.push({ key: 'days', label: `Dias para vender: ${rangeLabel(days, GIRO_PRESETS, formatDays)}`, onRemove: () => update({ minDays: null, maxDays: null }) });
   }
   if (!yearFilterDisabled && formatRange(year)) {
     pills.push({ key: 'year', label: `Ano: ${rangeLabel(year, YEAR_PRESETS)}`, onRemove: () => update({ minYear: null, maxYear: null }) });
@@ -206,9 +206,6 @@ export default function FilterToolbar({
     pills.push({ key: 'sales', label: `Vendas: ${MIN_SALES_LABELS[filters.minSales]}`, onRemove: () => update({ minSales: 'all' }) });
   }
   if (filters.search.trim()) pills.push({ key: 'search', label: `Busca: "${filters.search}"`, onRemove: () => update({ search: '' }) });
-  if (filters.sortBy) {
-    pills.push({ key: 'sort', label: `Ordenado (${filters.sortDirection})`, onRemove: () => update({ sortBy: null, sortDirection: null }) });
-  }
 
   return (
     <div className="filter-toolbar">
@@ -261,7 +258,7 @@ export default function FilterToolbar({
           />
 
           <RangeFilter
-            label="Giro"
+            label="Dias para vender"
             unit="dias"
             value={days}
             presets={GIRO_PRESETS}

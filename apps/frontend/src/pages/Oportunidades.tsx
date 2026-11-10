@@ -184,12 +184,7 @@ export default function Oportunidades() {
 
       <main className="dashboard dashboard--wide">
         <div className="dashboard__header-row opportunity-header">
-          <div>
-            <h1 className="dashboard__title">Oportunidades de compra</h1>
-            <p className="dashboard__subtitle">
-              Anúncios de particular dos modelos que mais giram em <strong>{region}</strong>
-            </p>
-          </div>
+          <h1 className="dashboard__title">Oportunidades de compra</h1>
 
           <div className="filter-bar opportunity-filters">
             <RegionFilter value={region} onChange={handleRegionChange} />
@@ -235,7 +230,7 @@ export default function Oportunidades() {
                 <div>
                   <h2 className="opportunity-selected__title">{selected.normalizedModel} {selected.vehicleYear}</h2>
                   <p className="opportunity-selected__meta">
-                    #{selected.rank} em {region}
+                    #{selected.rank}
                     {selected.medianDaysOnLot !== null && ` · vende em ~${Math.round(selected.medianDaysOnLot)} dias`}
                     {result && ` · ${result.totalElements} ${result.totalElements === 1 ? 'anúncio' : 'anúncios'}`}
                   </p>
@@ -245,7 +240,7 @@ export default function Oportunidades() {
                   className="btn btn--ghost btn--sm opportunity-selected__action"
                   onClick={() => setModalRow({ normalizedModel: selected.normalizedModel, vehicleYear: selected.vehicleYear })}
                 >
-                  Ver giro do modelo
+                  Ver mercado
                 </button>
               </div>
             )}

@@ -67,7 +67,7 @@ describe('Oportunidades', () => {
     expect(api.getOpportunities.mock.calls[0][2]).toBe(50);
     expect(api.getOpportunities.mock.calls[0][4]).toMatchObject({ normalizedModel: 'VOLKSWAGEN POLO', vehicleYear: 2021 });
 
-    const nav = within(screen.getByRole('navigation', { name: 'Top 30 da semana' }));
+    const nav = within(screen.getByRole('navigation', { name: 'Vendem mais rápido' }));
     expect(nav.getAllByRole('button').map((b) => b.textContent?.slice(0, 2))).toEqual(['To', '#2', '#3', '#1']);
   });
 

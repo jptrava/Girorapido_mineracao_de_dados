@@ -41,7 +41,7 @@ describe('GIRO_PRESETS', () => {
   });
 
   it('rangeLabel usa o rótulo do atalho ou formata a faixa livre', () => {
-    expect(rangeLabel({ min: 30.01, max: null }, GIRO_PRESETS)).toBe('Giro Lento (> 30d)');
+    expect(rangeLabel({ min: 30.01, max: null }, GIRO_PRESETS)).toBe('Lento (mais de 30 dias)');
     expect(rangeLabel({ min: 10, max: 20 }, GIRO_PRESETS)).toBe('10 – 20');
   });
 });
@@ -119,7 +119,7 @@ describe('FilterToolbar', () => {
     renderToolbar({ minPrice: 50000, maxPrice: 80000, minDays: 15.01, maxDays: 30 });
 
     expect(screen.getByText('Preço: R$ 50k – 80k')).toBeTruthy();
-    expect(screen.getByText('Giro: Giro Regular (15–30d)')).toBeTruthy();
+    expect(screen.getByText('Dias para vender: Normal (15 a 30 dias)')).toBeTruthy();
   });
 
   it('limpar filtros reseta tudo para o padrão', () => {

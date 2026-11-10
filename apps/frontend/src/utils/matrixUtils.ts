@@ -11,23 +11,23 @@ export interface QuadrantConfig {
 export const QUADRANTS: Record<Exclude<QuadrantFilter, 'all'>, QuadrantConfig> = {
   'high-fast': {
     id: 'high-fast',
-    label: 'Giro Rápido · Alto Valor',
-    shortLabel: 'Giro Rápido / Alto Valor',
+    label: 'Caro e rápido',
+    shortLabel: 'Caro e rápido',
   },
   'low-fast': {
     id: 'low-fast',
-    label: 'Giro Rápido · Baixo Valor',
-    shortLabel: 'Giro Rápido / Baixo Valor',
+    label: 'Barato e rápido',
+    shortLabel: 'Barato e rápido',
   },
   'high-slow': {
     id: 'high-slow',
-    label: 'Giro Lento · Alto Valor',
-    shortLabel: 'Giro Lento / Alto Valor',
+    label: 'Caro e lento',
+    shortLabel: 'Caro e lento',
   },
   'low-slow': {
     id: 'low-slow',
-    label: 'Giro Lento · Baixo Valor',
-    shortLabel: 'Giro Lento / Baixo Valor',
+    label: 'Barato e lento',
+    shortLabel: 'Barato e lento',
   },
 };
 

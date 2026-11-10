@@ -243,9 +243,9 @@ export const PRICE_PRESETS: RangePreset[] = [
  * decimais, então os limites inferiores são 15.01/30.01 — com 16/31, 15.5 não caberia em nenhuma.
  */
 export const GIRO_PRESETS: RangePreset[] = [
-  { label: 'Alta Saída (até 15d)', min: null, max: 15 },
-  { label: 'Giro Regular (15–30d)', min: 15.01, max: 30 },
-  { label: 'Giro Lento (> 30d)', min: 30.01, max: null },
+  { label: 'Rápido (até 15 dias)', min: null, max: 15 },
+  { label: 'Normal (15 a 30 dias)', min: 15.01, max: 30 },
+  { label: 'Lento (mais de 30 dias)', min: 30.01, max: null },
 ];
 
 export const YEAR_PRESETS: RangePreset[] = [

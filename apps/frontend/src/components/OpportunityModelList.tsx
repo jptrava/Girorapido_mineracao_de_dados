@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { OpportunityModel } from '../types';
 import { opportunityModelKey } from '../types';
-import { formatBRL } from '../utils/matrixUtils';
 import CustomSelect from './CustomSelect';
 
 interface OpportunityModelListProps {
@@ -11,15 +10,12 @@ interface OpportunityModelListProps {
   onSelect: (model: OpportunityModel | null) => void;
 }
 
-function offersText(model: OpportunityModel): string {
-  if (model.opportunityCount === 0) {
-    return model.noReference ? 'Sem preço FIPE para os anúncios' : 'Sem oferta com desconto';
-  }
-  const offers = model.opportunityCount === 1 ? '1 oferta' : `${model.opportunityCount} ofertas`;
-  return model.bestMargin === null ? offers : `${offers} · até +${formatBRL(model.bestMargin)}`;
+function countText(count: number): string {
+  if (count === 0) return 'Sem anúncios';
+  return count === 1 ? '1 anúncio' : `${count} anúncios`;
 }
 
-/** Top 30 da semana: coluna lateral no desktop, seletor em telas menores. */
+/** Top 30 da semana (modelos de maior giro): coluna lateral no desktop, seletor em telas menores. */
 export default function OpportunityModelList({ models, selected, onSelect }: OpportunityModelListProps) {
   const total = models.reduce((sum, m) => sum + m.opportunityCount, 0);
   const selectedKey = selected ? opportunityModelKey(selected) : '';
@@ -53,9 +49,9 @@ export default function OpportunityModelList({ models, selected, onSelect }: Opp
         />
       </div>
 
-      <nav className="opportunity-models__panel" aria-label="Top 30 da semana">
+      <nav className="opportunity-models__panel" aria-label="Vendem mais rápido">
         <div className="opportunity-models__head">
-          <h2 className="opportunity-models__title">Top 30 da semana</h2>
+          <h2 className="opportunity-models__title">Vendem mais rápido</h2>
 
           <button
             type="button"
@@ -65,7 +61,7 @@ export default function OpportunityModelList({ models, selected, onSelect }: Opp
           >
             <span className="opportunity-models__row">
               <span className="opportunity-models__name">Todos os modelos</span>
-              <span className="opportunity-models__days">{total}</span>
+              <span className="opportunity-models__days">{countText(total)}</span>
             </span>
           </button>
         </div>
@@ -84,15 +80,10 @@ export default function OpportunityModelList({ models, selected, onSelect }: Opp
                 aria-current={isActive ? 'true' : undefined}
                 onClick={() => onSelect(model)}
               >
-                <span className="opportunity-models__row">
-                  <span className="opportunity-models__name">
-                    #{model.rank} {model.normalizedModel} {model.vehicleYear}
-                  </span>
-                  {model.medianDaysOnLot !== null && (
-                    <span className="opportunity-models__days">{Math.round(model.medianDaysOnLot)} dias</span>
-                  )}
+                <span className="opportunity-models__name">
+                  #{model.rank} {model.normalizedModel} {model.vehicleYear}
                 </span>
-                <span className="opportunity-models__offers">{offersText(model)}</span>
+                <span className="opportunity-models__offers">{countText(model.opportunityCount)}</span>
               </button>
             );
           })}

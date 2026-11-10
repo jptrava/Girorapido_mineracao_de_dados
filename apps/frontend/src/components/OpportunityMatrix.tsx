@@ -283,16 +283,16 @@ export default function OpportunityMatrix({
 
           {/* Rótulos dos 4 quadrantes */}
           <text x={pad.left + 16} y={pad.top + 22} className="matrix-corner-label">
-            GIRO RÁPIDO · ALTO VALOR
+            CARO E RÁPIDO
           </text>
           <text x={pad.left + 16} y={pad.top + plotH - 14} className="matrix-corner-label">
-            GIRO RÁPIDO · BAIXO VALOR
+            BARATO E RÁPIDO
           </text>
           <text x={pad.left + plotW - 16} y={pad.top + 22} textAnchor="end" className="matrix-corner-label">
-            GIRO LENTO · ALTO VALOR
+            CARO E LENTO
           </text>
           <text x={pad.left + plotW - 16} y={pad.top + plotH - 14} textAnchor="end" className="matrix-corner-label">
-            GIRO LENTO · BAIXO VALOR
+            BARATO E LENTO
           </text>
 
           {/* Marcadores de média nos eixos */}
@@ -303,7 +303,7 @@ export default function OpportunityMatrix({
           >
             <rect x="-38" y="-9" width="76" height="18" rx="4" fill="#261b25" stroke="rgba(225, 217, 222, 0.2)" />
             <text x="0" y="4" textAnchor="middle" fill="#d1c5cd" fontSize="10" fontWeight="600">
-              Giro: {avgDays}d
+              {avgDays} dias
             </text>
           </motion.g>
 
@@ -456,15 +456,15 @@ export default function OpportunityMatrix({
           <span>Faixas:</span>
           <span className="matrix-legend-item">
             <span className="matrix-swatch matrix-swatch--fast" />
-            Até 15 dias (rápida)
+            Até 15 dias (rápido)
           </span>
           <span className="matrix-legend-item">
             <span className="matrix-swatch matrix-swatch--normal" />
-            16 a 30 dias (média)
+            16 a 30 dias (normal)
           </span>
           <span className="matrix-legend-item">
             <span className="matrix-swatch matrix-swatch--slow" />
-            Acima de 30 dias (lenta)
+            Acima de 30 dias (lento)
           </span>
         </div>
       </div>

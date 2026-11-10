@@ -49,10 +49,6 @@ export default function Header() {
       </nav>
 
       <div className="header__actions">
-        <div className="header__status" title="Base de dados do mercado automotivo">
-          <span className="dot dot--green" />
-          <span className="header__status-text">Mercado Regional Ativo</span>
-        </div>
         <button
           className="btn btn--ghost btn--sm"
           onClick={manageSubscription}

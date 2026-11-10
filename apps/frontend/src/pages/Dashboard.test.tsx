@@ -101,49 +101,21 @@ describe('Dashboard – requisições do ranking', () => {
     await waitFor(() => expect(lastArgs(api.getRankingOverview.mock.calls as unknown[][])[3]).toBe('model'));
   });
 
-  it('permite maximizar o radar, ocultar a lista e restaurar com a tecla Esc', async () => {
+  it('abre só com a lista; o gráfico aparece e some pelo botão', async () => {
     api.getRanking.mockResolvedValue(response('FIAT STRADA'));
     render(<Dashboard />);
     await screen.findAllByText('FIAT STRADA');
 
-    expect(screen.getByText('Radar de Mercado')).toBeTruthy();
+    expect(screen.getByText('Lista de Veículos')).toBeTruthy();
+    expect(screen.queryByText('Radar de Mercado')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver gráfico' }));
+    expect(await screen.findByText('Radar de Mercado')).toBeTruthy();
     expect(screen.getByText('Lista de Veículos')).toBeTruthy();
 
-    const expandButtons = screen.getAllByRole('button', { name: 'Maximizar no Dashboard' });
-    fireEvent.click(expandButtons[0]);
-
-    await waitFor(() => {
-      expect(screen.queryByText('Lista de Veículos')).toBeNull();
-    });
-    expect(screen.getByText('Radar de Mercado')).toBeTruthy();
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-
-    await waitFor(() => {
-      expect(screen.getByText('Radar de Mercado')).toBeTruthy();
-      expect(screen.getByText('Lista de Veículos')).toBeTruthy();
-    });
-  });
-
-  it('permite maximizar a lista, ocultar o radar e restaurar pelo botão X', async () => {
-    api.getRanking.mockResolvedValue(response('FIAT STRADA'));
-    render(<Dashboard />);
-    await screen.findAllByText('FIAT STRADA');
-
-    const expandButtons = screen.getAllByRole('button', { name: 'Maximizar no Dashboard' });
-    fireEvent.click(expandButtons[1]);
-
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar gráfico' }));
     await waitFor(() => {
       expect(screen.queryByText('Radar de Mercado')).toBeNull();
-    });
-    expect(screen.getByText('Lista de Veículos')).toBeTruthy();
-
-    const restoreBtn = screen.getByRole('button', { name: 'Restaurar visualização' });
-    fireEvent.click(restoreBtn);
-
-    await waitFor(() => {
-      expect(screen.getByText('Radar de Mercado')).toBeTruthy();
-      expect(screen.getByText('Lista de Veículos')).toBeTruthy();
     });
   });
 });

@@ -35,21 +35,20 @@ const item: OpportunityItem = {
 afterEach(cleanup);
 
 describe('OpportunityCard', () => {
-  it('dentro de um modelo não é clicável, omite o giro e mostra margem negativa sem sinal de +', () => {
+  it('dentro de um modelo não é clicável e mostra margem negativa sem sinal de +', () => {
     render(<OpportunityCard item={{ ...item, marginValue: -2000, marginPercent: -3.6 }} />);
     expect(screen.getByRole('heading', { name: 'Polo Track 1.0 Flex' })).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.queryByText(/Vende em/)).toBeNull();
     expect(screen.queryByText(/^\+/)).toBeNull();
   });
 
-  it('mostra margem, km do grupo, tempo no ar e giro', () => {
+  it('mostra margem, preço FIPE, km e há quanto tempo foi anunciado', () => {
     render(<OpportunityCard item={item} onSelect={vi.fn()} />);
     expect(screen.getByText(/18\.715/)).toBeTruthy();
     expect(screen.getByText(/Preço FIPE.*73\.315/)).toBeTruthy();
-    expect(screen.getByText('51 mil km · grupo: 38 mil')).toBeTruthy();
-    expect(screen.getByText('No ar há 5 dias · verificado há 6 h')).toBeTruthy();
-    expect(screen.getByText('Vende em ~12 dias · #3 em SP')).toBeTruthy();
+    expect(screen.getByText('51 mil km')).toBeTruthy();
+    expect(screen.getByText('Anunciado há 5 dias')).toBeTruthy();
+    expect(screen.queryByText(/Vende em/)).toBeNull();
   });
 
   it('selo "Verifique" só aparece quando o desconto passa do limite de sanidade', () => {
