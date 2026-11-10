@@ -72,7 +72,9 @@ describe('OpportunityCard', () => {
 
   it('troca a foto pelo ícone quando ela falha ou não existe', () => {
     const { rerender } = render(<OpportunityCard item={item} onSelect={vi.fn()} />);
-    fireEvent.error(screen.getByRole('img', { name: 'VOLKSWAGEN POLO 2025' }));
+    const img = screen.getByRole('img', { name: 'VOLKSWAGEN POLO 2025' });
+    expect(img.getAttribute('referrerpolicy')).toBe('no-referrer');
+    fireEvent.error(img);
     expect(screen.getByRole('img', { name: 'Foto indisponível' })).toBeTruthy();
 
     rerender(<OpportunityCard item={{ ...item, externalId: '2', imageUrl: null }} onSelect={vi.fn()} />);

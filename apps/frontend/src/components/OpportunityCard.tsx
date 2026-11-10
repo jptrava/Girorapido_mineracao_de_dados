@@ -50,6 +50,7 @@ export default function OpportunityCard({ item, onSelect }: OpportunityCardProps
             src={item.imageUrl ?? undefined}
             alt={title}
             loading="lazy"
+            referrerPolicy="no-referrer"
             onError={() => setImageFailed(true)}
           />
         ) : (
