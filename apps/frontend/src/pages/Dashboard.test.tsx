@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import type { RankingResponse } from '../types';
 
 const api = vi.hoisted(() => ({
@@ -12,12 +13,15 @@ const api = vi.hoisted(() => ({
   getCities: vi.fn(async () => []),
   getBrands: vi.fn(async () => []),
   getRankingDetail: vi.fn(),
+  getOpportunityModels: vi.fn(async () => []),
   logout: vi.fn(),
 }));
 vi.mock('../services/api', () => api);
 vi.mock('../components/Header', () => ({ default: () => null }));
 
-import Dashboard from './Dashboard';
+import DashboardPage from './Dashboard';
+
+const Dashboard = () => <MemoryRouter><DashboardPage /></MemoryRouter>;
 
 // jsdom não implementa matchMedia (usado pela UI para prefers-reduced-motion).
 window.matchMedia ??= ((query: string) => ({

@@ -57,15 +57,16 @@ describe('Oportunidades', () => {
     expect(screen.queryByRole('link', { name: /Ver na OLX/ })).toBeNull();
   });
 
-  it('abre no primeiro modelo com oferta e deixa modelo sem oferta no fim', async () => {
+  it('abre em "Todos os modelos" e deixa modelo sem oferta no fim', async () => {
     api.getOpportunityModels.mockResolvedValue(models);
     api.getOpportunities.mockResolvedValue(page(true));
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'VOLKSWAGEN POLO 2021' })).toBeTruthy();
+    const allModels = await screen.findByRole('button', { name: /Todos os modelos/ });
+    expect(allModels.getAttribute('aria-current')).toBe('true');
     expect(api.getOpportunities).toHaveBeenCalledTimes(1);
-    expect(api.getOpportunities.mock.calls[0][2]).toBe(50);
-    expect(api.getOpportunities.mock.calls[0][4]).toMatchObject({ normalizedModel: 'VOLKSWAGEN POLO', vehicleYear: 2021 });
+    expect(api.getOpportunities.mock.calls[0][2]).toBe(20);
+    expect(api.getOpportunities.mock.calls[0][4]).toBeUndefined();
 
     const nav = within(screen.getByRole('navigation', { name: 'Vendem mais rápido' }));
     expect(nav.getAllByRole('button').map((b) => b.textContent?.slice(0, 2))).toEqual(['To', '#2', '#3', '#1']);
@@ -75,9 +76,8 @@ describe('Oportunidades', () => {
     api.getOpportunityModels.mockResolvedValue(models);
     api.getOpportunities.mockResolvedValue(page(true));
     renderPage();
-    await screen.findByRole('heading', { name: 'VOLKSWAGEN POLO 2021' });
 
-    fireEvent.click(screen.getByRole('button', { name: /#3 HONDA CIVIC 2020/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /#3 HONDA CIVIC 2020/ }));
     await waitFor(() => expect(api.getOpportunities.mock.lastCall?.[4]).toMatchObject({ normalizedModel: 'HONDA CIVIC' }));
 
     fireEvent.click(screen.getByRole('button', { name: /Todos os modelos/ }));

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'motion/react';
 import type { OpportunityFilters, OpportunityModel, OpportunityResponse, RankingRowKey } from '../types';
-import { BRAZILIAN_STATES } from '../types';
 import { getOpportunities, getOpportunityBrands, getOpportunityCities, getOpportunityModels } from '../services/api';
 import Header from '../components/Header';
 import BackgroundAtmosphere from '../components/BackgroundAtmosphere';
@@ -12,13 +11,12 @@ import OpportunityCard from '../components/OpportunityCard';
 import OpportunityModelList from '../components/OpportunityModelList';
 import Pagination from '../components/Pagination';
 import DetailModal from '../components/DetailCard';
+import { initialRegion, saveRegionPreference } from '../utils/regionPreference';
 
 const ALL_PAGE_SIZE = 20;
 /** A busca semanal traz até 50 anúncios por modelo. */
 const MODEL_PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
-const DEFAULT_REGION = 'SP';
-const ALL_MODELS_PARAM = 'todos';
 const EMPTY_FILTERS: OpportunityFilters = { city: '', brand: '', search: '' };
 
 const normalize = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -37,11 +35,9 @@ function visibleModels(models: OpportunityModel[], { brand, search }: Opportunit
 
 export default function Oportunidades() {
   const [params, setParams] = useSearchParams();
-  const [region, setRegion] = useState(() => {
-    const uf = params.get('uf');
-    return BRAZILIAN_STATES.some((s) => s.uf === uf) ? (uf as string) : DEFAULT_REGION;
-  });
-  const [filters, setFilters] = useState<OpportunityFilters>(EMPTY_FILTERS);
+  const [initial] = useState(() => initialRegion(params.get('uf')));
+  const [region, setRegion] = useState(initial.region);
+  const [filters, setFilters] = useState<OpportunityFilters>({ ...EMPTY_FILTERS, city: initial.city });
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [cities, setCities] = useState<string[]>([]);
@@ -74,7 +70,12 @@ export default function Oportunidades() {
   useEffect(() => {
     let isCurrent = true;
     getOpportunityCities(region)
-      .then((data) => { if (isCurrent) setCities(data); })
+      .then((data) => {
+        if (!isCurrent) return;
+        setCities(data);
+        // Cidade vinda do Ranking pode não ter anúncio de particular: volta para a UF inteira.
+        setFilters((prev) => (prev.city && !data.includes(prev.city) ? { ...prev, city: '' } : prev));
+      })
       .catch(() => { if (isCurrent) setCities([]); });
     getOpportunityBrands(region)
       .then((data) => { if (isCurrent) setBrands(data); })
@@ -96,13 +97,12 @@ export default function Oportunidades() {
 
   const visible = useMemo(() => (models ? visibleModels(models, filters) : []), [models, filters]);
 
-  // undefined = top 30 ainda carregando; null = "Todos os modelos". Sem escolha na URL, abre no primeiro.
+  // undefined = top 30 ainda carregando; null = "Todos os modelos", que é a abertura sem modelo na URL.
   const selected = useMemo<OpportunityModel | null | undefined>(() => {
     if (models === null) return undefined;
     const modelParam = params.get('modelo');
-    if (modelParam === ALL_MODELS_PARAM) return null;
     const year = Number(params.get('ano'));
-    return visible.find((m) => m.normalizedModel === modelParam && m.vehicleYear === year) ?? visible[0] ?? null;
+    return visible.find((m) => m.normalizedModel === modelParam && m.vehicleYear === year) ?? null;
   }, [models, params, visible]);
 
   const selectedModel = selected?.normalizedModel ?? null;
@@ -142,6 +142,7 @@ export default function Oportunidades() {
     setPage(0);
     setModels(null);
     setParams({ uf: newRegion });
+    saveRegionPreference(newRegion, '');
   };
 
   const updateFilter = (change: Partial<OpportunityFilters>) => {
@@ -154,7 +155,7 @@ export default function Oportunidades() {
     setParams(
       model
         ? { uf: region, modelo: model.normalizedModel, ano: String(model.vehicleYear) }
-        : { uf: region, modelo: ALL_MODELS_PARAM }
+        : { uf: region }
     );
     scrollToList();
   };
@@ -191,7 +192,10 @@ export default function Oportunidades() {
             <CustomSelect
               value={filters.city}
               options={cities.map((c) => ({ value: c, label: c }))}
-              onChange={(city) => updateFilter({ city })}
+              onChange={(city) => {
+                updateFilter({ city });
+                saveRegionPreference(region, city);
+              }}
               allLabel={cities.length === 0 ? 'Sem cidades com dados' : 'Todas as cidades'}
               disabled={cities.length === 0}
               ariaLabel="Selecionar Cidade"

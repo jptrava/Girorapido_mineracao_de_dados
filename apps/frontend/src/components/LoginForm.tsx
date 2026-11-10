@@ -8,6 +8,9 @@ export default function LoginForm({ onSwap }: { onSwap: () => void }) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const isExpired = searchParams.get('expired') === 'true';
+  // Só caminho interno: nunca redireciona para outro site.
+  const nextParam = searchParams.get('next') ?? '';
+  const next = /^\/(?!\/)/.test(nextParam) ? nextParam : '/dashboard';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -36,7 +39,7 @@ export default function LoginForm({ onSwap }: { onSwap: () => void }) {
     try {
       await login({ email, password });
       setIsSuccess(true);
-      setTimeout(() => navigate('/dashboard', { replace: true }), 300);
+      setTimeout(() => navigate(next, { replace: true }), 300);
     } catch {
       setError('Credenciais inválidas. Verifique seu e-mail e senha.');
     } finally {

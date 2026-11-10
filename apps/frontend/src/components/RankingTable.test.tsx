@@ -76,6 +76,29 @@ describe('RankingTable', () => {
     expect(onSelectRow).toHaveBeenCalledWith(expect.objectContaining({ normalizedModel: 'JEEP RENEGADE', vehicleYear: 0 }));
   });
 
+  it('linha com anúncios de particular ganha o atalho, que não abre o detalhe', () => {
+    const onSelectRow = vi.fn();
+    const onOpenOpportunities = vi.fn();
+    render(
+      <RankingTable
+        items={items}
+        onSelectRow={onSelectRow}
+        filters={DEFAULT_RANKING_FILTERS}
+        onFiltersChange={vi.fn()}
+        page={0}
+        totalPages={1}
+        onPageChange={vi.fn()}
+        opportunityCounts={{ 'FIAT STRADA|2020': 3, 'KIA SOUL|2015': 0 }}
+        onOpenOpportunities={onOpenOpportunities}
+      />
+    );
+
+    expect(screen.getAllByRole('button', { name: /de particular/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '3 de particular' }));
+    expect(onOpenOpportunities).toHaveBeenCalledWith(expect.objectContaining({ normalizedModel: 'FIAT STRADA', vehicleYear: 2020 }));
+    expect(onSelectRow).not.toHaveBeenCalled();
+  });
+
   it('ao lado do gráfico, o botão o oculta e aciona onToggleExpand', () => {
     const onToggleExpand = vi.fn();
     const { container } = render(

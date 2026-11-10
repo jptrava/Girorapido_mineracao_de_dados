@@ -49,7 +49,8 @@ api.interceptors.response.use(
       removeToken();
       // Only redirect if not already on login page
       if (!window.location.pathname.includes('/login')) {
-        window.location.href = '/login?expired=true';
+        const next = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/login?expired=true&next=${next}`;
       }
     }
     // 402: logado, mas sem assinatura ativa. Só a tela de assinatura é útil nesse estado.

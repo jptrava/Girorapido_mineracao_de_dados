@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { createPortalSession, logout } from '../services/api';
 import BrandMark from './BrandMark';
 
@@ -7,6 +7,9 @@ const NAV_ITEMS = [
   { to: '/dashboard', label: 'Ranking' },
   { to: '/oportunidades', label: 'Oportunidades' },
 ];
+
+/** Tempo que o aviso de falha do portal fica no botão. */
+const PORTAL_ERROR_MS = 4000;
 
 export default function Header() {
   const [portalFailed, setPortalFailed] = useState(false);
@@ -17,16 +20,17 @@ export default function Header() {
       window.location.assign(await createPortalSession());
     } catch {
       setPortalFailed(true);
+      setTimeout(() => setPortalFailed(false), PORTAL_ERROR_MS);
     }
   };
 
   return (
     <header className="header">
       <div className="header__brand">
-        <div className="header__logo">
+        <Link className="header__logo" to="/dashboard" aria-label="GiroRápido: ir para o Ranking">
           <BrandMark size={32} />
           <span className="header__brand-name">GiroRápido</span>
-        </div>
+        </Link>
       </div>
 
       <nav className="segmented-control header__nav" aria-label="Navegação principal">
@@ -54,7 +58,7 @@ export default function Header() {
           onClick={manageSubscription}
           title="Gerenciar cartão e cancelamento no portal do Stripe"
         >
-          {portalFailed ? 'Assinatura indisponível' : 'Assinatura'}
+          {portalFailed ? 'Assinatura indisponível' : 'Assinatura ↗'}
         </button>
         <button
           className="btn btn--ghost btn--sm"

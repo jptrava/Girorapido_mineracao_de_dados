@@ -411,6 +411,7 @@ a:hover {
 }
 
 .header__logo {
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2369,7 +2370,8 @@ a:hover {
   font-size: 11px;
 }
 
-.detail-table .link-btn {
+.detail-table .link-btn,
+.table__model-cell .link-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2384,7 +2386,8 @@ a:hover {
   transition: all var(--transition-fast);
 }
 
-.detail-table .link-btn:hover {
+.detail-table .link-btn:hover,
+.table__model-cell .link-btn:hover {
   background: var(--accent-glow);
   border-color: rgba(90, 143, 78, 0.3);
 }

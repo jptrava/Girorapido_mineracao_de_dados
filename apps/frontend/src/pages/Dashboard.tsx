@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import type {
   PeriodType,
@@ -11,7 +12,9 @@ import type {
 } from '../types';
 import { PERIOD_LABELS, LEVEL_LABELS, DEFAULT_RANKING_FILTERS } from '../types';
 import type { QuadrantFilter } from '../utils/matrixUtils';
-import { getRanking, getRankingOverview, getCities, getBrands } from '../services/api';
+import { getRanking, getRankingOverview, getCities, getBrands, getOpportunityModels } from '../services/api';
+import { rowKey } from '../utils/matrixUtils';
+import { initialRegion, saveRegionPreference } from '../utils/regionPreference';
 import Header from '../components/Header';
 import RegionFilter from '../components/RegionFilter';
 import PeriodFilter from '../components/PeriodFilter';
@@ -25,12 +28,20 @@ import OpportunityMatrix from '../components/OpportunityMatrix';
 import BackgroundAtmosphere from '../components/BackgroundAtmosphere';
 
 const FILTER_DEBOUNCE_MS = 300;
+/** Valor de `periodo` na URL para a janela de 7 dias; sem o parâmetro, 30 dias. */
+const WEEK_PARAM = '7';
 
 export default function Dashboard() {
-  const [region, setRegion] = useState('SP');
+  const navigate = useNavigate();
+  // UF, período e modelo aberto ficam na URL: sobrevivem ao F5 e o voltar do navegador fecha o detalhe.
+  const [params, setParams] = useSearchParams();
+  const [initial] = useState(() => initialRegion(params.get('uf')));
+  const [region, setRegion] = useState(initial.region);
   const [availableCities, setAvailableCities] = useState<string[]>([]);
   const [availableBrands, setAvailableBrands] = useState<string[]>([]);
-  const [period, setPeriod] = useState<PeriodType>('LAST_30_DAYS');
+  const [period, setPeriod] = useState<PeriodType>(
+    params.get('periodo') === WEEK_PARAM ? 'LAST_7_DAYS' : 'LAST_30_DAYS'
+  );
   // "Por ano" (modelo + ano) ou "Por modelo" (todos os anos): tabela, matriz e KPIs seguem o mesmo nível.
   const [level, setLevel] = useState<RankingLevel>('year');
   const [page, setPage] = useState(0);
@@ -41,7 +52,8 @@ export default function Dashboard() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [selectedRow, setSelectedRow] = useState<RankingRowKey | null>(null);
+  // Anúncios de particular por rowKey() (só modelo + ano do top 30 tem).
+  const [opportunityCounts, setOpportunityCounts] = useState<Record<string, number>>({});
   const isFirstFetch = useRef(true);
   // Id da requisição mais recente: respostas de requisições anteriores são descartadas.
   const latestRequest = useRef(0);
@@ -54,10 +66,30 @@ export default function Dashboard() {
   const [showChart, setShowChart] = useState(false);
 
   // Filtros de ranking consolidados (cidade, marca, preço, giro, ano, ofertas, busca, ordenação)
-  const [filters, setFilters] = useState<RankingFilters>(DEFAULT_RANKING_FILTERS);
+  const [filters, setFilters] = useState<RankingFilters>({ ...DEFAULT_RANKING_FILTERS, city: initial.city });
 
   // Busca e campos de faixa mudam a cada tecla: a requisição usa os filtros estabilizados.
-  const [debouncedFilters, setDebouncedFilters] = useState<RankingFilters>(DEFAULT_RANKING_FILTERS);
+  const [debouncedFilters, setDebouncedFilters] = useState<RankingFilters>(filters);
+
+  const modelParam = params.get('modelo');
+  const yearParam = Number(params.get('ano')) || 0;
+  const selectedRow = useMemo<RankingRowKey | null>(
+    () => (modelParam ? { normalizedModel: modelParam, vehicleYear: yearParam } : null),
+    [modelParam, yearParam]
+  );
+
+  /** Troca parâmetros da URL preservando os demais; valor vazio remove o parâmetro. */
+  const updateParams = (change: Record<string, string>, replace = true) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      Object.entries(change).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+      return next;
+    }, { replace });
+  };
+
+  const openRow = (row: RankingRowKey) =>
+    updateParams({ modelo: row.normalizedModel, ano: String(row.vehicleYear) }, false);
+  const closeRow = () => updateParams({ modelo: '', ano: '' }, false);
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedFilters(filters), FILTER_DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -75,15 +107,25 @@ export default function Dashboard() {
       });
     getCities(region)
       .then((cities) => {
-        if (isCurrent) {
-          setAvailableCities((cities || []).sort((a, b) => a.localeCompare(b, 'pt-BR')));
-        }
+        if (!isCurrent) return;
+        const list = (cities || []).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        setAvailableCities(list);
+        // Cidade vinda de Oportunidades pode não existir no ranking: volta para a UF inteira.
+        setFilters((prev) => (prev.city && !list.includes(prev.city) ? { ...prev, city: '' } : prev));
       })
       .catch(() => {
         if (isCurrent) {
           setAvailableCities([]);
         }
       });
+    getOpportunityModels(region)
+      .then((models) => {
+        if (isCurrent) {
+          setOpportunityCounts(Object.fromEntries(models.map((m) => [rowKey(m), m.opportunityCount])));
+        }
+      })
+      // Sem a contagem a lista só perde o atalho; nada é inventado.
+      .catch(() => { if (isCurrent) setOpportunityCounts({}); });
     return () => {
       isCurrent = false;
     };
@@ -146,16 +188,21 @@ export default function Dashboard() {
     setPage(0);
     setFilters(DEFAULT_RANKING_FILTERS);
     setDebouncedFilters(DEFAULT_RANKING_FILTERS);
+    setOpportunityCounts({});
+    updateParams({ uf: newRegion });
+    saveRegionPreference(newRegion, '');
   };
 
   const handleCityChange = (city: string) => {
     setFilters((prev) => ({ ...prev, city }));
     setPage(0);
+    saveRegionPreference(region, city);
   };
 
   const handlePeriodChange = (newPeriod: PeriodType) => {
     setPeriod(newPeriod);
     setPage(0);
+    updateParams({ periodo: newPeriod === 'LAST_7_DAYS' ? WEEK_PARAM : '' });
   };
 
   const handleLevelChange = (newLevel: RankingLevel) => {
@@ -169,6 +216,8 @@ export default function Dashboard() {
 
   const handleFiltersChange = (newFilters: RankingFilters) => {
     setFilters(newFilters);
+    // "Limpar filtros" e a pílula da cidade também mudam a cidade lembrada.
+    if (newFilters.city !== filters.city) saveRegionPreference(region, newFilters.city);
     // page é resetado pelo próprio RankingTable quando muda um filtro
   };
 
@@ -263,7 +312,7 @@ export default function Dashboard() {
                       <OpportunityMatrix
                         points={overview?.matrix ?? []}
                         region={region}
-                        onSelectRow={setSelectedRow}
+                        onSelectRow={openRow}
                         activeFilter={activeQuadrant}
                         onFilterChange={setActiveQuadrant}
                         hoveredKey={hoveredKey}
@@ -283,7 +332,7 @@ export default function Dashboard() {
                   >
                     <RankingTable
                       items={items}
-                      onSelectRow={setSelectedRow}
+                      onSelectRow={openRow}
                       hoveredKey={hoveredKey}
                       onHoverKey={setHoveredKey}
                       activeFilter={activeQuadrant}
@@ -295,6 +344,14 @@ export default function Dashboard() {
                       onPageChange={handlePageChange}
                       brands={availableBrands}
                       yearFilterDisabled={level === 'model'}
+                      opportunityCounts={opportunityCounts}
+                      onOpenOpportunities={(row) =>
+                        navigate(`/oportunidades?${new URLSearchParams({
+                          uf: region,
+                          modelo: row.normalizedModel,
+                          ano: String(row.vehicleYear),
+                        })}`)
+                      }
                       isExpanded={!showChart}
                       onToggleExpand={() => setShowChart((prev) => !prev)}
                     />
@@ -313,7 +370,7 @@ export default function Dashboard() {
             city={filters.city}
             period={period}
             row={selectedRow}
-            onClose={() => setSelectedRow(null)}
+            onClose={closeRow}
             showOpportunities
           />
         )}

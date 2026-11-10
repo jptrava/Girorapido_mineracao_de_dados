@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { getToken, isJwtExpired, removeToken } from './services/api';
 import LandingPage from './landing/LandingPage';
 
@@ -11,13 +11,14 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Oportunidades = lazy(() => import('./pages/Oportunidades'));
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { pathname, search } = useLocation();
   const token = getToken();
   if (!token) {
     return <Navigate to="/login" replace />;
   }
   if (isJwtExpired(token)) {
     removeToken();
-    return <Navigate to="/login?expired=true" replace />;
+    return <Navigate to={`/login?expired=true&next=${encodeURIComponent(pathname + search)}`} replace />;
   }
   return <>{children}</>;
 }
@@ -25,7 +26,13 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <BrowserRouter>
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }} aria-label="Carregando">
+            <span className="spinner" style={{ width: 28, height: 28 }} />
+          </div>
+        }
+      >
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/create-account" element={<AuthPage />} />

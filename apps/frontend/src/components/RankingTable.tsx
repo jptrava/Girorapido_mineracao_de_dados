@@ -29,6 +29,9 @@ interface RankingTableProps {
   brands?: string[];
   /** Nível "Por modelo": o filtro de ano não se aplica. */
   yearFilterDisabled?: boolean;
+  /** Anúncios de particular por rowKey(); linha com anúncios ganha o atalho para Oportunidades. */
+  opportunityCounts?: Record<string, number>;
+  onOpenOpportunities?: (row: RankingRowKey) => void;
   /** Lista sozinha na tela (gráfico oculto). */
   isExpanded?: boolean;
   /** Mostra ou oculta o gráfico ao lado da lista. */
@@ -85,6 +88,8 @@ export default function RankingTable({
   onPageChange,
   brands = [],
   yearFilterDisabled = false,
+  opportunityCounts = {},
+  onOpenOpportunities,
   isExpanded = false,
   onToggleExpand,
 }: RankingTableProps) {
@@ -227,6 +232,7 @@ export default function RankingTable({
                 const status = getGiroStatus(item.medianDaysOnLot);
                 const isHovered = hoveredKey === key;
                 const lowSample = item.soldCount > 0 && item.soldCount < LOW_SAMPLE_SALES;
+                const opportunities = opportunityCounts[key] ?? 0;
 
                 return (
                   <tr
@@ -247,6 +253,19 @@ export default function RankingTable({
                       <div className="table__model-cell">
                         <span className="model-name">{item.normalizedModel}</span>
                         <span className="year-badge">{item.vehicleYear || 'Todos os anos'}</span>
+                        {onOpenOpportunities && opportunities > 0 && (
+                          <button
+                            type="button"
+                            className="link-btn"
+                            title={`Ver anúncios de particular de ${rowLabel(item)}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenOpportunities(item);
+                            }}
+                          >
+                            {opportunities} de particular
+                          </button>
+                        )}
                       </div>
                     </td>
                     <td>
