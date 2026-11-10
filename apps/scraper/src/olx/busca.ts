@@ -45,9 +45,9 @@ function loadConfig(): BuscaConfig {
     proxyUrls: (process.env.OLX_PROXY_URLS ?? process.env.PROXY_URLS ?? "").split(",").map((s) => s.trim()).filter(Boolean),
     redisUrl: process.env.REDIS_URL || null,
     redisStreamKey: process.env.REDIS_STREAM_KEY || "girorapido:events",
-    maxAttempts: Math.max(1, int("OLX_MAX_TENTATIVAS", 5)),
+    maxAttempts: Math.max(1, int("OLX_MAX_TENTATIVAS", 10)),
     pagesPerTarget: Math.max(1, int("OLX_PAGINAS_POR_MODELO", 1)),
-    maxRequests: Math.max(1, int("OLX_MAX_REQUISICOES", 200)),
+    maxRequests: Math.max(1, int("OLX_MAX_REQUISICOES", 350)),
     pauseMs: int("OLX_PAUSA_MS", 1500),
   };
 }
