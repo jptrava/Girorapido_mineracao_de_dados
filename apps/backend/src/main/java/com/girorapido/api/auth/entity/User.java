@@ -3,6 +3,7 @@ package com.girorapido.api.auth.entity;
 import jakarta.persistence.*;
 import lombok.Getter;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -22,6 +23,9 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 50)
     private UserRole role;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt = Instant.now();
 
     protected User() {}
 
@@ -45,5 +49,9 @@ public class User {
 
     public UserRole getRole() {
         return role;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 }

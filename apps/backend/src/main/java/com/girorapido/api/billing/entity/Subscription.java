@@ -26,10 +26,13 @@ public class Subscription {
     @Column(name = "user_id", nullable = false, unique = true)
     private UUID userId;
 
-    @Column(name = "stripe_customer_id", nullable = false, length = 255)
+    /** Quem originou a assinatura: pagamento no Stripe ou concessão do admin (sem dados do Stripe). */
+    public enum Source { STRIPE, ADMIN }
+
+    @Column(name = "stripe_customer_id", length = 255)
     private String stripeCustomerId;
 
-    @Column(name = "stripe_subscription_id", nullable = false, unique = true, length = 255)
+    @Column(name = "stripe_subscription_id", unique = true, length = 255)
     private String stripeSubscriptionId;
 
     @Column(nullable = false, length = 50)
@@ -38,6 +41,10 @@ public class Subscription {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Plan plan;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Source source = Source.STRIPE;
 
     @Column(name = "current_period_end")
     private Instant currentPeriodEnd;
@@ -55,6 +62,13 @@ public class Subscription {
         update(status, plan, currentPeriodEnd);
     }
 
+    /** Conta liberada pelo admin: ativa, sem prazo, sem Stripe. */
+    public static Subscription byAdmin(UUID userId, Plan plan) {
+        var subscription = new Subscription(userId, null, null, "active", plan, null);
+        subscription.source = Source.ADMIN;
+        return subscription;
+    }
+
     public void update(String status, Plan plan, Instant currentPeriodEnd) {
         this.status = status;
         this.plan = plan;
@@ -66,6 +80,7 @@ public class Subscription {
     public void renew(String stripeCustomerId, String stripeSubscriptionId, String status, Plan plan, Instant currentPeriodEnd) {
         this.stripeCustomerId = stripeCustomerId;
         this.stripeSubscriptionId = stripeSubscriptionId;
+        this.source = Source.STRIPE;
         update(status, plan, currentPeriodEnd);
     }
 
@@ -82,5 +97,6 @@ public class Subscription {
     public String getStripeSubscriptionId() { return stripeSubscriptionId; }
     public String getStatus() { return status; }
     public Plan getPlan() { return plan; }
+    public Source getSource() { return source; }
     public Instant getCurrentPeriodEnd() { return currentPeriodEnd; }
 }

@@ -96,7 +96,8 @@ public class BillingService {
     public String upgradeUrl(User user) {
         var subscription = subscriptionRepository.findByUserId(user.getId())
                 .orElseThrow(() -> new NoSuchElementException("Subscription not found"));
-        if (!subscription.isActive() || subscription.getPlan() != Plan.STANDARD) {
+        if (!subscription.isActive() || subscription.getPlan() != Plan.STANDARD
+                || subscription.getStripeSubscriptionId() == null) {
             throw new IllegalArgumentException("Upgrade not available");
         }
         return stripe.createUpgradeSession(subscription.getStripeCustomerId(), subscription.getStripeSubscriptionId());
@@ -104,6 +105,7 @@ public class BillingService {
 
     public String portalUrl(User user) {
         var subscription = subscriptionRepository.findByUserId(user.getId())
+                .filter(s -> s.getStripeCustomerId() != null)
                 .orElseThrow(() -> new NoSuchElementException("Subscription not found"));
         return stripe.createPortalSession(subscription.getStripeCustomerId());
     }

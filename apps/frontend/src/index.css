@@ -498,6 +498,61 @@ a:hover {
   background: var(--accent-dim);
 }
 
+/* ── Painel admin ─────────────────────────────────────────── */
+.admin__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-6);
+}
+
+.admin__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+/* table-card tem altura fixa (lista do ranking); aqui o conteúdo define a altura. */
+.table-card.admin__section {
+  height: auto;
+  margin-bottom: var(--esp-6);
+}
+
+.admin__form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: var(--esp-4);
+  align-items: end;
+  padding: 16px 20px;
+}
+
+@media (max-width: 700px) {
+  .admin__form {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin__search {
+  max-width: 280px;
+}
+
+.admin__actions {
+  display: flex;
+  gap: var(--esp-2);
+  flex-wrap: wrap;
+}
+
+.admin__muted {
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
+.admin__empty {
+  padding: var(--esp-6);
+  text-align: center;
+}
+
 .btn--blue {
   background: var(--blue);
   color: #ffffff;
