@@ -1,78 +1,136 @@
-import { useEffect, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, ArrowUpRight, Check, Menu, RotateCcw, Search, X } from 'lucide-react';
-import { PLAN, PREVIEW_ROWS, REVIEWS, formatMonthlyPrice } from './content';
-import { BRAZILIAN_STATES, GIRO_FILTER_LABELS } from '../types';
-import type { GiroFilter } from '../types';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'motion/react';
+import { ArrowDown, ArrowRight, Banknote, Check, Menu, Search, Timer, X } from 'lucide-react';
 import { isAuthenticated } from '../services/api';
+import { PLAN, formatMonthlyPrice } from './content';
 import BrandMark from '../components/BrandMark';
 import heroImagem from './img/hero.webp';
-import carroLateral from './img/carro-lateral.webp';
-import carroTraseira from './img/carro-traseira.webp';
 import porDoSol from './img/por-do-sol.webp';
 import './landing.css';
 
+/** Telas do pitch, na ordem da apresentação. O id é a âncora; o rótulo aparece no indicador lateral. */
+const SLIDES = [
+  { id: 'inicio', label: 'Início' },
+  { id: 'hoje', label: 'Como é hoje' },
+  { id: 'ranking', label: 'O que sai mais rápido' },
+  { id: 'oportunidades', label: 'Oportunidades de compra' },
+  { id: 'como-funciona', label: 'Como funciona' },
+  { id: 'resultados', label: 'O que você ganha' },
+  { id: 'para-quem', label: 'Para quem é' },
+  { id: 'assinatura', label: 'Assinatura' },
+  { id: 'comecar', label: 'Começar' },
+] as const;
+
 const NAV_LINKS = [
-  { href: '#recursos', label: 'Recursos' },
-  { href: '#ranking', label: 'Ranking' },
+  { href: '#ranking', label: 'O que sai mais rápido' },
+  { href: '#oportunidades', label: 'Oportunidades' },
   { href: '#como-funciona', label: 'Como funciona' },
-  { href: '#planos', label: 'Planos' },
+  { href: '#assinatura', label: 'Assinatura' },
+];
+
+const PAINS = [
+  { icon: Search, text: 'Você abre a FIPE e fica caçando anúncio.' },
+  { icon: Timer, text: 'Nem todo carro barato é um carro que sai rápido.' },
+  { icon: Banknote, text: 'Carro parado no pátio é dinheiro parado.' },
 ];
 
 const STEPS = [
-  {
-    title: 'Coleta',
-    text: 'Anúncios públicos de veículos entram com preço, ano, quilometragem e cidade.',
-  },
-  {
-    title: 'Padronização',
-    text: 'Marca e modelo são normalizados: "ONIX LT 1.0" e "Onix 1.0 LT" viram o mesmo carro.',
-  },
-  {
-    title: 'Acompanhamento',
-    text: 'Cada anúncio é verificado até sair do ar. Esse intervalo é o tempo de pátio.',
-  },
-  {
-    title: 'Decisão',
-    text: 'Você vê o tempo médio por modelo, estado e cidade antes de dar o lance.',
-  },
+  'A gente acompanha os anúncios de lojas todos os dias.',
+  'Descobre quais carros saem mais rápido no seu estado e na sua cidade.',
+  'Busca os particulares desses carros em outras plataformas e te mostra as melhores margens.',
 ];
 
-const BRANDS = ['Chevrolet', 'Fiat', 'Volkswagen', 'Hyundai', 'Toyota', 'Jeep', 'Renault', 'Honda'];
-
-const PRICE_RANGES = [
-  { value: 'ate-50', label: 'Até R$ 50 mil' },
-  { value: '50-100', label: 'R$ 50 a 100 mil' },
-  { value: '100-150', label: 'R$ 100 a 150 mil' },
-  { value: 'acima-150', label: 'Acima de R$ 150 mil' },
+const BENEFITS = [
+  'Menos tempo procurando carro.',
+  'Compra com margem, de carro que tem saída.',
+  'Menos dinheiro parado no pátio.',
+  'Decisão com base no mercado, não só no feeling.',
 ];
 
-const RANKING_FILTERS: GiroFilter[] = ['all', 'fast', 'normal', 'slow'];
-
+const SIGNUP_PATH = '/create-account';
 const EASE = [0.16, 1, 0.3, 1] as const;
 
-const currency = (value: number) =>
-  value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+/* ── Prints do sistema ─────────────────────────────────────────
+   Gerados por `npm run prints:landing` em ./prints, a partir de um ambiente com dados
+   reais. Enquanto a pasta não existe, as seções aparecem sem a imagem: a página nunca
+   mostra tela montada à mão. */
+interface PrintSize {
+  largura: number;
+  altura: number;
+}
+
+const PRINT_SIZES: Record<string, PrintSize> =
+  Object.values(
+    import.meta.glob<Record<string, PrintSize>>('./prints/manifest.json', { eager: true, import: 'default' }),
+  )[0] ?? {};
+
+const PRINT_URLS = import.meta.glob<string>('./prints/*.{webp,png}', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+
+type PrintName = 'ranking' | 'oportunidades' | 'oportunidade-zoom';
+
+function findPrint(name: PrintName) {
+  const size = PRINT_SIZES[name];
+  const webp = PRINT_URLS[`./prints/${name}.webp`];
+  if (!size || !webp) return null;
+  return { webp, png: PRINT_URLS[`./prints/${name}.png`] ?? webp, ...size };
+}
+
+function SystemPrint({
+  name,
+  alt,
+  framed = true,
+  eager = false,
+  className = '',
+}: {
+  name: PrintName;
+  alt: string;
+  framed?: boolean;
+  eager?: boolean;
+  className?: string;
+}) {
+  const print = findPrint(name);
+  if (!print) return null;
+  return (
+    <figure className={`lp-print ${framed ? 'lp-print--framed' : ''} ${className}`}>
+      {framed && <div className="lp-print__bar" aria-hidden="true" />}
+      <picture>
+        <source srcSet={print.webp} type="image/webp" />
+        <img
+          src={print.png}
+          alt={alt}
+          width={print.largura}
+          height={print.altura}
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+        />
+      </picture>
+    </figure>
+  );
+}
 
 /** Bloco que entra ao aparecer na tela; parado com movimento reduzido. */
 function Reveal({
   children,
-  className,
+  className = '',
   delay = 0,
   as = 'div',
 }: {
   children: ReactNode;
   className?: string;
   delay?: number;
-  as?: 'div' | 'li' | 'figure';
+  as?: 'div' | 'li';
 }) {
   const reduce = useReducedMotion();
   const Tag = motion[as];
   return (
     <Tag
-      className={className}
+      className={`lp-reveal ${className}`}
       initial={reduce ? false : { opacity: 0, y: 28 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.25 }}
@@ -81,6 +139,70 @@ function Reveal({
       {children}
     </Tag>
   );
+}
+
+/**
+ * Modo apresentação: acompanha a tela que está no centro da janela e leva à próxima
+ * ou à anterior pelo teclado (setas, PageDown/PageUp e espaço).
+ */
+function usePitchNavigation() {
+  const reduce = useReducedMotion();
+  const [active, setActive] = useState(0);
+  const activeRef = useRef(0);
+
+  const goTo = useCallback(
+    (index: number) => {
+      const slide = document.getElementById(SLIDES[index]?.id ?? '');
+      slide?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    },
+    [reduce],
+  );
+
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return;
+    const slides = SLIDES.map((slide) => document.getElementById(slide.id));
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const index = slides.indexOf(entry.target as HTMLElement);
+          activeRef.current = index;
+          setActive(index);
+        }
+      },
+      // Faixa estreita no meio da janela: ativa é a tela que cruza o centro.
+      { rootMargin: '-49% 0px -49% 0px' },
+    );
+    slides.forEach((slide) => slide && observer.observe(slide));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, select, textarea, [contenteditable]')) return;
+      if (event.key === ' ' && target?.closest('button, a')) return;
+
+      const forward = ['ArrowDown', 'PageDown'].includes(event.key) || (event.key === ' ' && !event.shiftKey);
+      const back = ['ArrowUp', 'PageUp'].includes(event.key) || (event.key === ' ' && event.shiftKey);
+      if (!forward && !back) return;
+
+      // Tela mais alta que a janela (zoom, notebook pequeno): deixa a rolagem normal mostrar o resto.
+      const rect = document.getElementById(SLIDES[activeRef.current].id)?.getBoundingClientRect();
+      if (rect && forward && rect.bottom > window.innerHeight + 48) return;
+      if (rect && back && rect.top < -48) return;
+
+      const next = activeRef.current + (forward ? 1 : -1);
+      if (next < 0 || next >= SLIDES.length) return;
+      event.preventDefault();
+      goTo(next);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [goTo]);
+
+  return { active, goTo };
 }
 
 function Brand() {
@@ -118,8 +240,8 @@ function LandingNav() {
           <Link to={loggedIn ? '/dashboard' : '/login'} className="lp-nav__signin">
             {loggedIn ? 'Dashboard' : 'Entrar'}
           </Link>
-          <Link to="/create-account" className="lp-btn lp-btn--go lp-btn--sm">
-            Criar conta
+          <Link to={SIGNUP_PATH} className="lp-btn lp-btn--go lp-btn--sm">
+            Começar agora
           </Link>
           <button
             type="button"
@@ -147,85 +269,6 @@ function LandingNav() {
   );
 }
 
-/** Barra de consulta do hero: escolhe região e leva ao ranking (login antes, se preciso). */
-function HeroSearch() {
-  const navigate = useNavigate();
-  const [period, setPeriod] = useState<'30' | '7'>('30');
-
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    navigate(isAuthenticated() ? '/dashboard' : '/login');
-  };
-
-  return (
-    <form
-      className="lp-search"
-      onSubmit={submit}
-      onReset={() => setPeriod('30')}
-      aria-label="Consultar o giro da sua região"
-    >
-      <fieldset className="lp-search__period">
-        <legend className="lp-sr-only">Período</legend>
-        {(['30', '7'] as const).map((value) => (
-          <label key={value} className="lp-search__pill" data-active={period === value}>
-            <input
-              type="radio"
-              name="periodo"
-              value={value}
-              checked={period === value}
-              onChange={() => setPeriod(value)}
-            />
-            Últimos {value} dias
-          </label>
-        ))}
-      </fieldset>
-
-      <div className="lp-search__fields">
-        <label className="lp-field">
-          <span className="lp-field__label">Estado</span>
-          <select name="uf" defaultValue="SP">
-            {BRAZILIAN_STATES.map((state) => (
-              <option key={state.uf} value={state.uf}>
-                {state.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="lp-field">
-          <span className="lp-field__label">Marca</span>
-          <select name="marca" defaultValue="">
-            <option value="">Todas as marcas</option>
-            {BRANDS.map((brand) => (
-              <option key={brand} value={brand}>
-                {brand}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="lp-field">
-          <span className="lp-field__label">Faixa de preço</span>
-          <select name="preco" defaultValue="">
-            <option value="">Qualquer valor</option>
-            {PRICE_RANGES.map((range) => (
-              <option key={range.value} value={range.value}>
-                {range.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="lp-search__buttons">
-          <button type="submit" className="lp-round lp-round--go" aria-label="Ver o giro">
-            <Search size={20} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-          <button type="reset" className="lp-round" aria-label="Limpar filtros">
-            <RotateCcw size={18} strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-    </form>
-  );
-}
-
 function Hero() {
   const reduce = useReducedMotion();
   const enter = (delay: number) =>
@@ -238,161 +281,120 @@ function Hero() {
         };
 
   return (
-    <section className="lp-hero" aria-labelledby="hero-title">
+    <section id="inicio" className="lp-slide lp-hero" aria-labelledby="hero-title">
       <div className="lp-hero__card">
         <img className="lp-hero__image" src={heroImagem} alt="" fetchPriority="high" decoding="async" />
         <div className="lp-hero__scrim" aria-hidden="true" />
         <LandingNav />
         <div className="lp-hero__content">
-          <motion.p className="lp-eyebrow" {...enter(0.05)}>
-            Para lojistas de seminovos
-          </motion.p>
-          <motion.h1 id="hero-title" className="lp-hero__title" {...enter(0.12)}>
-            Saiba quais carros saem rápido do pátio.
+          <motion.h1 id="hero-title" className="lp-hero__title" {...enter(0.05)}>
+            Quem compra bem, vende bem.
           </motion.h1>
-          <motion.p className="lp-hero__lead" {...enter(0.2)}>
-            Tempo médio de venda por modelo, estado e cidade, calculado a partir de anúncios reais.
+          <motion.p className="lp-hero__lead" {...enter(0.14)}>
+            Saiba quais carros saem mais rápido e receba as melhores oportunidades de compra de particular,
+            com a margem já calculada.
           </motion.p>
-        </div>
-        <motion.div
-          className="lp-hero__search"
-          initial={reduce ? false : { opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.4, ease: EASE }}
-        >
-          <HeroSearch />
-        </motion.div>
-      </div>
-    </section>
-  );
-}
-
-function Bento() {
-  return (
-    <section id="recursos" className="lp-section" aria-labelledby="bento-title">
-      <div className="lp-wrap">
-        <Reveal>
-          <h2 id="bento-title" className="lp-h2">
-            Preço de tabela não diz o que vende. <span className="lp-h2__muted">O tempo de pátio diz.</span>
-          </h2>
-        </Reveal>
-
-        <div className="lp-bento">
-          <Reveal className="lp-bento__cell lp-bento__photo" delay={0.05}>
-            <img src={carroLateral} alt="Carro preto em estrada no deserto ao entardecer" loading="lazy" decoding="async" />
-          </Reveal>
-          <Reveal className="lp-bento__cell lp-bento__accent" delay={0.1}>
-            <span className="lp-bento__big">30 min</span>
-            <p>O ranking é recalculado a cada meia hora com os anúncios que entraram e saíram.</p>
-          </Reveal>
-          <Reveal className="lp-bento__cell lp-bento__dark" delay={0.15}>
-            <BrandMark size={44} />
-            <h3>Feito para quem compra para revender</h3>
-            <p>
-              Antes do lance, você vê quanto tempo o mesmo modelo, no mesmo ano, levou para vender na
-              sua cidade.
-            </p>
-          </Reveal>
-          <Reveal className="lp-bento__cell lp-bento__sources" delay={0.2}>
-            <h3>Anúncios da OLX e da Webmotors</h3>
-            <p>Cada anúncio é acompanhado até sair do ar.</p>
-          </Reveal>
-          <Reveal className="lp-bento__cell lp-bento__tall" delay={0.25}>
-            <img src={carroTraseira} alt="" loading="lazy" decoding="async" />
-            <p className="lp-bento__overlay">Comprou certo quando o carro sai em 15 dias.</p>
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Banner() {
-  return (
-    <section className="lp-section lp-section--tight" aria-labelledby="banner-title">
-      <div className="lp-wrap">
-        <Reveal className="lp-banner">
-          <img className="lp-banner__image" src={porDoSol} alt="" loading="lazy" decoding="async" />
-          <div className="lp-banner__content">
-            <h2 id="banner-title" className="lp-banner__title">
-              Antes do lance, veja o giro.
-            </h2>
-            <p>Abra um modelo e compare com os anúncios que ainda estão no ar na sua região.</p>
-            <Link to="/create-account" className="lp-btn lp-btn--go">
-              Criar conta
+          <motion.div className="lp-hero__actions" {...enter(0.22)}>
+            <Link to={SIGNUP_PATH} className="lp-btn lp-btn--go">
+              Começar agora
               <ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" />
             </Link>
-          </div>
+            <a href="#hoje" className="lp-btn lp-btn--ghost">
+              Ver como funciona
+              <ArrowDown size={18} strokeWidth={1.75} aria-hidden="true" />
+            </a>
+          </motion.div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Today() {
+  return (
+    <section id="hoje" className="lp-slide" aria-labelledby="hoje-title">
+      <div className="lp-wrap lp-today">
+        <Reveal>
+          <h2 id="hoje-title" className="lp-h2 lp-h2--xl">
+            Hoje, comprar bem dá trabalho.
+          </h2>
         </Reveal>
+        <ul className="lp-today__list">
+          {PAINS.map(({ icon: Icon, text }, index) => (
+            <Reveal key={text} as="li" className="lp-today__item" delay={0.08 * (index + 1)}>
+              <Icon size={36} strokeWidth={1.5} aria-hidden="true" />
+              <p>{text}</p>
+            </Reveal>
+          ))}
+        </ul>
       </div>
     </section>
   );
 }
 
 function Ranking() {
-  const [filter, setFilter] = useState<GiroFilter>('all');
-  const reduce = useReducedMotion();
-  const rows = PREVIEW_ROWS.filter((row) => filter === 'all' || row.status === filter);
-
+  const hasPrint = findPrint('ranking') !== null;
   return (
-    <section id="ranking" className="lp-section" aria-labelledby="ranking-title">
-      <div className="lp-wrap">
-        <div className="lp-ranking__head">
-          <Reveal>
-            <h2 id="ranking-title" className="lp-h2">
-              O mercado da sua região, em uma lista.
-            </h2>
+    <section id="ranking" className="lp-slide" aria-labelledby="ranking-title">
+      <div className={`lp-wrap lp-wrap--wide lp-split ${hasPrint ? '' : 'lp-split--solo'}`}>
+        <Reveal className="lp-split__copy">
+          <h2 id="ranking-title" className="lp-h2">
+            Veja o que está saindo mais rápido no seu estado.
+          </h2>
+          <p className="lp-lead">
+            A gente acompanha os anúncios das lojas todos os dias e mostra os carros que mais giram. Por estado
+            e também por cidade.
+          </p>
+          <ul className="lp-chips" aria-label="Filtros que você pode trocar">
+            <li className="lp-chip lp-chip--on">Estado: SP</li>
+            <li className="lp-chip">Todas as cidades</li>
+            <li className="lp-chips__hint">Troque o estado ou escolha a sua cidade.</li>
+          </ul>
+        </Reveal>
+        {hasPrint && (
+          <Reveal className="lp-split__media" delay={0.1}>
+            <SystemPrint
+              name="ranking"
+              alt="Tela de ranking do GiroRápido no estado de São Paulo: lista dos carros que vendem mais rápido, com dias para vender e preço de mercado."
+            />
           </Reveal>
-          <div className="lp-tabs" role="group" aria-label="Filtrar por faixa de giro">
-            {RANKING_FILTERS.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className="lp-tabs__item"
-                aria-pressed={filter === value}
-                onClick={() => setFilter(value)}
-              >
-                {GIRO_FILTER_LABELS[value]}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
+      </div>
+    </section>
+  );
+}
 
-        <motion.ul className="lp-cards" layout={!reduce}>
-          <AnimatePresence mode="popLayout" initial={false}>
-            {rows.map((row) => (
-              <motion.li
-                key={row.segment}
-                layout={!reduce}
-                className="lp-card"
-                initial={reduce ? false : { opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={reduce ? undefined : { opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.35, ease: EASE }}
-              >
-                <div className="lp-card__top">
-                  <span className={`lp-giro lp-giro--${row.status}`}>{GIRO_FILTER_LABELS[row.status]}</span>
-                </div>
-                <p className="lp-card__days">
-                  {row.days}
-                  <span> dias</span>
-                </p>
-                <h3 className="lp-card__name">{row.segment}</h3>
-                <dl className="lp-card__specs">
-                  <div>
-                    <dt>Preço médio</dt>
-                    <dd>{currency(row.price)}</dd>
-                  </div>
-                  <div>
-                    <dt>Região</dt>
-                    <dd>SP</dd>
-                  </div>
-                </dl>
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </motion.ul>
-        <p className="lp-note">Exemplo com dados fictícios. Não representa o mercado real.</p>
+function Opportunities() {
+  const hasPrint = findPrint('oportunidades') !== null;
+  return (
+    <section id="oportunidades" className="lp-slide" aria-labelledby="oportunidades-title">
+      <div className="lp-wrap lp-wrap--wide">
+        <div className={`lp-spot ${hasPrint ? '' : 'lp-spot--solo'}`}>
+          <Reveal className="lp-spot__copy">
+            <h2 id="oportunidades-title" className="lp-h2">
+              A oportunidade chega pronta.
+            </h2>
+            <p className="lp-lead">
+              Para os 30 carros que mais saem, a gente busca anúncios de particular em outras plataformas e
+              mostra os que têm a melhor margem para você. É só entrar em contato e fechar negócio.
+            </p>
+            <p className="lp-note">Margem estimada; preparo e quilometragem ficam por sua conta.</p>
+          </Reveal>
+          {hasPrint && (
+            <Reveal className="lp-spot__media" delay={0.1}>
+              <SystemPrint
+                name="oportunidades"
+                alt="Tela de oportunidades de compra do GiroRápido em São Paulo: anúncios de particular com preço, preço FIPE e margem estimada em destaque."
+              />
+              <SystemPrint
+                name="oportunidade-zoom"
+                framed={false}
+                className="lp-spot__zoom"
+                alt="Recorte de uma oportunidade: dados do carro, preço do anúncio, preço FIPE e a margem estimada em verde."
+              />
+            </Reveal>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -400,26 +402,66 @@ function Ranking() {
 
 function HowItWorks() {
   return (
-    <section id="como-funciona" className="lp-how" aria-labelledby="how-title">
-      <div className="lp-wrap lp-how__grid">
-        <div className="lp-how__media">
-          <img src={carroLateral} alt="" loading="lazy" decoding="async" />
-        </div>
-        <div className="lp-how__copy">
-          <Reveal>
-            <h2 id="how-title" className="lp-h2">
-              Do anúncio publicado ao tempo médio de pátio.
+    <section id="como-funciona" className="lp-slide lp-slide--tinted" aria-labelledby="how-title">
+      <div className="lp-wrap">
+        <Reveal>
+          <h2 id="how-title" className="lp-h2 lp-h2--xl">
+            Como funciona.
+          </h2>
+        </Reveal>
+        <ol className="lp-steps">
+          {STEPS.map((step, index) => (
+            <Reveal key={step} as="li" className="lp-steps__item" delay={0.1 * index}>
+              <span className="lp-steps__number" aria-hidden="true">
+                {index + 1}
+              </span>
+              <p>{step}</p>
+            </Reveal>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+function Results() {
+  return (
+    <section id="resultados" className="lp-slide" aria-labelledby="results-title">
+      <div className="lp-wrap">
+        <Reveal>
+          <h2 id="results-title" className="lp-h2 lp-h2--xl">
+            Compre melhor. <span className="lp-h2__accent">Gire mais rápido.</span>
+          </h2>
+        </Reveal>
+        <ul className="lp-gains">
+          {BENEFITS.map((benefit, index) => (
+            <Reveal key={benefit} as="li" className="lp-gains__item" delay={0.06 * index}>
+              <Check size={28} strokeWidth={2} aria-hidden="true" />
+              <p>{benefit}</p>
+            </Reveal>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function Audience() {
+  return (
+    <section id="para-quem" className="lp-slide" aria-labelledby="audience-title">
+      <div className="lp-wrap lp-wrap--wide">
+        <Reveal className="lp-banner">
+          <img className="lp-banner__image" src={porDoSol} alt="" loading="lazy" decoding="async" />
+          <div className="lp-banner__content">
+            <h2 id="audience-title" className="lp-h2 lp-h2--xl">
+              Feito para quem compra para revender.
             </h2>
-          </Reveal>
-          <ol className="lp-how__steps">
-            {STEPS.map((step, index) => (
-              <Reveal key={step.title} as="li" className="lp-how__step" delay={index * 0.06}>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </Reveal>
-            ))}
-          </ol>
-        </div>
+            <p>
+              Lojas e revendas de seminovos que compram por troca, leilão ou de particular e querem comprar
+              melhor.
+            </p>
+          </div>
+        </Reveal>
       </div>
     </section>
   );
@@ -427,18 +469,15 @@ function HowItWorks() {
 
 function Pricing() {
   return (
-    <section id="planos" className="lp-section" aria-labelledby="pricing-title">
+    <section id="assinatura" className="lp-slide" aria-labelledby="pricing-title">
       <div className="lp-wrap lp-pricing">
-        <Reveal className="lp-pricing__copy">
-          <h2 id="pricing-title" className="lp-h2">
-            Um plano. Todos os estados.
+        <Reveal>
+          <h2 id="pricing-title" className="lp-h2 lp-h2--xl">
+            Uma assinatura. Todos os estados.
           </h2>
-          <p className="lp-lead">Sem limite de cidades ou consultas. Cancele quando quiser.</p>
-          <p className="lp-note">Valor provisório. O preço final ainda será confirmado.</p>
+          <p className="lp-lead">{PLAN.summary}</p>
         </Reveal>
         <Reveal className="lp-plan" delay={0.1}>
-          <h3 className="lp-plan__name">{PLAN.name}</h3>
-          <p className="lp-plan__summary">{PLAN.summary}</p>
           <p className="lp-plan__price">
             <span className="lp-plan__amount">{formatMonthlyPrice(PLAN.monthlyPrice)}</span>
             <span className="lp-plan__period">/mês</span>
@@ -446,13 +485,14 @@ function Pricing() {
           <ul className="lp-plan__benefits">
             {PLAN.benefits.map((benefit) => (
               <li key={benefit}>
-                <Check size={16} strokeWidth={2} aria-hidden="true" />
+                <Check size={20} strokeWidth={2} aria-hidden="true" />
                 {benefit}
               </li>
             ))}
           </ul>
-          <Link to="/create-account" className="lp-btn lp-btn--go lp-plan__cta">
-            Criar conta
+          <Link to={SIGNUP_PATH} className="lp-btn lp-btn--go lp-btn--lg lp-plan__cta">
+            Começar agora
+            <ArrowRight size={20} strokeWidth={1.75} aria-hidden="true" />
           </Link>
         </Reveal>
       </div>
@@ -460,108 +500,89 @@ function Pricing() {
   );
 }
 
-function Reviews() {
-  const [lead, ...rest] = REVIEWS;
+function FinalCall() {
   return (
-    <section className="lp-section" aria-labelledby="reviews-title">
-      <div className="lp-wrap">
+    <div id="comecar" className="lp-slide lp-final">
+      <section className="lp-wrap lp-final__cta" aria-labelledby="final-title">
         <Reveal>
-          <p className="lp-eyebrow">Depoimentos</p>
-          <h2 id="reviews-title" className="lp-h2">
-            Quem compra carro para revender.
+          <h2 id="final-title" className="lp-h2 lp-h2--xl">
+            Pronto para comprar melhor?
           </h2>
-          <p className="lp-note">Depoimentos ilustrativos. Pessoas e falas fictícias.</p>
+          <p className="lp-lead">
+            Comece hoje a ver o que sai mais rápido e as oportunidades de compra do seu estado.
+          </p>
+          <div className="lp-final__actions">
+            <Link to={SIGNUP_PATH} className="lp-btn lp-btn--go lp-btn--lg">
+              Começar agora
+              <ArrowRight size={20} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+            <Link to="/login" className="lp-final__login">
+              Já tenho conta
+            </Link>
+          </div>
         </Reveal>
-        <div className="lp-reviews">
-          <Reveal as="figure" className="lp-quote lp-quote--lead">
-            <blockquote>
-              <p>“{lead.quote}”</p>
-            </blockquote>
-            <Attribution name={lead.name} role={lead.role} place={lead.place} />
-          </Reveal>
-          <div className="lp-reviews__side">
-            {rest.map((review, index) => (
-              <Reveal key={review.name} as="figure" className="lp-quote" delay={0.08 * (index + 1)}>
-                <blockquote>
-                  <p>“{review.quote}”</p>
-                </blockquote>
-                <Attribution name={review.name} role={review.role} place={review.place} />
-              </Reveal>
-            ))}
+      </section>
+      <footer className="lp-footer">
+        <div className="lp-wrap">
+          <p className="lp-footer__wordmark" aria-hidden="true">
+            Giro<span>Rápido</span>
+          </p>
+          <div className="lp-footer__bottom">
+            <Brand />
+            <nav aria-label="Rodapé" className="lp-footer__links">
+              {NAV_LINKS.map((link) => (
+                <a key={link.href} href={link.href}>
+                  {link.label}
+                </a>
+              ))}
+              <Link to="/login">Entrar</Link>
+            </nav>
+            <p className="lp-footer__legal">© {new Date().getFullYear()} GiroRápido</p>
           </div>
         </div>
-      </div>
-    </section>
+      </footer>
+    </div>
   );
 }
 
-function Attribution({ name, role, place }: { name: string; role: string; place: string }) {
+function PitchDots({ active, goTo }: { active: number; goTo: (index: number) => void }) {
   return (
-    <figcaption className="lp-quote__by">
-      <span className="lp-quote__avatar" aria-hidden="true">
-        {name
-          .split(' ')
-          .map((part) => part[0])
-          .slice(0, 2)
-          .join('')}
-      </span>
-      <span>
-        <span className="lp-quote__name">{name}</span>
-        <span className="lp-quote__role">
-          {role}, {place}
-        </span>
-      </span>
-    </figcaption>
-  );
-}
-
-function Footer() {
-  return (
-    <footer className="lp-footer">
-      <div className="lp-wrap">
-        <div className="lp-footer__cta">
-          <h2 className="lp-footer__title">Compre o que sai do pátio primeiro.</h2>
-          <Link to="/create-account" className="lp-btn lp-btn--go">
-            Criar conta
-            <ArrowUpRight size={18} strokeWidth={1.75} aria-hidden="true" />
-          </Link>
-        </div>
-        <p className="lp-footer__wordmark" aria-hidden="true">
-          Giro<span>Rápido</span>
-        </p>
-        <div className="lp-footer__bottom">
-          <Brand />
-          <nav aria-label="Rodapé" className="lp-footer__links">
-            {NAV_LINKS.map((link) => (
-              <a key={link.href} href={link.href}>
-                {link.label}
-              </a>
-            ))}
-            <Link to="/login">Entrar</Link>
-          </nav>
-          <p className="lp-footer__legal">© {new Date().getFullYear()} GiroRápido</p>
-        </div>
-      </div>
-    </footer>
+    <nav className="lp-dots" aria-label="Telas da apresentação">
+      {SLIDES.map((slide, index) => (
+        <button
+          key={slide.id}
+          type="button"
+          className="lp-dots__item"
+          aria-label={slide.label}
+          aria-current={active === index ? 'true' : undefined}
+          title={slide.label}
+          onClick={() => goTo(index)}
+        />
+      ))}
+    </nav>
   );
 }
 
 export default function LandingPage() {
+  const { active, goTo } = usePitchNavigation();
+
   return (
     <div className="lp">
-      <a href="#conteudo" className="lp-skip">
+      <a href="#hoje" className="lp-skip">
         Pular para o conteúdo
       </a>
-      <main id="conteudo">
+      <PitchDots active={active} goTo={goTo} />
+      <main>
         <Hero />
-        <Bento />
-        <Banner />
+        <Today />
         <Ranking />
+        <Opportunities />
         <HowItWorks />
+        <Results />
+        <Audience />
         <Pricing />
-        <Reviews />
       </main>
-      <Footer />
+      <FinalCall />
     </div>
   );
 }
