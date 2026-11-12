@@ -472,10 +472,10 @@ function Pricing() {
     <section id="assinatura" className="lp-slide" aria-labelledby="pricing-title">
       <div className="lp-wrap lp-pricing">
         <Reveal>
-          <h2 id="pricing-title" className="lp-h2 lp-h2--xl">
+          <h2 id="pricing-title" className="lp-h2 lp-pricing__title">
             Dois planos. Todos os estados.
           </h2>
-          <p className="lp-lead">Sem limite de cidades ou consultas. Cancele quando quiser.</p>
+          <p className="lp-lead lp-pricing__lead">Sem limite de cidades ou consultas. Cancele quando quiser.</p>
         </Reveal>
         <div className="lp-plans">
           {(['STANDARD', 'ULTIMATE'] as const).map((id, index) => (
@@ -489,17 +489,17 @@ function Pricing() {
               <ul className="lp-plan__benefits">
                 {PLANS[id].benefits.map((benefit) => (
                   <li key={benefit}>
-                    <Check size={20} strokeWidth={2} aria-hidden="true" />
+                    <Check size={18} strokeWidth={2} aria-hidden="true" />
                     {benefit}
                   </li>
                 ))}
               </ul>
               <Link
                 to={`${SIGNUP_PATH}?plano=${id.toLowerCase()}`}
-                className="lp-btn lp-btn--go lp-btn--lg lp-plan__cta"
+                className="lp-btn lp-btn--go lp-plan__cta"
               >
                 Assinar {PLANS[id].name}
-                <ArrowRight size={20} strokeWidth={1.75} aria-hidden="true" />
+                <ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" />
               </Link>
             </Reveal>
           ))}

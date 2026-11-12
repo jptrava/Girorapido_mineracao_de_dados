@@ -818,7 +818,18 @@
 /* ── Assinatura ───────────────────────────────────────────── */
 .lp-pricing {
   display: grid;
-  gap: clamp(32px, 4vw, 56px);
+  gap: clamp(24px, 3vw, 40px);
+}
+
+/* Título e apoio em uma linha cada, para os dois planos caberem na tela. */
+.lp-pricing__title,
+.lp-pricing__lead {
+  max-width: none;
+}
+
+.lp-pricing__lead {
+  margin-top: var(--esp-3);
+  font-size: clamp(1rem, 1.3vw, 1.125rem);
 }
 
 .lp-plans {
@@ -830,7 +841,7 @@
 .lp-plan {
   display: flex;
   flex-direction: column;
-  padding: clamp(28px, 3.5vw, 48px);
+  padding: clamp(24px, 2.5vw, 32px);
   border: 1px solid var(--border-default);
   border-radius: var(--lp-radius);
   background: var(--bg-surface);
@@ -844,7 +855,7 @@
 }
 
 .lp-plan__summary {
-  margin-top: var(--esp-2);
+  margin-top: var(--esp-1);
   color: var(--text-secondary);
 }
 
@@ -852,11 +863,11 @@
   display: flex;
   align-items: baseline;
   gap: var(--esp-1);
-  margin-top: var(--esp-5);
+  margin-top: var(--esp-4);
 }
 
 .lp-plan__amount {
-  font-size: clamp(2.75rem, 5vw, 4rem);
+  font-size: clamp(2.25rem, 3.6vw, 3rem);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.04em;
@@ -870,10 +881,10 @@
 
 .lp-plan__benefits {
   display: grid;
-  gap: var(--esp-4);
-  margin: var(--esp-6) 0 var(--esp-7);
+  gap: var(--esp-3);
+  margin: var(--esp-4) 0 var(--esp-5);
   list-style: none;
-  font-size: clamp(1rem, 1.4vw, 1.1875rem);
+  font-size: clamp(1rem, 1.2vw, 1.0625rem);
 }
 
 .lp-plan__benefits li {
