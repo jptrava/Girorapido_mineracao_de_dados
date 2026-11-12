@@ -13,6 +13,7 @@ import type {
   OpportunityFilters,
   OpportunityModel,
   OpportunityResponse,
+  PlanId,
 } from '../types';
 
 /* ── Constants ────────────────────────────────────────────── */
@@ -137,6 +138,10 @@ export interface SubscriptionInfo {
   canResubscribe: boolean;
   /** Fim do período já pago (ISO); null se desconhecido. */
   currentPeriodEnd: string | null;
+  /** Plano da assinatura; null = nunca assinou. */
+  plan: PlanId | null;
+  /** A conta pode usar a aba Oportunidades (Ultimate ativo ou admin). */
+  opportunities: boolean;
 }
 
 export async function getSubscription(): Promise<SubscriptionInfo> {
@@ -144,9 +149,15 @@ export async function getSubscription(): Promise<SubscriptionInfo> {
   return data;
 }
 
-/** Checkout para quem já tem conta e cuja assinatura acabou. */
-export async function createResubscribeCheckout(): Promise<string> {
-  const { data } = await api.post<{ url: string }>('/billing/resubscribe');
+/** Checkout para quem já tem conta e cuja assinatura acabou. Sem `plan`, repete o plano anterior. */
+export async function createResubscribeCheckout(plan?: PlanId): Promise<string> {
+  const { data } = await api.post<{ url: string }>('/billing/resubscribe', null, { params: { plan } });
+  return data.url;
+}
+
+/** URL da página do Stripe que confirma o upgrade Padrão → Ultimate (mesma assinatura). */
+export async function createUpgradeSession(): Promise<string> {
+  const { data } = await api.post<{ url: string }>('/billing/upgrade');
   return data.url;
 }
 

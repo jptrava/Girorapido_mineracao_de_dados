@@ -1035,9 +1035,13 @@
 /* ── Plano ────────────────────────────────────────────────── */
 .lp-pricing {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: clamp(40px, 6vw, 96px);
-  align-items: center;
+  gap: clamp(32px, 4vw, 56px);
+}
+
+.lp-plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--esp-6);
 }
 
 .lp-plan {
@@ -1104,7 +1108,7 @@
 }
 
 @media (max-width: 899px) {
-  .lp-pricing {
+  .lp-plans {
     grid-template-columns: 1fr;
   }
 }

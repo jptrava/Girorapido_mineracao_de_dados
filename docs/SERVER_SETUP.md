@@ -79,7 +79,7 @@ for app in backend worker scraper; do cp apps/$app/.env.example apps/$app/.env; 
 > - `SPRING_DATASOURCE_URL` (backend e worker) e `DATABASE_URL` (scraper): use a senha real do Postgres na connection string.
 > - Hosts dentro da rede do compose: `postgres` e `redis` (não `localhost`) em `SPRING_DATASOURCE_URL`, `DATABASE_URL` e `REDIS_URL` (worker e scraper).
 > - `SPRING_JWT_SECRET` (backend): chave aleatória de pelo menos 32 caracteres.
-> - Stripe (backend): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` (chaves **live**) e `FRONTEND_URL=https://seu-dominio`. Sem a chave secreta o cadastro responde 503. Passo a passo em [stripe.md](stripe.md).
+> - Stripe (backend): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STANDARD`, `STRIPE_PRICE_ULTIMATE` (chaves **live**) e `FRONTEND_URL=https://seu-dominio`. Sem a chave secreta o cadastro responde 503. Passo a passo em [stripe.md](stripe.md).
 > - O frontend de produção não usa `.env`: o Nginx faz o proxy para o backend.
 
 ---

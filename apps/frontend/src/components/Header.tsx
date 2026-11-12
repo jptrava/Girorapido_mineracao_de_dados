@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import { createPortalSession, logout } from '../services/api';
+import { useOpportunitiesAccess } from '../services/access';
 import BrandMark from './BrandMark';
 
 const NAV_ITEMS = [
@@ -13,6 +15,7 @@ const PORTAL_ERROR_MS = 4000;
 
 export default function Header() {
   const [portalFailed, setPortalFailed] = useState(false);
+  const opportunitiesLocked = useOpportunitiesAccess() === false;
 
   const manageSubscription = async () => {
     setPortalFailed(false);
@@ -46,6 +49,9 @@ export default function Header() {
               <>
                 {isActive && <span className="segmented-control__pill" />}
                 <span className="segmented-control__label">{label}</span>
+                {to === '/oportunidades' && opportunitiesLocked && (
+                  <Lock size={13} strokeWidth={2} aria-label="Exclusivo do plano Ultimate" style={{ marginLeft: 6 }} />
+                )}
               </>
             )}
           </NavLink>

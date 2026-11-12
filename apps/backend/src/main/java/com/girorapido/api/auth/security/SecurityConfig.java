@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -25,8 +26,14 @@ public class SecurityConfig {
                 // Sem token (ou token inválido) → 401: o frontend usa esse status para levar ao login.
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
-                        // Autenticado, mas sem assinatura ativa → 402: o frontend leva à tela de assinatura.
-                        .accessDeniedHandler((req, res, ex) -> res.setStatus(HttpStatus.PAYMENT_REQUIRED.value())))
+                        // Sem assinatura ativa → 402 (o frontend leva à tela de assinatura).
+                        // Assinante cujo plano não cobre a rota → 403 (o frontend mostra o cadeado).
+                        .accessDeniedHandler((req, res, ex) -> {
+                            var auth = SecurityContextHolder.getContext().getAuthentication();
+                            boolean subscribed = auth != null && auth.getAuthorities().stream()
+                                    .anyMatch(a -> a.getAuthority().equals(JwtAuthenticationFilter.SUBSCRIBED));
+                            res.setStatus((subscribed ? HttpStatus.FORBIDDEN : HttpStatus.PAYMENT_REQUIRED).value());
+                        }))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
                         .requestMatchers(
@@ -41,6 +48,8 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
                         ).permitAll()
+                        .requestMatchers("/ranking/opportunities", "/ranking/opportunities/**")
+                        .hasAnyAuthority(JwtAuthenticationFilter.PLAN_ULTIMATE, "ROLE_ADMIN")
                         .requestMatchers("/ranking/**")
                         .hasAnyAuthority(JwtAuthenticationFilter.SUBSCRIBED, "ROLE_ADMIN")
                         .anyRequest().authenticated())

@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, ArrowUpRight, Check, Menu, RotateCcw, Search, X } from 'lucide-react';
-import { PLAN, PREVIEW_ROWS, REVIEWS, formatMonthlyPrice } from './content';
+import { PLANS, PREVIEW_ROWS, REVIEWS, formatMonthlyPrice } from './content';
 import { BRAZILIAN_STATES, GIRO_FILTER_LABELS } from '../types';
 import type { GiroFilter } from '../types';
 import { isAuthenticated } from '../services/api';
@@ -431,30 +431,33 @@ function Pricing() {
       <div className="lp-wrap lp-pricing">
         <Reveal className="lp-pricing__copy">
           <h2 id="pricing-title" className="lp-h2">
-            Um plano. Todos os estados.
+            Dois planos. Todos os estados.
           </h2>
           <p className="lp-lead">Sem limite de cidades ou consultas. Cancele quando quiser.</p>
-          <p className="lp-note">Valor provisório. O preço final ainda será confirmado.</p>
         </Reveal>
-        <Reveal className="lp-plan" delay={0.1}>
-          <h3 className="lp-plan__name">{PLAN.name}</h3>
-          <p className="lp-plan__summary">{PLAN.summary}</p>
-          <p className="lp-plan__price">
-            <span className="lp-plan__amount">{formatMonthlyPrice(PLAN.monthlyPrice)}</span>
-            <span className="lp-plan__period">/mês</span>
-          </p>
-          <ul className="lp-plan__benefits">
-            {PLAN.benefits.map((benefit) => (
-              <li key={benefit}>
-                <Check size={16} strokeWidth={2} aria-hidden="true" />
-                {benefit}
-              </li>
-            ))}
-          </ul>
-          <Link to="/create-account" className="lp-btn lp-btn--go lp-plan__cta">
-            Criar conta
-          </Link>
-        </Reveal>
+        <div className="lp-plans">
+          {(['STANDARD', 'ULTIMATE'] as const).map((id, index) => (
+            <Reveal key={id} className="lp-plan" delay={0.1 * (index + 1)}>
+              <h3 className="lp-plan__name">{PLANS[id].name}</h3>
+              <p className="lp-plan__summary">{PLANS[id].summary}</p>
+              <p className="lp-plan__price">
+                <span className="lp-plan__amount">{formatMonthlyPrice(PLANS[id].monthlyPrice)}</span>
+                <span className="lp-plan__period">/mês</span>
+              </p>
+              <ul className="lp-plan__benefits">
+                {PLANS[id].benefits.map((benefit) => (
+                  <li key={benefit}>
+                    <Check size={16} strokeWidth={2} aria-hidden="true" />
+                    {benefit}
+                  </li>
+                ))}
+              </ul>
+              <Link to={`/create-account?plano=${id.toLowerCase()}`} className="lp-btn lp-btn--go lp-plan__cta">
+                Assinar {PLANS[id].name}
+              </Link>
+            </Reveal>
+          ))}
+        </div>
       </div>
     </section>
   );

@@ -35,6 +35,10 @@ public class Subscription {
     @Column(nullable = false, length = 50)
     private String status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Plan plan;
+
     @Column(name = "current_period_end")
     private Instant currentPeriodEnd;
 
@@ -44,24 +48,25 @@ public class Subscription {
     protected Subscription() {}
 
     public Subscription(UUID userId, String stripeCustomerId, String stripeSubscriptionId,
-                        String status, Instant currentPeriodEnd) {
+                        String status, Plan plan, Instant currentPeriodEnd) {
         this.userId = userId;
         this.stripeCustomerId = stripeCustomerId;
         this.stripeSubscriptionId = stripeSubscriptionId;
-        update(status, currentPeriodEnd);
+        update(status, plan, currentPeriodEnd);
     }
 
-    public void update(String status, Instant currentPeriodEnd) {
+    public void update(String status, Plan plan, Instant currentPeriodEnd) {
         this.status = status;
+        this.plan = plan;
         this.currentPeriodEnd = currentPeriodEnd;
         this.updatedAt = Instant.now();
     }
 
     /** Nova assinatura do mesmo usuário (reassinatura): troca o id da assinatura no Stripe. */
-    public void renew(String stripeCustomerId, String stripeSubscriptionId, String status, Instant currentPeriodEnd) {
+    public void renew(String stripeCustomerId, String stripeSubscriptionId, String status, Plan plan, Instant currentPeriodEnd) {
         this.stripeCustomerId = stripeCustomerId;
         this.stripeSubscriptionId = stripeSubscriptionId;
-        update(status, currentPeriodEnd);
+        update(status, plan, currentPeriodEnd);
     }
 
     public boolean hasEnded() {
@@ -76,5 +81,6 @@ public class Subscription {
     public String getStripeCustomerId() { return stripeCustomerId; }
     public String getStripeSubscriptionId() { return stripeSubscriptionId; }
     public String getStatus() { return status; }
+    public Plan getPlan() { return plan; }
     public Instant getCurrentPeriodEnd() { return currentPeriodEnd; }
 }

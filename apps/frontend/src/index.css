@@ -54,6 +54,8 @@
   --accent-bg: rgba(102, 156, 89, 0.12);
 
   /* Brand Secondary — Roxo */
+  --blue: #3b82f6;
+  --blue-dim: #2563eb;
   --brand-plum: #5A3956;
   --brand-plum-bright: #784c73;
   --brand-plum-bg: rgba(90, 57, 86, 0.20);
@@ -494,6 +496,16 @@ a:hover {
 
 .btn--primary:hover:not(:disabled) {
   background: var(--accent-dim);
+}
+
+.btn--blue {
+  background: var(--blue);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.btn--blue:hover:not(:disabled) {
+  background: var(--blue-dim);
 }
 
 .btn--white {
