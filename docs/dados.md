@@ -1188,6 +1188,20 @@ SELECT DISTINCT brand FROM model_market_metrics WHERE state = :region ORDER BY b
 
 Sem mudança de contrato. Ajustes: B4 (500 sem `ex.getMessage()`), e `/ranking/**` sai da lista de `permitAll`.
 
+### Admin (`/admin/**`, só `ROLE_ADMIN`)
+
+Painel no front em `/painel` (login em `/painel/login`, token em chave própria). Login é o `POST /auth/login` normal com a conta ADMIN do banco; lojista recebe 403.
+
+| Rota | Função |
+| --- | --- |
+| `GET /admin/metrics` | `accounts` (total, ativas, inativas, por plano, pagas x criadas pelo admin, novas 7/30 dias) e `data` (anúncios ativos/fantasma, modelos no ranking, última atualização das métricas e do último anúncio visto). Só leitura. |
+| `GET /admin/users?search&page&size` | Contas de lojista (sem ADMIN), mais novas primeiro, `search` = trecho do e-mail, `size` ≤ 100. |
+| `POST /admin/users` | `{email, password, plan}`: cria conta ativa e sem prazo, sem Stripe (`subscriptions.source = ADMIN`, ids do Stripe nulos). |
+| `PATCH /admin/users/{id}/active` | `{active}`: desativa (status `canceled`) ou reativa. Só conta `source = ADMIN`. |
+| `PATCH /admin/users/{id}/plan` | `{plan}`: troca o plano. Só conta `source = ADMIN`. |
+
+Conta paga no Stripe é gerida pelo Stripe: as rotas de ação respondem 400 (`Account managed by Stripe`). Migration `V6`: `users.created_at` e `subscriptions.source` (ids do Stripe passam a aceitar nulo).
+
 ## 4.4 Backend — mudanças
 
 | Arquivo | Mudança |

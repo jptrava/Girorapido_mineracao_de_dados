@@ -1,7 +1,9 @@
 package com.girorapido.api.auth.dto;
 
 import jakarta.validation.constraints.Email;
+import com.girorapido.api.billing.entity.Plan;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record RegisterRequest (
@@ -11,5 +13,8 @@ public record RegisterRequest (
 
     @NotBlank
     @Size(min = 8, max = 100)
-    String password
+    String password,
+
+    @NotNull
+    Plan plan
 ) {}

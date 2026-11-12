@@ -818,9 +818,13 @@
 /* ── Assinatura ───────────────────────────────────────────── */
 .lp-pricing {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
-  gap: clamp(32px, 6vw, 96px);
-  align-items: center;
+  gap: clamp(32px, 4vw, 56px);
+}
+
+.lp-plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--esp-6);
 }
 
 .lp-plan {
@@ -833,10 +837,22 @@
   box-shadow: var(--shadow-glow);
 }
 
+.lp-plan__name {
+  font-size: clamp(1.25rem, 1.8vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.lp-plan__summary {
+  margin-top: var(--esp-2);
+  color: var(--text-secondary);
+}
+
 .lp-plan__price {
   display: flex;
   align-items: baseline;
   gap: var(--esp-1);
+  margin-top: var(--esp-5);
 }
 
 .lp-plan__amount {
@@ -872,8 +888,20 @@
   color: var(--lp-accent-text);
 }
 
+/* Lado a lado, o resumo reserva duas linhas para os preços ficarem alinhados. */
+@media (min-width: 900px) {
+  .lp-plan__summary {
+    min-height: 3em;
+  }
+}
+
+/* Botão no pé do card: os dois planos têm listas de tamanhos diferentes. */
+.lp-plan__cta {
+  margin-top: auto;
+}
+
 @media (max-width: 899px) {
-  .lp-pricing {
+  .lp-plans {
     grid-template-columns: 1fr;
   }
 }

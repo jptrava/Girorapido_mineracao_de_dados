@@ -46,7 +46,7 @@ describe('AuthPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Criar conta e assinar' }));
 
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.stripe.test/x'));
-    expect(startCheckout).toHaveBeenCalledWith({ email: 'novo@loja.com.br', password: 'senha1234' });
+    expect(startCheckout).toHaveBeenCalledWith({ email: 'novo@loja.com.br', password: 'senha1234', plan: 'STANDARD' });
     vi.unstubAllGlobals();
   });
 

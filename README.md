@@ -91,7 +91,7 @@ flowchart TD
 | `/dashboard` | Dashboard do lojista | Autenticada (JWT) |
 
 *   **Hero com sequência de frames:** os frames ficam em `apps/frontend/assets/car-frames/` (`frame-0001.webp` …). A quantidade é descoberta no build (`import.meta.glob`); basta trocar os arquivos. O carregador (`src/landing/frameSequence.ts`) baixa os arquivos comprimidos progressivamente e mantém só uma janela pequena de frames decodificados (16 no desktop, 10 no celular, 6 em aparelhos com pouca memória ou economia de dados, que também pulam um frame a cada dois). Com `prefers-reduced-motion`, a sequência nem é baixada: aparece o primeiro frame parado. Verificação rápida da lógica: `node --experimental-transform-types src/landing/frameSequence.check.ts`.
-*   **Plano único (R$ 99,90/mês) e depoimentos**, centralizados em `src/landing/content.ts` (depoimentos são mock). O valor cobrado vem do preço no Stripe (`STRIPE_PRICE_ID`); o do arquivo é só exibição.
+*   **Planos (Padrão R$ 99 e Ultimate R$ 249/mês) e depoimentos**, centralizados em `src/landing/content.ts` (depoimentos são mock). O valor cobrado vem dos preços no Stripe (`STRIPE_PRICE_STANDARD`/`STRIPE_PRICE_ULTIMATE`); o do arquivo é só exibição.
 *   **Cadastro com pagamento:** `POST /billing/checkout` guarda o cadastro pendente e devolve a URL do Stripe Checkout. A conta só é criada pelo webhook `checkout.session.completed`, depois do pagamento. Não existe `POST /auth/register`.
 *   **Acesso:** `/ranking/**` exige assinatura ativa (402 sem ela). `/billing/resubscribe` e `/billing/portal` permitem reassinar e gerenciar a assinatura. Nenhuma chave do Stripe fica no frontend. Passo a passo de configuração (teste e produção): [docs/stripe.md](docs/stripe.md).
 

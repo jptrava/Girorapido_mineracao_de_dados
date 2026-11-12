@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
+import { ArrowUpRight, Lock } from 'lucide-react';
+import { openUpgradeTab } from '../services/upgrade';
 import type { PeriodType, RankingDetail, RankingRowKey } from '../types';
 import { getOpportunityModels, getRankingDetail } from '../services/api';
 import { rowLabel } from '../utils/matrixUtils';
@@ -15,6 +17,8 @@ interface DetailModalProps {
   onClose: () => void;
   /** Mostra o atalho para as oportunidades de particular do modelo (só no Ranking). */
   showOpportunities?: boolean;
+  /** Plano Padrão: mostra o botão com cadeado, só para indicar que a feature existe no Ultimate. */
+  opportunitiesLocked?: boolean;
 }
 
 function formatCurrency(value: number | null | undefined): string {
@@ -58,8 +62,9 @@ function formatDays(value: number | null | undefined): string {
   return value == null ? '—' : `${Math.round(value)} dias`;
 }
 
-export default function DetailModal({ region, city, period, row, onClose, showOpportunities = false }: DetailModalProps) {
+export default function DetailModal({ region, city, period, row, onClose, showOpportunities = false, opportunitiesLocked = false }: DetailModalProps) {
   const [opportunityCount, setOpportunityCount] = useState(0);
+  const [upgradeFailed, setUpgradeFailed] = useState(false);
   const [detail, setDetail] = useState<RankingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -180,6 +185,19 @@ export default function DetailModal({ region, city, period, row, onClose, showOp
           {!loading && !error && detail && (
             <>
               <MetricCards detail={detail} />
+
+              {opportunitiesLocked && (
+                <button
+                  type="button"
+                  className="btn btn--blue btn--sm modal__opportunity-link"
+                  onClick={() => openUpgradeTab().catch(() => setUpgradeFailed(true))}
+                  title="Exclusivo do plano Ultimate: abre a página de upgrade"
+                >
+                  <Lock size={14} strokeWidth={2} aria-hidden="true" />
+                  {upgradeFailed ? 'Upgrade indisponível' : 'Oportunidades'}
+                  <ArrowUpRight size={14} strokeWidth={2} aria-hidden="true" />
+                </button>
+              )}
 
               {opportunityCount > 0 && (
                 <Link

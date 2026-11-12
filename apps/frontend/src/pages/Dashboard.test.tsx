@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   getBrands: vi.fn(async () => []),
   getRankingDetail: vi.fn(),
   getOpportunityModels: vi.fn(async () => []),
+  getSubscription: vi.fn(async () => ({ status: 'active', canResubscribe: false, currentPeriodEnd: null, plan: 'ULTIMATE', opportunities: true })),
   logout: vi.fn(),
 }));
 vi.mock('../services/api', () => api);

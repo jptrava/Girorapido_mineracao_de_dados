@@ -26,14 +26,25 @@ public class Subscription {
     @Column(name = "user_id", nullable = false, unique = true)
     private UUID userId;
 
-    @Column(name = "stripe_customer_id", nullable = false, length = 255)
+    /** Quem originou a assinatura: pagamento no Stripe ou concessão do admin (sem dados do Stripe). */
+    public enum Source { STRIPE, ADMIN }
+
+    @Column(name = "stripe_customer_id", length = 255)
     private String stripeCustomerId;
 
-    @Column(name = "stripe_subscription_id", nullable = false, unique = true, length = 255)
+    @Column(name = "stripe_subscription_id", unique = true, length = 255)
     private String stripeSubscriptionId;
 
     @Column(nullable = false, length = 50)
     private String status;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Plan plan;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Source source = Source.STRIPE;
 
     @Column(name = "current_period_end")
     private Instant currentPeriodEnd;
@@ -44,24 +55,33 @@ public class Subscription {
     protected Subscription() {}
 
     public Subscription(UUID userId, String stripeCustomerId, String stripeSubscriptionId,
-                        String status, Instant currentPeriodEnd) {
+                        String status, Plan plan, Instant currentPeriodEnd) {
         this.userId = userId;
         this.stripeCustomerId = stripeCustomerId;
         this.stripeSubscriptionId = stripeSubscriptionId;
-        update(status, currentPeriodEnd);
+        update(status, plan, currentPeriodEnd);
     }
 
-    public void update(String status, Instant currentPeriodEnd) {
+    /** Conta liberada pelo admin: ativa, sem prazo, sem Stripe. */
+    public static Subscription byAdmin(UUID userId, Plan plan) {
+        var subscription = new Subscription(userId, null, null, "active", plan, null);
+        subscription.source = Source.ADMIN;
+        return subscription;
+    }
+
+    public void update(String status, Plan plan, Instant currentPeriodEnd) {
         this.status = status;
+        this.plan = plan;
         this.currentPeriodEnd = currentPeriodEnd;
         this.updatedAt = Instant.now();
     }
 
     /** Nova assinatura do mesmo usuário (reassinatura): troca o id da assinatura no Stripe. */
-    public void renew(String stripeCustomerId, String stripeSubscriptionId, String status, Instant currentPeriodEnd) {
+    public void renew(String stripeCustomerId, String stripeSubscriptionId, String status, Plan plan, Instant currentPeriodEnd) {
         this.stripeCustomerId = stripeCustomerId;
         this.stripeSubscriptionId = stripeSubscriptionId;
-        update(status, currentPeriodEnd);
+        this.source = Source.STRIPE;
+        update(status, plan, currentPeriodEnd);
     }
 
     public boolean hasEnded() {
@@ -76,5 +96,7 @@ public class Subscription {
     public String getStripeCustomerId() { return stripeCustomerId; }
     public String getStripeSubscriptionId() { return stripeSubscriptionId; }
     public String getStatus() { return status; }
+    public Plan getPlan() { return plan; }
+    public Source getSource() { return source; }
     public Instant getCurrentPeriodEnd() { return currentPeriodEnd; }
 }

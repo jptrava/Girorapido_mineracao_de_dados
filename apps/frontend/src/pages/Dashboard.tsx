@@ -12,6 +12,7 @@ import type {
 } from '../types';
 import { PERIOD_LABELS, LEVEL_LABELS, DEFAULT_RANKING_FILTERS } from '../types';
 import type { QuadrantFilter } from '../utils/matrixUtils';
+import { useOpportunitiesAccess } from '../services/access';
 import { getRanking, getRankingOverview, getCities, getBrands, getOpportunityModels } from '../services/api';
 import { rowKey } from '../utils/matrixUtils';
 import { initialRegion, saveRegionPreference } from '../utils/regionPreference';
@@ -54,6 +55,8 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   // Anúncios de particular por rowKey() (só modelo + ano do top 30 tem).
   const [opportunityCounts, setOpportunityCounts] = useState<Record<string, number>>({});
+  const access = useOpportunitiesAccess();
+  const opportunitiesAccess = access === true;
   const isFirstFetch = useRef(true);
   // Id da requisição mais recente: respostas de requisições anteriores são descartadas.
   const latestRequest = useRef(0);
@@ -118,6 +121,15 @@ export default function Dashboard() {
           setAvailableCities([]);
         }
       });
+    return () => {
+      isCurrent = false;
+    };
+  }, [region]);
+
+  // Contagem de oportunidades só para quem tem acesso (plano Ultimate); no Padrão a rota responderia 403.
+  useEffect(() => {
+    if (!opportunitiesAccess) return;
+    let isCurrent = true;
     getOpportunityModels(region)
       .then((models) => {
         if (isCurrent) {
@@ -129,7 +141,7 @@ export default function Dashboard() {
     return () => {
       isCurrent = false;
     };
-  }, [region]);
+  }, [region, opportunitiesAccess]);
 
   const fetchRanking = useCallback(async () => {
     const requestId = ++latestRequest.current;
@@ -371,7 +383,8 @@ export default function Dashboard() {
             period={period}
             row={selectedRow}
             onClose={closeRow}
-            showOpportunities
+            showOpportunities={opportunitiesAccess}
+            opportunitiesLocked={access === false}
           />
         )}
       </AnimatePresence>

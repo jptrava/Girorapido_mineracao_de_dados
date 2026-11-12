@@ -3,6 +3,7 @@ package com.girorapido.api.billing.controller;
 import com.girorapido.api.auth.dto.RegisterRequest;
 import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.billing.dto.CheckoutStatusResponse;
+import com.girorapido.api.billing.entity.Plan;
 import com.girorapido.api.billing.dto.SubscriptionResponse;
 import com.girorapido.api.billing.dto.UrlResponse;
 import com.girorapido.api.billing.service.BillingService;
@@ -42,6 +43,13 @@ public class BillingController {
         return new UrlResponse(billingService.portalUrl(user));
     }
 
+    @Operation(summary = "Upgrade para o Ultimate",
+            description = "URL da página do Stripe que confirma a troca do plano Padrão ativo para o Ultimate (mesma assinatura, com prorata). O plano muda quando o webhook chega.")
+    @PostMapping("/upgrade")
+    public UrlResponse upgrade(@AuthenticationPrincipal User user) {
+        return new UrlResponse(billingService.upgradeUrl(user));
+    }
+
     @Operation(summary = "Situação da assinatura", description = "Status no Stripe e se o usuário precisa assinar de novo")
     @GetMapping("/subscription")
     public SubscriptionResponse subscription(@AuthenticationPrincipal User user) {
@@ -49,9 +57,9 @@ public class BillingController {
     }
 
     @Operation(summary = "Assinar de novo",
-            description = "Checkout para quem já tem conta e cuja assinatura acabou. A assinatura é renovada pelo webhook.")
+            description = "Checkout para quem já tem conta e cuja assinatura acabou. Sem `plan`, repete o plano anterior. A assinatura é renovada pelo webhook.")
     @PostMapping("/resubscribe")
-    public UrlResponse resubscribe(@AuthenticationPrincipal User user) {
-        return new UrlResponse(billingService.startResubscribe(user));
+    public UrlResponse resubscribe(@AuthenticationPrincipal User user, @RequestParam(required = false) Plan plan) {
+        return new UrlResponse(billingService.startResubscribe(user, plan));
     }
 }

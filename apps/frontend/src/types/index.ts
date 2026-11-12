@@ -9,10 +9,14 @@ export interface AuthResponse {
   token: string;
 }
 
-/** Payload de POST /billing/checkout: e-mail válido e senha de 8 a 100 caracteres. */
+/** Plano de assinatura (mesmos valores do enum Plan do backend). */
+export type PlanId = 'STANDARD' | 'ULTIMATE';
+
+/** Payload de POST /billing/checkout: e-mail válido, senha de 8 a 100 caracteres e o plano escolhido. */
 export interface RegisterRequest {
   email: string;
   password: string;
+  plan: PlanId;
 }
 
 /* ── Ranking Types ────────────────────────────────────────── */

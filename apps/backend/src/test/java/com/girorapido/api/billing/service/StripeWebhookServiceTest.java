@@ -6,6 +6,7 @@ import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.auth.entity.UserRole;
 import com.girorapido.api.auth.repository.UserRepository;
 import com.girorapido.api.billing.entity.PendingSignup;
+import com.girorapido.api.billing.entity.Plan;
 import com.girorapido.api.billing.entity.StripeEvent;
 import com.girorapido.api.billing.entity.Subscription;
 import com.girorapido.api.billing.repository.PendingSignupRepository;
@@ -99,7 +100,7 @@ class StripeWebhookServiceTest {
         var idField = User.class.getDeclaredField("id");
         idField.setAccessible(true);
         idField.set(user, userId);
-        var old = new Subscription(userId, "cus_1", "sub_old", "canceled", null);
+        var old = new Subscription(userId, "cus_1", "sub_old", "canceled", Plan.STANDARD, null);
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
         when(subscriptionRepository.findByUserId(userId)).thenReturn(Optional.of(old));
         when(stripe.retrieveSubscription("sub_1")).thenReturn(json("""
@@ -141,7 +142,7 @@ class StripeWebhookServiceTest {
     @Test
     @DisplayName("customer.subscription.updated: atualiza status e fim do período (novo formato, no item)")
     void subscriptionUpdated_updatesStatus() {
-        var existing = new Subscription(UUID.randomUUID(), "cus_1", "sub_1", "active", null);
+        var existing = new Subscription(UUID.randomUUID(), "cus_1", "sub_1", "active", Plan.STANDARD, null);
         when(subscriptionRepository.findByStripeSubscriptionId("sub_1")).thenReturn(Optional.of(existing));
 
         service.process(json("""
@@ -156,7 +157,7 @@ class StripeWebhookServiceTest {
     @Test
     @DisplayName("customer.subscription.deleted: assinatura passa a canceled")
     void subscriptionDeleted_cancels() {
-        var existing = new Subscription(UUID.randomUUID(), "cus_1", "sub_1", "active", null);
+        var existing = new Subscription(UUID.randomUUID(), "cus_1", "sub_1", "active", Plan.STANDARD, null);
         when(subscriptionRepository.findByStripeSubscriptionId("sub_1")).thenReturn(Optional.of(existing));
 
         service.process(json("""

@@ -23,6 +23,10 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
       },
+      '/admin': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
       '/ranking': {
         target: apiTarget,
         changeOrigin: true,

@@ -24,6 +24,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     /** Authority de quem tem assinatura ativa; exigida em /ranking/**. */
     public static final String SUBSCRIBED = "SUBSCRIBED";
 
+    /** Authority do plano ULTIMATE ativo; exigida em /ranking/opportunities/**. */
+    public static final String PLAN_ULTIMATE = "PLAN_ULTIMATE";
+
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final SubscriptionRepository subscriptionRepository;
@@ -57,9 +60,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     var authorities = new ArrayList<GrantedAuthority>();
                     authorities.add(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
                     // ponytail: uma consulta por requisição; cachear por alguns segundos se pesar.
-                    if (subscriptionRepository.findByUserId(user.getId()).filter(Subscription::isActive).isPresent()) {
+                    subscriptionRepository.findByUserId(user.getId()).filter(Subscription::isActive).ifPresent(s -> {
                         authorities.add(new SimpleGrantedAuthority(SUBSCRIBED));
-                    }
+                        if (s.getPlan().hasOpportunities()) authorities.add(new SimpleGrantedAuthority(PLAN_ULTIMATE));
+                    });
                     var authentication = new UsernamePasswordAuthenticationToken(user,null, authorities);
 
                     SecurityContextHolder.getContext().setAuthentication(authentication);
