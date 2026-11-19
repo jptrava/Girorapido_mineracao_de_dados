@@ -1,9 +1,6 @@
 import { useRef, useEffect } from 'react';
-import type { RankingItem, RankingRowKey, PeriodType, RankingFilters, SortColumn, SortDirection } from '../types';
-import {
-  PERIOD_LABELS,
-  DEFAULT_RANKING_FILTERS,
-} from '../types';
+import type { RankingItem, RankingRowKey, RankingFilters, SortColumn, SortDirection } from '../types';
+import { DEFAULT_RANKING_FILTERS } from '../types';
 import Pagination from './Pagination';
 import FilterToolbar from './FilterToolbar';
 import {
@@ -13,7 +10,7 @@ import {
   rowLabel,
 } from '../utils/matrixUtils';
 
-/** Abaixo disso o giro é estatisticamente frágil: a linha recebe a tag "Amostra baixa". */
+/** Abaixo disso o giro é estatisticamente frágil: a linha recebe a tag "Poucas vendas". */
 const LOW_SAMPLE_SALES = 3;
 
 interface RankingTableProps {
@@ -29,12 +26,15 @@ interface RankingTableProps {
   page: number;
   totalPages: number;
   onPageChange: (page: number) => void;
-  totalElements?: number;
-  currentPeriod?: PeriodType;
   brands?: string[];
   /** Nível "Por modelo": o filtro de ano não se aplica. */
   yearFilterDisabled?: boolean;
+  /** Anúncios de particular por rowKey(); linha com anúncios ganha o atalho para Oportunidades. */
+  opportunityCounts?: Record<string, number>;
+  onOpenOpportunities?: (row: RankingRowKey) => void;
+  /** Lista sozinha na tela (gráfico oculto). */
   isExpanded?: boolean;
+  /** Mostra ou oculta o gráfico ao lado da lista. */
   onToggleExpand?: () => void;
 }
 
@@ -47,9 +47,9 @@ function getPositionClass(position: number): string {
 
 function getGiroStatus(days: number | null | undefined): { label: string; className: string } {
   if (days == null) return { label: 'Sem vendas', className: 'giro-badge--none' };
-  if (days <= 15) return { label: 'Alta Saída', className: 'giro-badge--fast' };
-  if (days <= 30) return { label: 'Giro Normal', className: 'giro-badge--normal' };
-  return { label: 'Giro Lento', className: 'giro-badge--slow' };
+  if (days <= 15) return { label: 'Rápido', className: 'giro-badge--fast' };
+  if (days <= 30) return { label: 'Normal', className: 'giro-badge--normal' };
+  return { label: 'Lento', className: 'giro-badge--slow' };
 }
 
 /** Retorna o ícone de ordenação baseado na coluna e estado atual. */
@@ -86,10 +86,10 @@ export default function RankingTable({
   page,
   totalPages,
   onPageChange,
-  totalElements,
-  currentPeriod,
   brands = [],
   yearFilterDisabled = false,
+  opportunityCounts = {},
+  onOpenOpportunities,
   isExpanded = false,
   onToggleExpand,
 }: RankingTableProps) {
@@ -141,37 +141,12 @@ export default function RankingTable({
         <div className="table-card__title-row">
           <div>
             <h2 className="table-card__title">Lista de Veículos</h2>
-            <p className="table-card__subtitle">
-              {items.length} {items.length === 1 ? 'linha exibida' : 'linhas exibidas'}
-              {currentPeriod && ` · ${PERIOD_LABELS[currentPeriod]}`}
-              {totalElements ? ` de ${totalElements} no total` : ''}
-            </p>
           </div>
 
           {onToggleExpand && (
-            <div className="card-action-group">
-              <button
-                type="button"
-                className={`card-action-btn card-action-btn--hide-mobile ${isExpanded ? 'card-action-btn--active' : ''}`}
-                onClick={onToggleExpand}
-                title={isExpanded ? 'Restaurar visualização (Esc)' : 'Maximizar no Dashboard'}
-                aria-label={isExpanded ? 'Restaurar visualização' : 'Maximizar no Dashboard'}
-              >
-                {isExpanded ? (
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="18" y1="6" x2="6" y2="18" />
-                    <line x1="6" y1="6" x2="18" y2="18" />
-                  </svg>
-                ) : (
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <polyline points="15 3 21 3 21 9" />
-                    <polyline points="9 21 3 21 3 15" />
-                    <line x1="21" y1="3" x2="14" y2="10" />
-                    <line x1="3" y1="21" x2="10" y2="14" />
-                  </svg>
-                )}
-              </button>
-            </div>
+            <button type="button" className="btn btn--ghost btn--sm" onClick={onToggleExpand}>
+              {isExpanded ? 'Ver gráfico' : 'Ocultar gráfico'}
+            </button>
           )}
         </div>
 
@@ -220,32 +195,32 @@ export default function RankingTable({
                   className="th-sortable"
                   onClick={() => handleSort('days')}
                   aria-sort={filters.sortBy === 'days' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
-                  title="Mediana de dias entre a publicação e a venda, no período"
+                  title="Quantos dias, em geral, o carro fica anunciado até ser vendido"
                 >
-                  Giro <SortIcon col="days" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                  Dias para Vender <SortIcon col="days" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
                 <th
                   className="th-sortable"
                   style={{ textAlign: 'right' }}
                   onClick={() => handleSort('price')}
                   aria-sort={filters.sortBy === 'price' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
-                  title="Preço mediano dos anúncios ativos"
+                  title="Preço mais comum dos anúncios no ar: metade anuncia abaixo, metade acima"
                 >
-                  Preço Mediano <SortIcon col="price" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                  Preço de Mercado <SortIcon col="price" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
                 <th
                   className="th-sortable"
                   onClick={() => handleSort('sales')}
                   aria-sort={filters.sortBy === 'sales' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
-                  title="Vendas e novos anúncios no período: mais entradas que vendas = oferta crescendo"
+                  title="Carros vendidos e novos anúncios no período"
                 >
-                  Vendas × Entradas <SortIcon col="sales" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
+                  Vendidos / Novos <SortIcon col="sales" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
                 <th
                   className="th-sortable"
                   onClick={() => handleSort('stock')}
                   aria-sort={filters.sortBy === 'stock' ? (filters.sortDirection === 'ASC' ? 'ascending' : 'descending') : 'none'}
-                  title="Anúncios ativos agora e a mediana da idade deles"
+                  title="Anúncios no ar agora"
                 >
                   Estoque <SortIcon col="stock" sortBy={filters.sortBy} sortDirection={filters.sortDirection} />
                 </th>
@@ -257,6 +232,7 @@ export default function RankingTable({
                 const status = getGiroStatus(item.medianDaysOnLot);
                 const isHovered = hoveredKey === key;
                 const lowSample = item.soldCount > 0 && item.soldCount < LOW_SAMPLE_SALES;
+                const opportunities = opportunityCounts[key] ?? 0;
 
                 return (
                   <tr
@@ -277,6 +253,19 @@ export default function RankingTable({
                       <div className="table__model-cell">
                         <span className="model-name">{item.normalizedModel}</span>
                         <span className="year-badge">{item.vehicleYear || 'Todos os anos'}</span>
+                        {onOpenOpportunities && opportunities > 0 && (
+                          <button
+                            type="button"
+                            className="link-btn"
+                            title={`Ver anúncios de particular de ${rowLabel(item)}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenOpportunities(item);
+                            }}
+                          >
+                            {opportunities} de particular
+                          </button>
+                        )}
                       </div>
                     </td>
                     <td>
@@ -289,7 +278,7 @@ export default function RankingTable({
                         </span>
                         {lowSample && (
                           <span className="giro-badge giro-badge--none" title={`Menos de ${LOW_SAMPLE_SALES} vendas no período`}>
-                            Amostra baixa
+                            Poucas vendas
                           </span>
                         )}
                       </div>
@@ -301,14 +290,13 @@ export default function RankingTable({
                     </td>
                     <td>
                       <span className="sample-value">
-                        {item.soldCount} {item.soldCount === 1 ? 'venda' : 'vendas'} × {item.newCount}{' '}
-                        {item.newCount === 1 ? 'entrada' : 'entradas'}
+                        {item.soldCount} {item.soldCount === 1 ? 'vendido' : 'vendidos'} / {item.newCount}{' '}
+                        {item.newCount === 1 ? 'novo' : 'novos'}
                       </span>
                     </td>
                     <td>
                       <span className="sample-value">
-                        {item.activeCount} {item.activeCount === 1 ? 'ativo' : 'ativos'}
-                        {item.medianStockAgeDays != null && ` · ${Math.round(item.medianStockAgeDays)}d`}
+                        {item.activeCount} à venda
                       </span>
                     </td>
                   </tr>

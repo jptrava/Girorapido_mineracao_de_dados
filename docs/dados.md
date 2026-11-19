@@ -11,6 +11,7 @@
 | [3](#parte-3--limpeza-do-payload-webmotors) | Limpeza do payload Webmotors | Implementada (3.7) |
 | [4](#parte-4--alinhamento-e-otimização-do-backend) | Alinhamento e otimização do backend e frontend | Implementada (4.8) |
 | [5](#parte-5--brainstorming-dados-em-decisões-do-lojista) | Brainstorming: dados em decisões do lojista | Ideias para o time avaliar |
+| [6](#parte-6--oportunidades-de-compra-de-particular-olx) | Oportunidades de compra de particular (OLX + preço FIPE) | Implementada (6.8) |
 
 ---
 
@@ -213,12 +214,25 @@ Calculadas pelo worker para cada chave `(normalized_model, vehicle_year, state, 
 |---|---|
 | `active_count` | Anúncios `ACTIVE` no momento do cálculo. Mesmo valor para 7 e 30 (é um retrato do agora) |
 | `new_count` | Anúncios (qualquer status) com `lot_start` dentro dos últimos `period_days`. Comparado com `sold_count`, indica oferta vs demanda: `new_count > sold_count` = estoque do mercado crescendo |
-| `sold_count` | Anúncios `SOLD` com `sold_at` dentro dos últimos `period_days`, `published_at` preenchido e permanência estritamente maior que 4 dias (`sold_at > published_at + INTERVAL '4 days'`) — mesma amostra de `avg_days_on_lot`; descarta feirões de fim de semana, cancelamentos e baixas espúrias |
-| `avg_days_on_lot` / `median_days_on_lot` | Sobre os vendidos no período: `sold_at − published_at` em dias fracionários. Sem `published_at`, permanência ≤ 4 dias ou negativa: descartado |
+| `sold_count` | Anúncios `SOLD` com `sold_at` dentro dos últimos `period_days`, `published_at` preenchido e permanência estritamente maior que 4 dias (`sold_at > published_at + INTERVAL '4 days'`) e saída detectada até 108 h depois da última vez visto no ar (`sold_at <= last_seen_at + INTERVAL '108 hours'`) — mesma amostra de `avg_days_on_lot`; descarta feirões de fim de semana, cancelamentos, baixas espúrias e vendas com data de saída imprecisa |
+| `avg_days_on_lot` / `median_days_on_lot` | Sobre os vendidos no período: `sold_at − published_at` em dias fracionários. Sem `published_at`, permanência ≤ 4 dias ou negativa, ou janela de detecção > 108 h: descartado |
 | `median_stock_age_days` | Sobre os ativos: `now − lot_start` em dias |
 | `avg_price_active` / `median_price_active` | Preço atual dos ativos |
 | `avg_price_sold` / `median_price_sold` | Último preço dos vendidos no período |
 | `ranking_score` | `sold_count / (avg_days_on_lot + 5)`; 0 sem vendas (fórmula atual mantida) |
+
+**Janela de detecção da saída (regra 4):** `sold_at` é o momento em que o checker *percebeu* a saída, não o momento em que ela aconteceu. A saída real está entre `last_seen_at` (última vez visto no ar, pelo scraper ou pelo checker) e `sold_at`. Quando o checker falha (403/429/5xx/timeout) em rodadas seguidas, essa janela cresce e o giro fica inflado. Por isso a venda só entra nas métricas de venda se `sold_at − last_seen_at ≤ 108 h`. O anúncio continua `SOLD` no banco; só fica fora de `sold_count`, tempo de pátio e preço de venda.
+
+Por que 108 h, com o checker a cada 2 dias (execução de ~3 h para 85 mil anúncios) e o scraper semanal:
+
+| Cenário | Janela máxima | Conta? |
+|---|---|---|
+| Sem falha (inclui o pulo de 24 h depois do scraper) | ~75 h | Sim |
+| 1 falha, último visto pelo checker | ~99 h | Sim |
+| 1 falha, último visto pelo scraper e pulado na rodada seguinte | ~123 h | Não |
+| 2 falhas ou mais | ≥ ~120 h | Não |
+
+Vale enquanto a execução do checker ficar abaixo de ~30 h. Se o intervalo do checker mudar, a constante no `GiroEngineJob` muda junto. Para reduzir as falhas na origem, o checker faz uma repescagem única dos erros no fim de cada execução (2.12).
 
 **Regras de linha:**
 
@@ -606,7 +620,7 @@ INSERT INTO model_market_metrics (
     ranking_score, updated_at)
 WITH base AS (                              -- universo elegível (1.5); limites de outlier entram aqui
     SELECT l.normalized_model, l.vehicle_year, l.state, l.city, l.brand,
-           l.status, l.price, l.sold_at, l.published_at,
+           l.status, l.price, l.sold_at, l.published_at, l.last_seen_at,
            COALESCE(l.published_at, l.first_seen_at) AS lot_start
       FROM listings l
      WHERE l.is_ghost = false
@@ -622,7 +636,8 @@ facts AS (                                  -- 1 linha por anúncio por período
            b.status = 'SOLD'
              AND b.sold_at >= now() - make_interval(days => p.period_days)
              AND b.published_at IS NOT NULL                                 -- regra 2: venda só com data real de publicação
-             AND b.sold_at > b.published_at + INTERVAL '4 days'             AS is_sold,   -- regra 3: anti-feirão (descarta permanência <= 4 dias)
+             AND b.sold_at > b.published_at + INTERVAL '4 days'             -- regra 3: anti-feirão (descarta permanência <= 4 dias)
+             AND b.sold_at <= b.last_seen_at + INTERVAL '108 hours'         AS is_sold,   -- regra 4: saída detectada até 108 h após o último visto
            EXTRACT(EPOCH FROM b.sold_at - b.published_at) / 86400.0         AS days_on_lot,  -- giro 100% sobre published_at
            EXTRACT(EPOCH FROM now() - b.lot_start) / 86400.0                AS stock_age
       FROM base b
@@ -771,7 +786,8 @@ com.girorapido.worker
 | Arquivo | Mudança |
 |---|---|
 | `src/output/redis-output.ts` | Publica envelope v1: `type=listing.observed`, `provider=webmotors`, `payload = JSON.stringify(vehicle)` |
-| `src/checker/orchestrator.ts` | Em vez de `updateListingSold`/`updateListingLastSeen`, publica `listing.removed` / `listing.alive` no stream |
+| `src/scraper/scraper.ts` | `observedAt` de cada anúncio = hora em que **a fatia** começou a ser coletada (não o início da execução, que pode ter sido horas antes). É o que vira `last_seen_at` |
+| `src/checker/orchestrator.ts` | Pula os anúncios com `last_seen_at` nas últimas 24 h (lido do Postgres, por anúncio). Para os demais, publica `listing.removed` / `listing.alive` no stream em blocos de 100. Ao fim da passada principal, espera 2 min e faz **uma** repescagem só dos que deram erro; quem segue com erro fica para a próxima execução |
 | `src/checker/url-verifier.ts` | Antes de concluir `removed`, **confirmar com 2ª requisição** após alguns segundos — evita falso 404 isolado virar venda |
 | `src/checker/db.ts` | Fica só com o `SELECT` dos anúncios ativos (checker continua **lendo** o Postgres; não escreve mais) |
 | `src/api/detail-api.ts` | **Não cachear erro**: hoje grava `publishedAt = null` permanente no `seen-ids.json` quando o detalhe falha. Cacheando só sucesso, a data é recuperada na coleta seguinte e o worker faz o backfill (2.8) |
@@ -877,7 +893,7 @@ Função pura: mesmo JSON, mesmo resultado.
 | `store` | `sellerName` | `trim`; vazio → `null` |
 | `originalUrl` | `url` | Como veio |
 | `publishedAt` | `publishedAt` | ISO-8601 → `Instant`. Futuro (> `observedAt` + 1 dia) ou anterior a 2000 → `null` + warn |
-| `attributes` | todos os demais | `fipePercent`, `yearFabrication`, `sellerType`, `sellerAdType`, `bodyType`, `color`, `armored`, `vehicleAttributes`, `goodDeal`, `auction`, `longComment`, `transmissionRaw` |
+| `attributes` | todos os demais | `fipePercent`, `yearFabrication`, `sellerType`, `sellerAdType`, `bodyType`, `color`, `armored`, `vehicleAttributes`, `goodDeal`, `auction`, `longComment`, `zipCode` (CEP do anunciante, 8 dígitos), `neighborhood` (bairro), `transmissionRaw` |
 
 **Rejeitar vs anular:** rejeita (exceção → DLQ) só quando o anúncio fica **inutilizável**: sem preço, sem UF, ou sem marca **e** sem modelo. Campo opcional ruim vira `null` com log — o anúncio ainda conta nas outras métricas.
 
@@ -1172,6 +1188,20 @@ SELECT DISTINCT brand FROM model_market_metrics WHERE state = :region ORDER BY b
 
 Sem mudança de contrato. Ajustes: B4 (500 sem `ex.getMessage()`), e `/ranking/**` sai da lista de `permitAll`.
 
+### Admin (`/admin/**`, só `ROLE_ADMIN`)
+
+Painel no front em `/painel` (login em `/painel/login`, token em chave própria). Login é o `POST /auth/login` normal com a conta ADMIN do banco; lojista recebe 403.
+
+| Rota | Função |
+| --- | --- |
+| `GET /admin/metrics` | `accounts` (total, ativas, inativas, por plano, pagas x criadas pelo admin, novas 7/30 dias) e `data` (anúncios ativos/fantasma, modelos no ranking, última atualização das métricas e do último anúncio visto). Só leitura. |
+| `GET /admin/users?search&page&size` | Contas de lojista (sem ADMIN), mais novas primeiro, `search` = trecho do e-mail, `size` ≤ 100. |
+| `POST /admin/users` | `{email, password, plan}`: cria conta ativa e sem prazo, sem Stripe (`subscriptions.source = ADMIN`, ids do Stripe nulos). |
+| `PATCH /admin/users/{id}/active` | `{active}`: desativa (status `canceled`) ou reativa. Só conta `source = ADMIN`. |
+| `PATCH /admin/users/{id}/plan` | `{plan}`: troca o plano. Só conta `source = ADMIN`. |
+
+Conta paga no Stripe é gerida pelo Stripe: as rotas de ação respondem 400 (`Account managed by Stripe`). Migration `V6`: `users.created_at` e `subscriptions.source` (ids do Stripe passam a aceitar nulo).
+
 ## 4.4 Backend — mudanças
 
 | Arquivo | Mudança |
@@ -1417,3 +1447,76 @@ Esforço: **P** pequeno · **M** médio · **G** grande.
 - **Amostra mínima em tudo**: nenhuma recomendação ("compre", "preço máximo", "baixe X%") com amostra abaixo do limite; mostrar o número em vez da recomendação.
 - **Sem dado inventado**: se faltar base, a tela diz "sem dados suficientes" — mesma regra do dashboard atual.
 - **Onde calcular**: estatística de mercado nova vai para o worker (read model); o backend só lê, compara ou agrega (esclarecimento da Parte 4, seção 4.2).
+
+
+---
+
+# Parte 6 — Oportunidades de compra de particular (OLX)
+
+O lojista vê anúncios de **particular** dos modelos que mais giram, ordenados pela margem bruta estimada: `preço FIPE da versão − preço do anúncio`. Regras que não mudam: particular **nunca** entra no giro (`model_market_metrics`); não guardamos nome nem telefone do anunciante (contato só pelo link); nada de dado inventado na tela; o custo de proxy cresce com a lista de alvos, nunca com o tamanho do mercado.
+
+## 6.1 Fluxo
+
+```
+worker  PrivateTargetsJob (seg 05:00) ──► private_targets (top 30 modelo + ano por UF em OLX_UFS)
+scraper olx:busca (seg 06:00) ── lê private_targets ── XADD provider=olx ──► Redis Stream ──► worker PrivateListingService ──► private_listings
+scraper olx:verifica (a cada 2 dias) ── lê private_listings ── alive / removed ──► (mesmo stream)
+worker  OpportunityPricingJob (diário 07:00) ── preço FIPE da versão ──► private_listings.reference_price
+backend GET /ranking/opportunities[/models|/cities|/brands] ── lê private_listings ⨝ private_targets
+```
+
+Tabelas separadas de `listings`: `GiroEngineJob`, `GhostDetectionJob`, o checker e o enricher só leem `listings`, então a regra "particular não entra no giro" vale por construção. O worker continua sendo o único escritor.
+
+## 6.2 Banco (V3 e V4, no backend)
+
+- `private_targets` (`state`, `normalized_model`, `vehicle_year`, `rank`, `selected_at`): substituída inteira toda semana.
+- `private_listings`: 1 linha por anúncio (`external_id` = `listId` da OLX), com versão (`vehicle_model` da OLX), motor, câmbio, UF, cidade, bairro, preço, preço antigo, km, URL, `published_at`, `first_seen_at`, `last_seen_at`, `status` (ACTIVE/REMOVED), `image_url`, `attributes` (JSONB: `hasAuction`, `isSettled`, `fuel`, `ddd`) e os campos de referência (`reference_price`, `reference_mileage`; `reference_count` não é mais usado).
+
+## 6.3 Envelope (provider `olx`)
+
+| `type` | Quem publica | Payload | Efeito |
+|---|---|---|---|
+| `listing.observed` | `olx:busca` | anúncio enxuto da busca (só `listId`, `url`, preço, `date`, 1 foto, `locationDetails` e 9 propriedades) | upsert em `private_listings` se casar com um alvo |
+| `listing.alive` / `listing.removed` | `olx:verifica` | — | `last_seen_at` / `REMOVED` |
+| `search.completed` | `olx:busca`, depois dos `observed` do alvo | `{state, normalizedModel, vehicleYear, listIds}` | apaga os anúncios do alvo que não voltaram na busca (tabela rotativa) |
+
+Busca que falha em todas as tentativas **não publica nada**: os anúncios da semana anterior ficam e o verificador continua tirando os que saem do ar.
+
+## 6.4 Worker
+
+- `OlxAdapter`: traduz o anúncio (rejeita `professionalAd = true`; km 0 vira nulo; `hasAuction`/`isSettled` só são gravados, como booleanos, quando o anúncio traz a propriedade).
+- `PrivateListingService`: acha o modelo no catálogo **só leitura** (`VehicleCatalogService.matchByVersion`: o nome do modelo abre a versão da OLX; o mais específico vence, "Onix Plus" não vira ONIX) e só guarda o que casa com um alvo da semana. Particular não cria modelo novo.
+- `PrivateTargetsJob`: top N por `ranking_score` (linha da UF, 30 dias, ano > 0, score > 0). Sem candidatos, não troca nada. Roda também 5 min após o boot se a tabela estiver vazia.
+- `OpportunityPricingJob`: `reference_price` = **preço FIPE da versão** (API pública da Parallelum, sem tabela nova; cache em memória). O nome da OLX casa com um modelo FIPE quando os dois têm o mesmo conjunto de termos (sem acento, ordem, portas e "flex") e o modelo é único na marca; o ano e o combustível escolhem o código de ano. Sem casamento certo, `reference_price` fica nulo e o anúncio **fica fora da lista** (nunca se usa média de modelo + ano). Se a FIPE cair ou der 429, a rodada para e o que não foi tratado fica como estava. `reference_mileage` = km mediana das vendas das lojas (modelo + ano + UF, 30 dias, mínimo 3 vendas), só para comparação.
+
+## 6.5 Scraper
+
+- `olx:busca` (`src/olx/busca.ts`): busca `"<marca> <modelo> <ano>"` em minúsculo com `f=p` (só particular), 1 página (50 anúncios) por alvo; só roda se a lista for da semana atual (`--ignorar-semana` libera teste manual); teto `OLX_MAX_REQUISICOES`; 403 troca de IP e tenta de novo (`OLX_MAX_TENTATIVAS`).
+- `olx:verifica`: confere a URL dos ACTIVE de alvos da semana, pulando quem a busca viu há menos de 24 h. 200 = no ar; 404/410 = removido (confirmado por 2ª requisição); 403/erro não publica nada. Lê só o status e fecha a conexão antes do corpo (~800 KB), `fetchStatusOnly` em `checker/url-verifier.ts`.
+- Os anúncios vêm no HTML, em vários `self.__next_f.push`; `parser.ts` concatena e recorta `{"ads":[...]}`. Página sem esse payload é falha, nunca "busca sem anúncios".
+
+## 6.6 API (contrato)
+
+`GET /ranking/opportunities` (JWT + assinatura ativa) aceita `region`, `city`, `brand`, `search`, `page`, `size`; com `model` e `year` juntos devolve todos os anúncios do alvo. Ordem: maior margem em R$.
+
+- Entra na lista: ACTIVE, de um alvo da semana, visto há menos de `OLX_FRESCOR_HORAS` (96), com `reference_price` e desconto ≥ `OPPORTUNITY_MIN_DISCOUNT_PERCENT` (10%). Com um modelo selecionado, sem corte de desconto.
+- `verify = true` quando o desconto passa de `OPPORTUNITY_VERIFY_DISCOUNT_PERCENT` (35%): o anúncio continua na lista, com o selo "Verifique" (pode ser golpe ou erro de digitação). Leilão e "não quitado" são só sinalizados.
+- Item: `externalId`, `normalizedModel`, `brand`, `vehicleYear`, `version`, `price`, `oldPrice`, `referencePrice` (FIPE), `marginValue`, `marginPercent`, `verify`, `mileage`, `referenceMileage`, `city`, `neighborhood`, `state`, `publishedAt`, `firstSeenAt`, `lastSeenAt`, `imageUrl`, `hasAuction`, `isSettled`, `medianDaysOnLot`, `rank`, `url`. Podem vir nulos: `oldPrice`, `mileage`, `referenceMileage`, `publishedAt`, `imageUrl`, `hasAuction`, `isSettled`, `medianDaysOnLot`.
+- Resposta: `content`, `page`, `size`, `totalElements`, `totalPages`, `covered` (`false` = a UF não tem alvos, diferente de "sem oportunidade agora").
+- `GET /ranking/opportunities/models?region=&city=`: top 30 da semana com `opportunityCount`, `bestMargin`, `medianDaysOnLot` e `noReference` (tem anúncios, mas nenhum com preço FIPE).
+
+## 6.7 Medições (08/11/2026, busca real em SP, 227 anúncios de particular)
+
+- A margem sobre a FIPE é comparável à margem sobre a saída das lojas: a mediana do preço das lojas em relação à FIPE é 100% (vendidos e ativos do Polo 2025 em SP); nas faixas abaixo de R$ 100 mil as lojas vendem de 3% a 7% acima, então a margem dessas faixas fica um pouco subestimada.
+- O `vehicle_model` da OLX **não** está no padrão FIPE: casamento por termos com a FIPE, em anúncios com referência única: Polo 2025 92%, HB20 2021 100%, Corolla 2020 56%, Onix 2022 32%, Gol 2017 0%. Onde há diferença de nome de acabamento (ex.: "Onix Hatch Premier" × "ONIX HATCH 1.0 12V TB"), o anúncio fica sem referência.
+- O `date` do anúncio da OLX é a publicação; o último bump vem em `lastBumpAgeSecs` (em todos os 24 anúncios com bump, o bump é mais recente que `date`).
+- Bairro vem em `locationDetails.neighbourhood`.
+- Custo de uma busca: ~1,6 MB por página (a OLX não comprime o HTML).
+
+## 6.8 Limites conhecidos e riscos
+
+- Cobertura do preço FIPE é parcial e varia por modelo (6.7); melhorar o casamento é tarefa à parte.
+- A busca traz só a página 1 (50 anúncios) por alvo; o Polo 2025 em SP tem 129 anúncios de particular.
+- Termos de uso da OLX: a coleta depende de rotacionar IP para passar do Cloudflare; decisão de negócio/jurídica antes de ligar os crons em produção.
+- Foto: a OLX responde 403 quando a imagem é pedida com `Referer` de outro site; a tela mostra o ícone quando a foto falha.
+- Loja anunciando como particular: `professionalAd` e `f=p` filtram o que a OLX identifica; o resto o lojista avalia (selo "Verifique", leilão e "não quitado" ajudam).

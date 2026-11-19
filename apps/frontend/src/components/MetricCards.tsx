@@ -38,7 +38,7 @@ export default function MetricCards({ detail }: MetricCardsProps) {
           <path d="M3.34 19a10 10 0 1 1 17.32 0" />
         </svg>
       ),
-      label: 'Giro (mediana)',
+      label: 'Dias para Vender',
       value: formatDays(m.medianDaysOnLot),
       accent: true,
       money: false,
@@ -60,7 +60,7 @@ export default function MetricCards({ detail }: MetricCardsProps) {
           <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
         </svg>
       ),
-      label: 'Preço Mediano Anunciado',
+      label: 'Preço de Mercado',
       value: formatCurrency(m.medianPriceActive),
       accent: false,
       money: true,
@@ -82,7 +82,7 @@ export default function MetricCards({ detail }: MetricCardsProps) {
           <polyline points="17 18 23 18 23 12" />
         </svg>
       ),
-      label: 'Preço Mediano de Saída',
+      label: 'Preço de Venda',
       value: formatCurrency(m.medianPriceSold),
       accent: false,
       money: true,

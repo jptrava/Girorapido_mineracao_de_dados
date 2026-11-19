@@ -3,7 +3,10 @@ import type { FormEvent } from 'react';
 import axios from 'axios';
 import { removeToken } from '../services/api';
 import { startCheckout } from '../services/checkout';
-import { PLAN, formatMonthlyPrice } from '../landing/content';
+import { useSearchParams } from 'react-router-dom';
+import SegmentedControl from './SegmentedControl';
+import { PLANS, formatMonthlyPrice, planFromParam } from '../landing/content';
+import type { PlanId } from '../types';
 
 type Field = 'email' | 'password' | 'confirm';
 type FieldErrors = Partial<Record<Field, string>>;
@@ -42,6 +45,8 @@ function describeError(error: unknown): { message: string; emailTaken?: boolean 
 }
 
 export default function SignupForm({ onSwap }: { onSwap: () => void }) {
+  const [searchParams] = useSearchParams();
+  const [plan, setPlan] = useState<PlanId>(() => planFromParam(searchParams.get('plano')));
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -84,7 +89,7 @@ export default function SignupForm({ onSwap }: { onSwap: () => void }) {
     submittingRef.current = true;
     setSubmitting(true);
     setServerError(null);
-    const credentials = { email: email.trim(), password };
+    const credentials = { email: email.trim(), password, plan };
 
     try {
       // Cria só o cadastro pendente: a conta nasce quando o Stripe confirmar o pagamento.
@@ -117,10 +122,20 @@ export default function SignupForm({ onSwap }: { onSwap: () => void }) {
     <div>
       <div className="login-card__header">
         <div className="login-card__store-tag">
-          Assinatura · {formatMonthlyPrice(PLAN.monthlyPrice)}/mês
+          Assinatura {PLANS[plan].name} · {formatMonthlyPrice(PLANS[plan].monthlyPrice)}/mês
         </div>
         <h1 className="login-card__title">Criar conta</h1>
-        <p className="login-card__subtitle">Você usa o e-mail e a senha para entrar no dashboard.</p>
+        <p className="login-card__subtitle">{PLANS[plan].summary} Você usa o e-mail e a senha para entrar.</p>
+        <SegmentedControl
+          value={plan}
+          onChange={setPlan}
+          labels={{
+            STANDARD: `${PLANS.STANDARD.name} · ${formatMonthlyPrice(PLANS.STANDARD.monthlyPrice)}`,
+            ULTIMATE: `${PLANS.ULTIMATE.name} · ${formatMonthlyPrice(PLANS.ULTIMATE.monthlyPrice)}`,
+          }}
+          ariaLabel="Plano"
+          pillId="signup-plan-pill"
+        />
       </div>
 
       <form className="login-form" onSubmit={handleSubmit} noValidate>

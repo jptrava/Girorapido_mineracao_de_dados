@@ -11,6 +11,9 @@
 # Scraper / verificador (execução única, agende via cron):
 #   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
 #   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
+# Particulares da OLX (ordem na segunda: worker escolhe os alvos às 05:00, busca às 06:00, preço FIPE às 07:00):
+#   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/olx/busca.js     # semanal
+#   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/olx/verifica.js  # a cada 2 dias
 # ============================================================
 
 # Sem `name:` de propósito: o projeto continua "infrastructure" e os volumes

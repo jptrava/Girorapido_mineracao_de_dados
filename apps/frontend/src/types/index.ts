@@ -9,10 +9,14 @@ export interface AuthResponse {
   token: string;
 }
 
-/** Payload de POST /billing/checkout: e-mail válido e senha de 8 a 100 caracteres. */
+/** Plano de assinatura (mesmos valores do enum Plan do backend). */
+export type PlanId = 'STANDARD' | 'ULTIMATE';
+
+/** Payload de POST /billing/checkout: e-mail válido, senha de 8 a 100 caracteres e o plano escolhido. */
 export interface RegisterRequest {
   email: string;
   password: string;
+  plan: PlanId;
 }
 
 /* ── Ranking Types ────────────────────────────────────────── */
@@ -45,6 +49,64 @@ export interface RankingResponse {
   size: number;
   totalElements: number;
   totalPages: number;
+}
+
+/* ── Oportunidades de particular ──────────────────────────── */
+
+/** Anúncio de particular com a margem estimada. Campos nulos = o dado não existe. */
+export interface OpportunityItem extends RankingRowKey {
+  externalId: string;
+  brand: string;
+  version: string | null;
+  price: number;
+  oldPrice: number | null;
+  referencePrice: number;
+  marginValue: number;
+  marginPercent: number;
+  /** Desconto acima do limite de sanidade: pode ser golpe ou erro de digitação. */
+  verify: boolean;
+  mileage: number | null;
+  referenceMileage: number | null;
+  city: string | null;
+  neighborhood: string | null;
+  state: string;
+  publishedAt: string | null;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  imageUrl: string | null;
+  hasAuction: boolean | null;
+  isSettled: boolean | null;
+  medianDaysOnLot: number | null;
+  rank: number | null;
+  url: string;
+}
+
+export interface OpportunityResponse {
+  content: OpportunityItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  /** false = a coleta de particular ainda não cobre a UF. */
+  covered: boolean;
+}
+
+/** Alvo do top 30 da semana com as oportunidades dele. */
+export interface OpportunityModel extends RankingRowKey {
+  rank: number;
+  medianDaysOnLot: number | null;
+  opportunityCount: number;
+  bestMargin: number | null;
+  /** Tem anúncios, mas nenhum com preço FIPE de referência. */
+  noReference: boolean;
+}
+
+export const opportunityModelKey = (m: RankingRowKey): string => `${m.normalizedModel}|${m.vehicleYear}`;
+
+export interface OpportunityFilters {
+  city: string;
+  brand: string;
+  search: string;
 }
 
 /* ── Overview Types ───────────────────────────────────────── */
@@ -185,9 +247,9 @@ export const PRICE_PRESETS: RangePreset[] = [
  * decimais, então os limites inferiores são 15.01/30.01 — com 16/31, 15.5 não caberia em nenhuma.
  */
 export const GIRO_PRESETS: RangePreset[] = [
-  { label: 'Alta Saída (até 15d)', min: null, max: 15 },
-  { label: 'Giro Regular (15–30d)', min: 15.01, max: 30 },
-  { label: 'Giro Lento (> 30d)', min: 30.01, max: null },
+  { label: 'Rápido (até 15 dias)', min: null, max: 15 },
+  { label: 'Normal (15 a 30 dias)', min: 15.01, max: 30 },
+  { label: 'Lento (mais de 30 dias)', min: 30.01, max: null },
 ];
 
 export const YEAR_PRESETS: RangePreset[] = [

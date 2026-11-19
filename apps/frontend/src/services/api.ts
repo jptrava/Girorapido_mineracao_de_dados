@@ -10,6 +10,10 @@ import type {
   RankingLevel,
   PeriodType,
   RankingFilters,
+  OpportunityFilters,
+  OpportunityModel,
+  OpportunityResponse,
+  PlanId,
 } from '../types';
 
 /* ── Constants ────────────────────────────────────────────── */
@@ -46,7 +50,8 @@ api.interceptors.response.use(
       removeToken();
       // Only redirect if not already on login page
       if (!window.location.pathname.includes('/login')) {
-        window.location.href = '/login?expired=true';
+        const next = encodeURIComponent(window.location.pathname + window.location.search);
+        window.location.href = `/login?expired=true&next=${next}`;
       }
     }
     // 402: logado, mas sem assinatura ativa. Só a tela de assinatura é útil nesse estado.
@@ -133,6 +138,10 @@ export interface SubscriptionInfo {
   canResubscribe: boolean;
   /** Fim do período já pago (ISO); null se desconhecido. */
   currentPeriodEnd: string | null;
+  /** Plano da assinatura; null = nunca assinou. */
+  plan: PlanId | null;
+  /** A conta pode usar a aba Oportunidades (Ultimate ativo ou admin). */
+  opportunities: boolean;
 }
 
 export async function getSubscription(): Promise<SubscriptionInfo> {
@@ -140,9 +149,15 @@ export async function getSubscription(): Promise<SubscriptionInfo> {
   return data;
 }
 
-/** Checkout para quem já tem conta e cuja assinatura acabou. */
-export async function createResubscribeCheckout(): Promise<string> {
-  const { data } = await api.post<{ url: string }>('/billing/resubscribe');
+/** Checkout para quem já tem conta e cuja assinatura acabou. Sem `plan`, repete o plano anterior. */
+export async function createResubscribeCheckout(plan?: PlanId): Promise<string> {
+  const { data } = await api.post<{ url: string }>('/billing/resubscribe', null, { params: { plan } });
+  return data.url;
+}
+
+/** URL da página do Stripe que confirma o upgrade Padrão → Ultimate (mesma assinatura). */
+export async function createUpgradeSession(): Promise<string> {
+  const { data } = await api.post<{ url: string }>('/billing/upgrade');
   return data.url;
 }
 
@@ -197,6 +212,43 @@ export async function getRanking(
   const { data } = await api.get<RankingResponse>('/ranking', {
     params: { region, period, level, page, size, ...toRankingParams(filters) },
   });
+  return data;
+}
+
+/* ── Oportunidades de particular ──────────────────────────── */
+
+export async function getOpportunities(
+  region: string,
+  page: number,
+  size: number,
+  filters: OpportunityFilters,
+  target?: RankingRowKey
+): Promise<OpportunityResponse> {
+  // Com modelo selecionado, marca e busca só afetam a coluna do top 30.
+  const optional = target
+    ? { city: filters.city, model: target.normalizedModel, year: target.vehicleYear }
+    : { city: filters.city, brand: filters.brand, search: filters.search.trim() };
+  const { data } = await api.get<OpportunityResponse>('/ranking/opportunities', {
+    params: { region, page, size, ...Object.fromEntries(Object.entries(optional).filter(([, v]) => v !== '')) },
+  });
+  return data;
+}
+
+/** Top 30 da semana na UF, com quantidade de ofertas e melhor margem de cada modelo. */
+export async function getOpportunityModels(region: string, city: string = ''): Promise<OpportunityModel[]> {
+  const { data } = await api.get<OpportunityModel[]>('/ranking/opportunities/models', {
+    params: city ? { region, city } : { region },
+  });
+  return data;
+}
+
+export async function getOpportunityCities(region: string): Promise<string[]> {
+  const { data } = await api.get<string[]>('/ranking/opportunities/cities', { params: { region } });
+  return data;
+}
+
+export async function getOpportunityBrands(region: string): Promise<string[]> {
+  const { data } = await api.get<string[]>('/ranking/opportunities/brands', { params: { region } });
   return data;
 }
 

@@ -6,7 +6,9 @@ import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.auth.repository.UserRepository;
 import com.girorapido.api.auth.service.AuthService;
 import com.girorapido.api.billing.dto.SubscriptionResponse;
+import com.girorapido.api.auth.entity.UserRole;
 import com.girorapido.api.billing.entity.PendingSignup;
+import com.girorapido.api.billing.entity.Plan;
 import com.girorapido.api.billing.entity.Subscription;
 import com.girorapido.api.billing.repository.PendingSignupRepository;
 import com.girorapido.api.billing.repository.SubscriptionRepository;
@@ -49,27 +51,31 @@ public class BillingService {
             pending.refresh(hash);
         }
         pending = pendingRepository.save(pending);
-        return stripe.createCheckoutSession(pending.getId().toString(), email, null, "/create-account");
+        return stripe.createCheckoutSession(pending.getId().toString(), email, null, "/create-account", request.plan());
     }
 
     /** Referência dos checkouts de reassinatura; os de cadastro novo usam o id do cadastro pendente. */
     public static final String USER_REFERENCE_PREFIX = "user:";
 
     /** Reassinatura: novo checkout para quem já tem conta mas cuja assinatura acabou (ou nunca existiu). */
-    public String startResubscribe(User user) {
+    public String startResubscribe(User user, Plan requested) {
         var subscription = subscriptionRepository.findByUserId(user.getId());
         if (subscription.isPresent() && !subscription.get().hasEnded()) {
             // Ativa, atrasada etc.: nada de assinatura duplicada; o portal resolve.
             throw new IllegalArgumentException("Subscription not ended");
         }
         String customerId = subscription.map(Subscription::getStripeCustomerId).orElse(null);
-        return stripe.createCheckoutSession(USER_REFERENCE_PREFIX + user.getId(), user.getEmail(), customerId, "/assinatura");
+        // Sem plano pedido, volta para o que a pessoa tinha (ou o padrão, se nunca assinou).
+        Plan plan = requested != null ? requested : subscription.map(Subscription::getPlan).orElse(Plan.STANDARD);
+        return stripe.createCheckoutSession(USER_REFERENCE_PREFIX + user.getId(), user.getEmail(), customerId, "/assinatura", plan);
     }
 
     public SubscriptionResponse subscriptionOf(User user) {
+        boolean admin = user.getRole() == UserRole.ADMIN;
         return subscriptionRepository.findByUserId(user.getId())
-                .map(s -> new SubscriptionResponse(s.getStatus(), s.hasEnded(), s.getCurrentPeriodEnd()))
-                .orElse(new SubscriptionResponse(null, true, null));
+                .map(s -> new SubscriptionResponse(s.getStatus(), s.hasEnded(), s.getCurrentPeriodEnd(), s.getPlan().name(),
+                        admin || (s.isActive() && s.getPlan().hasOpportunities())))
+                .orElse(new SubscriptionResponse(null, true, null, null, admin));
     }
 
     /**
@@ -86,8 +92,20 @@ public class BillingService {
         return !subscriptionId.isEmpty() && subscriptionRepository.findByStripeSubscriptionId(subscriptionId).isPresent();
     }
 
+    /** Upgrade Padrão → Ultimate na mesma assinatura (página de confirmação do Stripe). */
+    public String upgradeUrl(User user) {
+        var subscription = subscriptionRepository.findByUserId(user.getId())
+                .orElseThrow(() -> new NoSuchElementException("Subscription not found"));
+        if (!subscription.isActive() || subscription.getPlan() != Plan.STANDARD
+                || subscription.getStripeSubscriptionId() == null) {
+            throw new IllegalArgumentException("Upgrade not available");
+        }
+        return stripe.createUpgradeSession(subscription.getStripeCustomerId(), subscription.getStripeSubscriptionId());
+    }
+
     public String portalUrl(User user) {
         var subscription = subscriptionRepository.findByUserId(user.getId())
+                .filter(s -> s.getStripeCustomerId() != null)
                 .orElseThrow(() -> new NoSuchElementException("Subscription not found"));
         return stripe.createPortalSession(subscription.getStripeCustomerId());
     }

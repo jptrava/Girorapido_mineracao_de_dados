@@ -79,7 +79,7 @@ for app in backend worker scraper; do cp apps/$app/.env.example apps/$app/.env; 
 > - `SPRING_DATASOURCE_URL` (backend e worker) e `DATABASE_URL` (scraper): use a senha real do Postgres na connection string.
 > - Hosts dentro da rede do compose: `postgres` e `redis` (não `localhost`) em `SPRING_DATASOURCE_URL`, `DATABASE_URL` e `REDIS_URL` (worker e scraper).
 > - `SPRING_JWT_SECRET` (backend): chave aleatória de pelo menos 32 caracteres.
-> - Stripe (backend): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` (chaves **live**) e `FRONTEND_URL=https://seu-dominio`. Sem a chave secreta o cadastro responde 503. Passo a passo em [stripe.md](stripe.md).
+> - Stripe (backend): `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STANDARD`, `STRIPE_PRICE_ULTIMATE` (chaves **live**) e `FRONTEND_URL=https://seu-dominio`. Sem a chave secreta o cadastro responde 503. Passo a passo em [stripe.md](stripe.md).
 > - O frontend de produção não usa `.env`: o Nginx faz o proxy para o backend.
 
 ---
@@ -200,11 +200,20 @@ O script gerencia a inicialização desacoplada e o acompanhamento dos logs auto
 ./deploy.sh run-enricher      # Inicia em segundo plano (pode fechar o terminal)
 ./deploy.sh logs-enricher     # Abre o stream de logs ao vivo (Ctrl+C sai sem parar o enriquecedor)
 
+# 🛒 4. Particulares da OLX (leia o aviso sobre os termos de uso abaixo)
+./deploy.sh run-olx-busca     # Busca os anúncios dos alvos da semana, em segundo plano
+./deploy.sh run-olx-verifica  # Confere pela URL se os anúncios seguem no ar, em segundo plano
+./deploy.sh logs-olx          # Abre o stream de logs da rotina da OLX (Ctrl+C sai sem parar a rotina)
+
 # 💡 Dica: Se quiser rodar na tela (em primeiro plano) para testar rapidamente:
 ./deploy.sh run-scraper --fg
 ./deploy.sh run-checker --fg
 ./deploy.sh run-enricher --fg
+./deploy.sh run-olx-busca --fg
+./deploy.sh run-olx-verifica --fg
 ```
+
+> ⚠️ **Particulares da OLX:** não coloque estas rotinas em produção antes da decisão sobre os termos de uso da OLX (a coleta depende de rotacionar IP para passar do Cloudflare). A busca só roda se `private_targets` tiver a lista da semana atual (o worker a gera na segunda às 05:00, `OLX_TARGETS_CRON`); fora disso, ela encerra com log, sem publicar nada.
 
 #### 💡 Ciclo de Coleta e Resiliência da Data de Publicação (`published_at`)
 
@@ -271,6 +280,47 @@ docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapid
 docker logs -f girorapido-checker-dry
 ```
 
+#### 🛒 5. Particulares da OLX (Busca e Verificação)
+
+Antes de rodar, veja o aviso sobre os termos de uso na Opção 1.
+
+```bash
+# BUSCA — iniciar em segundo plano com nome fixo (PODE FECHAR O TERMINAL / SSH):
+docker rm -f girorapido-olx-busca 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-olx-busca scraper dist/olx/busca.js
+
+# Acompanhar os logs a qualquer momento:
+docker logs -f girorapido-olx-busca
+# (Pressione Ctrl+C para sair dos logs; a busca continua rodando no servidor)
+
+# Parar/cancelar a execução se necessário:
+docker rm -f girorapido-olx-busca
+```
+
+```bash
+# VERIFICAÇÃO — iniciar em segundo plano com nome fixo (PODE FECHAR O TERMINAL / SSH):
+docker rm -f girorapido-olx-verifica 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-olx-verifica scraper dist/olx/verifica.js
+
+# Acompanhar os logs a qualquer momento:
+docker logs -f girorapido-olx-verifica
+# (Pressione Ctrl+C para sair dos logs; a verificação continua rodando no servidor)
+
+# Parar/cancelar a execução se necessário:
+docker rm -f girorapido-olx-verifica
+```
+
+```bash
+# Modo simulação (DRY RUN — não publica no Redis, mas faz as requisições à OLX):
+docker rm -f girorapido-olx-busca-dry 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-olx-busca-dry -e DRY_RUN=true scraper dist/olx/busca.js
+docker logs -f girorapido-olx-busca-dry
+
+docker rm -f girorapido-olx-verifica-dry 2>/dev/null || true
+docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-olx-verifica-dry -e DRY_RUN=true scraper dist/olx/verifica.js
+docker logs -f girorapido-olx-verifica-dry
+```
+
 ---
 
 ## 6. Agendamento Automático via Cron
@@ -293,6 +343,22 @@ Substitua `/caminho/para/GiroRapido` pelo caminho real:
 # 3. Enriquecer datas de publicação pendentes (WHERE published_at IS NULL) diariamente às 04:00
 0 4 * * * cd /caminho/para/GiroRapido && docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/enricher/index.js >> enricher.log 2>&1
 ```
+
+### Particulares da OLX (oportunidades de compra)
+
+> **Não ligue estes crons antes da decisão sobre os termos de uso da OLX** (a coleta depende de rotacionar IP para passar do Cloudflare). Sem eles, a aba de oportunidades fica vazia: nada é inventado.
+
+A ordem importa. O worker escolhe os alvos na segunda às 05:00 (`OLX_TARGETS_CRON`); o scraper só busca se a lista for da semana atual; o preço FIPE é calculado todo dia às 07:00 (`OLX_PRICING_CRON`).
+
+```cron
+# 4. Busca semanal de particulares na OLX (segunda 06:00, depois do worker escolher os alvos)
+0 6 * * 1 cd /caminho/para/GiroRapido && ./deploy.sh run-olx-busca --fg >> olx-busca.log 2>&1
+
+# 5. Verificar os anúncios de particular pela URL a cada 2 dias (06:00)
+0 6 */2 * * cd /caminho/para/GiroRapido && ./deploy.sh run-olx-verifica --fg >> olx-verifica.log 2>&1
+```
+
+Custo de proxy estimado: até ~0,33 GB por mês por UF (a busca semanal baixa ~1,6 MB por alvo; a verificação lê só o status). Defina as UFs em `OLX_UFS` (worker) e o teto de requisições em `OLX_MAX_REQUISICOES` (scraper).
 
 
 ---

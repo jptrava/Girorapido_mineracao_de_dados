@@ -6,6 +6,7 @@
 
 import { gotScraping } from "got-scraping";
 import { log } from "../utils/logger.js";
+import { getWorkerConnection, dropWorkerConnection, pinHttp1 } from "./proxy-connection.js";
 
 const MAX_RETRIES = 3;
 const RETRY_DELAY_MS = 2000;
@@ -15,12 +16,22 @@ export interface ClientOptions {
   proxyUrl?: string;
   proxyUrls?: string[];
   forceCloseConnection?: boolean;
-  /** Worker da fila (0..n-1). Com proxy sticky (`{ID}` na URL), fixa a sessão desse worker. */
-  slot?: number;
+  /** Worker da fila (0..n-1) ou identificador de tarefa. Com proxy sticky (`{ID}` na URL), fixa a sessão. */
+  slot?: number | string;
 }
 
-/** Geração da sessão sticky de cada worker. Sobe só após 403/429 persistente. */
-const stickyGeneration = new Map<number, number>();
+/** Geração da sessão sticky de cada worker. Sobe após 403/429. */
+const stickyGeneration = new Map<number | string, number>();
+
+export function rotateStickySession(slot: number | string = "main"): number {
+  const nextGen = (stickyGeneration.get(slot) ?? 0) + 1;
+  stickyGeneration.set(slot, nextGen);
+  return nextGen;
+}
+
+export function getStickyGeneration(slot: number | string = "main"): number {
+  return stickyGeneration.get(slot) ?? 0;
+}
 
 export class WebmotorsHttpError extends Error {
   statusCode?: number;
@@ -48,6 +59,7 @@ export async function fetchWebmotorsApi<T>(
 ): Promise<T> {
   let lastError: Error | null = null;
   const hasProxyPool = !!(options.proxyUrls && options.proxyUrls.length > 0);
+  const slotKey = options.slot !== undefined ? options.slot : "main";
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     // Sticky (template com {ID}): mesma sessão em todas as tentativas. Sem template: rotaciona.
@@ -57,6 +69,8 @@ export async function fetchWebmotorsApi<T>(
 
     const headers: Record<string, string> = {
       accept: "application/json",
+      // Sem isso a Webmotors devolve o JSON cru (~3x maior), e o proxy cobra por byte.
+      "accept-encoding": "gzip, deflate, br",
       "accept-language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
       referer: "https://www.webmotors.com.br/",
       "sec-fetch-dest": "empty",
@@ -64,12 +78,24 @@ export async function fetchWebmotorsApi<T>(
       "sec-fetch-site": "same-origin",
     };
 
+    // Com proxy: túnel persistente do worker, reaproveitado entre requisições (economiza o handshake).
+    const connection = currentProxy ? getWorkerConnection(slotKey, currentProxy) : undefined;
+    if (connection) {
+      pinHttp1(url);
+    }
+
     try {
       const response = await gotScraping({
         url,
         method: "GET",
         headers,
-        proxyUrl: currentProxy || undefined,
+        ...(connection
+          ? {
+              agent: { https: connection.agent },
+              http2: false,
+              context: { sessionData: connection.sessionData },
+            }
+          : {}),
         responseType: "json",
         timeout: {
           request: 30_000,
@@ -93,6 +119,14 @@ export async function fetchWebmotorsApi<T>(
       }
 
       if (response.statusCode === 429 || response.statusCode === 403) {
+        // IP bloqueado: a próxima tentativa sai por túnel novo.
+        dropWorkerConnection(slotKey);
+        // Se temos proxy sticky, rotaciona a sessão a CADA 403/429 para que a próxima tentativa use um IP novo
+        if (isStickyTemplate(options.proxyUrls)) {
+          const nextGen = rotateStickySession(slotKey);
+          log.warn(`Worker [${slotKey}]: HTTP ${response.statusCode} recebido, rotacionando sessão proxy para geração ${nextGen}`);
+        }
+
         // Delay com jitter para dar tempo ao Tor/proxy de criar novo circuito
         const rateLimitDelay = hasProxyPool
           ? Math.floor(1500 + Math.random() * 1500) // 1.5s a 3.0s
@@ -103,18 +137,12 @@ export async function fetchWebmotorsApi<T>(
         if (!isLast) {
           log.warn(
             hasProxyPool
-              ? `HTTP ${response.statusCode} (bloqueio no proxy/Tor), rotacionando IP em ${rateLimitDelay}ms`
+              ? `HTTP ${response.statusCode} (bloqueio no proxy/Tor), tentando novo IP em ${rateLimitDelay}ms`
               : `HTTP ${response.statusCode} (rate-limit sem proxy), aguardando ${rateLimitDelay / 1000}s antes de retry`,
             { tentativa: `${attempt}/${MAX_RETRIES}`, url: url.substring(0, 100) }
           );
           await sleep(rateLimitDelay);
           continue;
-        }
-
-        // 403/429 persistente com sessão sticky: troca o sessid deste worker (novo IP limpo)
-        if (options.slot !== undefined && isStickyTemplate(options.proxyUrls)) {
-          stickyGeneration.set(options.slot, (stickyGeneration.get(options.slot) ?? 0) + 1);
-          log.warn(`Worker ${options.slot}: 403/429 persistente, rotacionando sessão do proxy`);
         }
 
         throw new WebmotorsHttpError(
@@ -135,6 +163,10 @@ export async function fetchWebmotorsApi<T>(
       return response.body as T;
     } catch (error) {
       lastError = error as Error;
+      // Falha de rede/timeout: descarta o túnel, que pode ter ficado inutilizável.
+      if (!(lastError instanceof WebmotorsHttpError)) {
+        dropWorkerConnection(slotKey);
+      }
 
       // Se for erro direto de cota esgotada (HTTP 407/402), não adianta retentar 3x
       if (
@@ -179,21 +211,25 @@ export function getNextProxy(proxyUrls: string[]): string | undefined {
 }
 
 /** Template sticky tem `{ID}` no lugar do identificador de sessão (ex.: `sessid-worker_{ID}`). */
-function isStickyTemplate(proxyUrls: string[] | undefined): boolean {
-  return !!proxyUrls && proxyUrls.length > 0 && proxyUrls[0].includes("{ID}");
+export function isStickyTemplate(proxyUrls: string[] | undefined): boolean {
+  return !!proxyUrls && proxyUrls.length > 0 && /\{ID\}/i.test(proxyUrls[0]);
 }
 
 /**
- * Proxy de um worker: com template sticky, sessão fixa `worker_<slot>-<geração>`;
- * sem template (ou sem slot), round-robin como antes.
+ * Proxy de um worker: com template sticky, sessão fixa `<slot>_<geração>`;
+ * sem template, round-robin como antes.
+ * Se slot não for informado, usa sessão "main" para garantir a rotação e nunca enviar `{ID}` literal.
  */
-export function resolveProxy(proxyUrls: string[], slot?: number): string | undefined {
-  if (slot === undefined || !isStickyTemplate(proxyUrls)) {
+export function resolveProxy(proxyUrls: string[], slot?: number | string): string | undefined {
+  if (!proxyUrls || proxyUrls.length === 0) return undefined;
+  if (!isStickyTemplate(proxyUrls)) {
     return getNextProxy(proxyUrls);
   }
-  const template = proxyUrls[slot % proxyUrls.length];
-  const generation = stickyGeneration.get(slot) ?? 0;
-  return template.replace("{ID}", `${slot}-${generation}`);
+  const effectiveSlot = slot !== undefined ? slot : "main";
+  const index = typeof effectiveSlot === "number" ? Math.abs(effectiveSlot) : 0;
+  const template = proxyUrls[index % proxyUrls.length];
+  const generation = stickyGeneration.get(effectiveSlot) ?? 0;
+  return template.replace(/\{ID\}/gi, `${effectiveSlot}_${generation}`);
 }
 
 export function sleep(ms: number): Promise<void> {

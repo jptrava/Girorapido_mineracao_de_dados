@@ -1,7 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { motion } from 'motion/react';
+import { Link } from 'react-router-dom';
+import { ArrowUpRight, Lock } from 'lucide-react';
+import { openUpgradeTab } from '../services/upgrade';
 import type { PeriodType, RankingDetail, RankingRowKey } from '../types';
-import { getRankingDetail } from '../services/api';
+import { getOpportunityModels, getRankingDetail } from '../services/api';
 import { rowLabel } from '../utils/matrixUtils';
 import MetricCards from './MetricCards';
 
@@ -12,6 +15,10 @@ interface DetailModalProps {
   period: PeriodType;
   row: RankingRowKey;
   onClose: () => void;
+  /** Mostra o atalho para as oportunidades de particular do modelo (só no Ranking). */
+  showOpportunities?: boolean;
+  /** Plano Padrão: mostra o botão com cadeado, só para indicar que a feature existe no Ultimate. */
+  opportunitiesLocked?: boolean;
 }
 
 function formatCurrency(value: number | null | undefined): string {
@@ -24,16 +31,40 @@ function formatCurrency(value: number | null | undefined): string {
   });
 }
 
+/** "45 mil km" / "800 km": leitura rápida na linha compacta. */
 function formatMileage(km: number | null | undefined): string {
   if (km == null) return '—';
-  return km.toLocaleString('pt-BR') + ' km';
+  if (km < 1000) return `${km.toLocaleString('pt-BR')} km`;
+  return `${Math.round(km / 1000).toLocaleString('pt-BR')} mil km`;
+}
+
+/** Abaixo disso a diferença para o preço de mercado é ruído: "no preço de mercado". */
+const MARKET_TOLERANCE = 0.02;
+
+/** Selo do preço da oferta comparado ao preço de mercado da linha. */
+function marketBadge(price: number, marketPrice: number | null | undefined) {
+  if (marketPrice == null || marketPrice <= 0) return null;
+  const diff = (price - marketPrice) / marketPrice;
+  const pct = Math.round(Math.abs(diff) * 100);
+  if (Math.abs(diff) < MARKET_TOLERANCE) {
+    return { label: 'No preço de mercado', className: 'market-badge--even' };
+  }
+  return diff < 0
+    ? { label: `▼ ${pct}% abaixo do mercado`, className: 'market-badge--below' }
+    : { label: `▲ ${pct}% acima do mercado`, className: 'market-badge--above' };
+}
+
+function openListing(url: string) {
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 function formatDays(value: number | null | undefined): string {
   return value == null ? '—' : `${Math.round(value)} dias`;
 }
 
-export default function DetailModal({ region, city, period, row, onClose }: DetailModalProps) {
+export default function DetailModal({ region, city, period, row, onClose, showOpportunities = false, opportunitiesLocked = false }: DetailModalProps) {
+  const [opportunityCount, setOpportunityCount] = useState(0);
+  const [upgradeFailed, setUpgradeFailed] = useState(false);
   const [detail, setDetail] = useState<RankingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -50,6 +81,23 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
       setLoading(false);
     }
   }, [region, row, city, period]);
+
+  // Só modelo + ano do top 30 tem oportunidades; se a consulta falhar, o atalho não aparece.
+  useEffect(() => {
+    if (!showOpportunities || !row.vehicleYear) return;
+    let isCurrent = true;
+    getOpportunityModels(region)
+      .then((models) => {
+        const target = models.find(
+          (m) => m.normalizedModel === row.normalizedModel && m.vehicleYear === row.vehicleYear
+        );
+        if (isCurrent) setOpportunityCount(target?.opportunityCount ?? 0);
+      })
+      .catch(() => { if (isCurrent) setOpportunityCount(0); });
+    return () => {
+      isCurrent = false;
+    };
+  }, [showOpportunities, region, row]);
 
   useEffect(() => {
     void fetchDetail();
@@ -87,7 +135,6 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
           <div className="modal__title-box">
             <div className="modal__pre-title">
               <span className="modal__tag-region">Região: {region}{city && ` · ${city}`}</span>
-              <span className="modal__tag-type">Mercado Concorrente</span>
             </div>
             <h2 className="modal__title">
               <span className="modal__car-icon">
@@ -139,6 +186,32 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
             <>
               <MetricCards detail={detail} />
 
+              {opportunitiesLocked && (
+                <button
+                  type="button"
+                  className="btn btn--blue btn--sm modal__opportunity-link"
+                  onClick={() => openUpgradeTab().catch(() => setUpgradeFailed(true))}
+                  title="Exclusivo do plano Ultimate: abre a página de upgrade"
+                >
+                  <Lock size={14} strokeWidth={2} aria-hidden="true" />
+                  {upgradeFailed ? 'Upgrade indisponível' : 'Oportunidades'}
+                  <ArrowUpRight size={14} strokeWidth={2} aria-hidden="true" />
+                </button>
+              )}
+
+              {opportunityCount > 0 && (
+                <Link
+                  className="btn btn--primary btn--sm modal__opportunity-link"
+                  to={`/oportunidades?${new URLSearchParams({
+                    uf: region,
+                    modelo: row.normalizedModel,
+                    ano: String(row.vehicleYear),
+                  })}`}
+                >
+                  Ver {opportunityCount === 1 ? '1 oportunidade' : `${opportunityCount} oportunidades`} de particular
+                </Link>
+              )}
+
               {detail.otherYears.length > 0 && (
                 <>
                   <div className="modal__section-header">
@@ -147,13 +220,13 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
                       {row.vehicleYear ? 'Outros anos' : 'Anos'} de {row.normalizedModel} no mesmo mercado e período
                     </p>
                   </div>
-                  <div className="table-container">
+                  <div className="table-container table-container--limitado">
                     <table className="table detail-table">
                       <thead>
                         <tr>
                           <th>Ano</th>
-                          <th>Preço Mediano</th>
-                          <th>Giro (mediana)</th>
+                          <th>Preço de Mercado</th>
+                          <th>Dias para Vender</th>
                           <th>Vendas</th>
                           <th>Estoque</th>
                         </tr>
@@ -181,7 +254,7 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
                     : detail.listingsTotal})
                 </h3>
                 <p className="modal__section-sub">
-                  Anúncios ativos de outras lojas e concessionárias, do mais barato ao mais caro
+                  Anúncios ativos de outras lojas e concessionárias, do mais barato ao mais caro. Clique na linha para abrir o anúncio.
                 </p>
               </div>
 
@@ -191,59 +264,81 @@ export default function DetailModal({ region, city, period, row, onClose }: Deta
                 </div>
               ) : (
                 <div className="table-container table-container--scroll">
-                  <table className="table detail-table">
+                  <table className="table detail-table offers-table">
                     <thead>
                       <tr>
-                        <th>Loja / Revenda</th>
-                        <th>Preço Anunciado</th>
-                        <th>Ano</th>
-                        <th>Versão / Motorização</th>
-                        <th>Quilometragem</th>
-                        <th>Cidade</th>
-                        <th>Anunciado há</th>
-                        <th>Anúncio</th>
+                        <th>Loja / Versão</th>
+                        <th>Preço</th>
+                        <th>Ano · Km / Local</th>
+                        <th aria-label="Anúncio" />
                       </tr>
                     </thead>
                     <tbody>
-                      {detail.listings.map((listing, idx) => (
-                        <tr key={idx} style={{ cursor: 'default' }}>
-                          <td>
-                            <div className="dealer-name">
-                              <span className="dealer-icon">🏪</span>
-                              <span>{listing.store ?? '—'}</span>
-                            </div>
-                          </td>
-                          <td>
-                            <span className="price-value price-value--bold">
-                              {formatCurrency(listing.price)}
-                            </span>
-                          </td>
-                          <td>
-                            <span className="year-badge">{listing.vehicleYear ?? '—'}</span>
-                          </td>
-                          <td title={listing.transmission ?? undefined}>
-                            {[listing.engine && !listing.version?.includes(listing.engine) ? listing.engine : null, listing.version]
-                              .filter(Boolean)
-                              .join(' · ') || '—'}
-                          </td>
-                          <td>{formatMileage(listing.mileage)}</td>
-                          <td>{listing.city ?? '—'}</td>
-                          <td>{formatDays(listing.daysOnLot)}</td>
-                          <td>
-                            {listing.originalUrl ? (
-                              <a
-                                href={listing.originalUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="link-btn"
-                                title="Ver anúncio original da loja"
-                              >
-                                Ver oferta ↗
-                              </a>
-                            ) : '—'}
-                          </td>
-                        </tr>
-                      ))}
+                      {detail.listings.map((listing, idx) => {
+                        const url = listing.originalUrl;
+                        const badge = marketBadge(listing.price, detail.metrics.medianPriceActive);
+                        const version = [
+                          listing.engine && !listing.version?.includes(listing.engine) ? listing.engine : null,
+                          listing.version,
+                        ].filter(Boolean).join(' · ');
+                        return (
+                          <tr
+                            key={idx}
+                            className={url ? 'offers-table__row--link' : undefined}
+                            onClick={url ? () => openListing(url) : undefined}
+                            title={url ? 'Abrir anúncio original em outra aba' : undefined}
+                          >
+                            <td>
+                              <div className="offer-cell">
+                                <span className="offer-cell__main dealer-name">
+                                  <span className="dealer-icon">🏪</span>
+                                  <span>{listing.store ?? 'Loja não informada'}</span>
+                                </span>
+                                <span className="offer-cell__sub" title={listing.transmission ?? undefined}>
+                                  {version || '—'}
+                                </span>
+                              </div>
+                            </td>
+                            <td>
+                              <div className="offer-cell">
+                                <span className="offer-cell__main price-value price-value--bold">
+                                  {formatCurrency(listing.price)}
+                                </span>
+                                {badge && (
+                                  <span className={`market-badge ${badge.className}`}>{badge.label}</span>
+                                )}
+                              </div>
+                            </td>
+                            <td>
+                              <div className="offer-cell">
+                                <span className="offer-cell__main">
+                                  <span className="year-badge">{listing.vehicleYear ?? '—'}</span>
+                                  {' · '}
+                                  {formatMileage(listing.mileage)}
+                                </span>
+                                <span className="offer-cell__sub">
+                                  {listing.city ?? '—'} · há {formatDays(listing.daysOnLot)}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="offers-table__action">
+                              {url ? (
+                                <a
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="link-btn"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  Ver oferta ↗
+                                </a>
+                              ) : (
+                                <span className="offer-cell__sub">Sem link</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

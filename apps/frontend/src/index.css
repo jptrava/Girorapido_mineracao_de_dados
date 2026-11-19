@@ -54,6 +54,8 @@
   --accent-bg: rgba(102, 156, 89, 0.12);
 
   /* Brand Secondary — Roxo */
+  --blue: #3b82f6;
+  --blue-dim: #2563eb;
   --brand-plum: #5A3956;
   --brand-plum-bright: #784c73;
   --brand-plum-bg: rgba(90, 57, 86, 0.20);
@@ -382,28 +384,36 @@ a:hover {
 
 /* ── Header ───────────────────────────────────────────────── */
 .header {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 100;
   height: var(--header-height);
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+  gap: 16px;
   padding: 0 24px;
-  background: var(--bg-header-glass);
+}
+
+.header__brand,
+.header__actions {
+  min-height: 46px;
+  background: var(--bg-surface-glass);
   backdrop-filter: var(--backdrop-blur);
   -webkit-backdrop-filter: var(--backdrop-blur);
-  border-bottom: 1px solid var(--border-default);
-  transition: all var(--transition-base);
+  border: 1px solid var(--border-default);
+  border-radius: var(--raio-botao);
 }
 
 .header__brand {
   display: flex;
   align-items: center;
+  justify-self: start;
   gap: 12px;
+  padding: 0 18px 0 12px;
 }
 
 .header__logo {
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -426,46 +436,25 @@ a:hover {
   color: #ffffff;
 }
 
-.header__badge {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-  padding: 3px 8px;
-  border-radius: 4px;
-  background: rgba(90, 57, 86, 0.35);
-  border: 1px solid rgba(225, 217, 222, 0.15);
-  color: #E9DEE7;
-}
-
 .header__actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-self: end;
+  gap: 4px;
+  padding: 4px;
 }
 
-.header__status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.04);
-  padding: 5px 12px;
+.header__actions .btn {
   border-radius: var(--raio-botao);
-  border: 1px solid var(--border-subtle);
 }
 
-.header__status .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--verde);
-  box-shadow: 0 0 8px var(--verde);
+.header__nav {
+  justify-self: center;
 }
 
-.header__status-text {
-  font-weight: 500;
+.header__nav .segmented-control__item {
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 /* ── Buttons — Dovetail style ─────────────────────────────── */
@@ -507,6 +496,71 @@ a:hover {
 
 .btn--primary:hover:not(:disabled) {
   background: var(--accent-dim);
+}
+
+/* ── Painel admin ─────────────────────────────────────────── */
+.admin__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  margin-bottom: var(--esp-6);
+}
+
+.admin__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
+/* table-card tem altura fixa (lista do ranking); aqui o conteúdo define a altura. */
+.table-card.admin__section {
+  height: auto;
+  margin-bottom: var(--esp-6);
+}
+
+.admin__form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: var(--esp-4);
+  align-items: end;
+  padding: 16px 20px;
+}
+
+@media (max-width: 700px) {
+  .admin__form {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin__search {
+  max-width: 280px;
+}
+
+.admin__actions {
+  display: flex;
+  gap: var(--esp-2);
+  flex-wrap: wrap;
+}
+
+.admin__muted {
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
+.admin__empty {
+  padding: var(--esp-6);
+  text-align: center;
+}
+
+.btn--blue {
+  background: var(--blue);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.btn--blue:hover:not(:disabled) {
+  background: var(--blue-dim);
 }
 
 .btn--white {
@@ -668,11 +722,6 @@ a:hover {
 
 .dashboard-kpi-card--highlight .dashboard-kpi-card__val {
   color: var(--verde-tinta);
-}
-
-.dashboard-kpi-card__sub {
-  font-size: 12px;
-  color: var(--text-tertiary);
 }
 
 /* ── Filter Bar ───────────────────────────────────────────── */
@@ -2099,69 +2148,6 @@ a:hover {
   color: var(--text-primary);
 }
 
-.dashboard__subtitle {
-  font-size: 14px;
-  color: var(--text-secondary);
-  font-weight: 400;
-}
-
-.dashboard__subtitle strong {
-  color: var(--text-primary);
-}
-
-.dealer-legend {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  background: var(--bg-surface-glass);
-  backdrop-filter: var(--backdrop-blur);
-  -webkit-backdrop-filter: var(--backdrop-blur);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  padding: 10px 16px;
-}
-
-.dealer-legend__item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-
-.dealer-legend__pill {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: var(--raio-botao);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  white-space: nowrap;
-}
-
-.dealer-legend__pill--fast {
-  background: rgba(102, 156, 89, 0.22);
-  color: #7ab66c;
-  border: 1px solid rgba(102, 156, 89, 0.35);
-}
-
-.dealer-legend__pill--normal {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text-secondary);
-  border: 1px solid var(--border-subtle);
-}
-
-.dealer-legend__pill--slow {
-  background: rgba(201, 138, 43, 0.2);
-  color: #f6ad55;
-  border: 1px solid rgba(201, 138, 43, 0.3);
-}
-
-.dealer-legend__desc {
-  color: var(--text-tertiary);
-  font-size: 12px;
-}
-
 .dashboard__filters {
   display: flex;
   align-items: center;
@@ -2338,11 +2324,6 @@ a:hover {
   border-radius: 4px;
 }
 
-.modal__tag-type {
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
 .modal__title {
   font-size: 20px;
   font-weight: 600;
@@ -2427,15 +2408,22 @@ a:hover {
   color: var(--text-primary);
 }
 
-/* Tabela larga: rola na horizontal em vez de quebrar */
+/* Rede de segurança: se a tabela não couber, rola na horizontal (botão fica fixo à direita) */
 .table-container--scroll {
   overflow-x: auto;
   scroll-behavior: smooth;
 }
 
-.table-container--scroll .detail-table td,
-.table-container--scroll .detail-table th {
-  white-space: nowrap;
+/* Mostra no máximo 6 linhas (cabeçalho 37px + 6 × 47px); o resto rola com o cabeçalho fixo. */
+.table-container--limitado {
+  max-height: calc(37px + 6 * 47px);
+  overflow-y: auto;
+}
+
+.table-container--limitado thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 /* Detail listings table */
@@ -2449,7 +2437,8 @@ a:hover {
   font-size: 11px;
 }
 
-.detail-table .link-btn {
+.detail-table .link-btn,
+.table__model-cell .link-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2464,9 +2453,138 @@ a:hover {
   transition: all var(--transition-fast);
 }
 
-.detail-table .link-btn:hover {
+.detail-table .link-btn:hover,
+.table__model-cell .link-btn:hover {
   background: var(--accent-glow);
   border-color: rgba(90, 143, 78, 0.3);
+}
+
+/* Ofertas concorrentes: linhas compactas em duas linhas, linha inteira clicável */
+.offers-table td {
+  vertical-align: top;
+}
+
+.offers-table__row--link {
+  cursor: pointer;
+}
+
+.offers-table tbody tr:not(.offers-table__row--link) {
+  cursor: default;
+}
+
+.offer-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.offer-cell__main {
+  white-space: nowrap;
+}
+
+.offer-cell__sub {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  line-height: 1.35;
+}
+
+.market-badge {
+  align-self: flex-start;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.market-badge--below {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.market-badge--above {
+  color: var(--warning);
+  background: var(--gold-bg);
+}
+
+.market-badge--even {
+  color: var(--text-tertiary);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Botão sempre visível, mesmo se a tabela rolar na horizontal */
+/* Cabeçalho: mantém o fundo de .table th (só ganha a fixação à direita) */
+.offers-table th:last-child {
+  right: 0;
+  z-index: 6;
+}
+
+.offers-table__action {
+  position: sticky;
+  right: 0;
+  background: var(--bg-surface);
+  /* Mesma transição da linha (.table tbody tr): o hover acende a linha inteira junto */
+  transition: background var(--transition-fast);
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.offers-table tbody tr:hover .offers-table__action {
+  background: var(--bg-hover);
+}
+
+.offers-table__row--link:hover .link-btn {
+  background: var(--accent-glow);
+  border-color: rgba(90, 143, 78, 0.3);
+}
+
+/* Celular: cada oferta vira um cartão */
+@media (max-width: 640px) {
+  .offers-table thead {
+    display: none;
+  }
+
+  .offers-table,
+  .offers-table tbody {
+    display: block;
+  }
+
+  .offers-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .offers-table tbody td {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .offers-table tbody td:nth-child(1) {
+    grid-column: 1 / -1;
+  }
+
+  .offers-table__action {
+    position: static;
+    grid-column: 1 / -1;
+    background: transparent;
+    text-align: left;
+  }
+
+  .offers-table tbody tr:hover .offers-table__action {
+    background: transparent;
+  }
+
+  .offers-table__action .link-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 8px 10px;
+  }
 }
 
 /* ── Spinner ──────────────────────────────────────────────── */
@@ -2720,10 +2838,6 @@ a:hover {
   background: #c95555;
 }
 
-.matrix-panel__caption {
-  color: var(--text-tertiary);
-}
-
 /* ── Responsive ───────────────────────────────────────────── */
 @media (max-width: 900px) {
   .auth-swap {
@@ -2741,7 +2855,19 @@ a:hover {
 
 @media (max-width: 768px) {
   .header {
-    padding: 0 16px;
+    height: auto;
+    grid-template-columns: 1fr auto;
+    padding: 10px 16px;
+  }
+
+  .header__nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+  }
+
+  .header__nav .segmented-control__item {
+    flex: 1;
   }
 
   .dashboard {
@@ -2787,5 +2913,451 @@ a:hover {
   .metrics-grid,
   .dashboard-kpi-bar {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ── Oportunidades de particular ──────────────────────────── */
+.dashboard--wide {
+  max-width: 1680px;
+}
+
+.opportunity-header {
+  align-items: center;
+}
+
+.opportunity-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+  margin-top: var(--esp-5);
+}
+
+.opportunity-list__search {
+  padding-left: var(--esp-4);
+}
+
+.opportunity-card {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 260px;
+  gap: var(--esp-5);
+  padding: var(--esp-3);
+  background: var(--bg-surface-glass);
+  backdrop-filter: var(--backdrop-blur);
+  -webkit-backdrop-filter: var(--backdrop-blur);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.opportunity-card--clickable {
+  cursor: pointer;
+}
+
+.opportunity-card--clickable .opportunity-card__title {
+  cursor: pointer;
+}
+
+.opportunity-card--clickable:hover {
+  background: var(--bg-surface-glass-hover);
+  border-color: var(--border-strong);
+}
+
+.opportunity-card__media {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border-radius: var(--radius-lg);
+  color: var(--text-muted);
+}
+
+.opportunity-card__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.opportunity-card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--esp-2);
+  min-width: 0;
+  padding: var(--esp-2) 0;
+}
+
+.opportunity-card__title {
+  padding: 0;
+  background: none;
+  border: none;
+  font-family: var(--fonte-titulo);
+  font-size: 18px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--text-primary);
+}
+
+.opportunity-card__version {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.opportunity-card__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.opportunity-card__tag {
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--raio-botao);
+}
+
+.opportunity-card__tag--danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.opportunity-card__tag--warning {
+  color: var(--gold);
+  background: var(--gold-bg);
+}
+
+.opportunity-card__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  margin-top: auto;
+  padding: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  list-style: none;
+}
+
+.opportunity-card__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  padding: var(--esp-4);
+  background: var(--bg-elevated);
+  border-radius: var(--radius-lg);
+}
+
+.opportunity-card__label {
+  width: fit-content;
+  margin-top: var(--esp-2);
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: help;
+}
+
+.opportunity-card__margin {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--accent-bright);
+}
+
+.opportunity-card__margin--none {
+  color: var(--text-secondary);
+}
+
+.opportunity-card__margin small {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.opportunity-card__price {
+  display: flex;
+  align-items: baseline;
+  gap: var(--esp-2);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.opportunity-card__price s {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+.opportunity-card__context {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.opportunity-card__link {
+  margin-top: auto;
+  border-radius: var(--raio-botao);
+  text-decoration: none;
+}
+
+/* Top 30 ao lado da lista */
+.opportunity-layout {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--esp-5);
+}
+
+.opportunity-layout--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.opportunity-layout .opportunity-list {
+  margin-top: 0;
+}
+
+/* Desktop: a coluna e a lista têm a mesma altura e rolam por dentro; a página fica parada.
+   O valor desconta header, título e filtros. */
+@media (min-width: 1024px) {
+  .dashboard--wide {
+    padding-bottom: var(--esp-4);
+  }
+
+  .opportunity-models__panel,
+  .opportunity-layout > .dashboard__content {
+    height: calc(100vh - 200px);
+  }
+
+  .opportunity-layout > .dashboard__content {
+    padding-right: var(--esp-2);
+    overflow-y: auto;
+  }
+}
+
+/* Título e filtros quebram em duas linhas nesta faixa. */
+@media (min-width: 1024px) and (max-width: 1400px) {
+  .opportunity-models__panel,
+  .opportunity-layout > .dashboard__content {
+    height: calc(100vh - 270px);
+  }
+}
+
+.opportunity-models {
+  position: sticky;
+  top: var(--esp-4);
+  z-index: 20;
+}
+
+.opportunity-models__select {
+  display: none;
+}
+
+.opportunity-models__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: var(--esp-3);
+  overflow: hidden;
+  background: var(--bg-surface-glass);
+  backdrop-filter: var(--backdrop-blur);
+  -webkit-backdrop-filter: var(--backdrop-blur);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+}
+
+.opportunity-models__head {
+  padding-bottom: var(--esp-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+/* position: relative faz o offsetTop dos itens ser medido a partir daqui. */
+.opportunity-models__scroll {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.opportunity-models__title {
+  padding: var(--esp-2);
+  font-family: var(--fonte-titulo);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.opportunity-models__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px var(--esp-3);
+  font-family: var(--font-family);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.opportunity-models__item:hover {
+  background: var(--bg-hover);
+}
+
+.opportunity-models__item--active,
+.opportunity-models__item--active:hover {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+.opportunity-models__item--empty {
+  opacity: 0.55;
+}
+
+.opportunity-models__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--esp-2);
+}
+
+.opportunity-models__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.opportunity-models__days {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.opportunity-models__offers {
+  font-size: 12px;
+  color: var(--accent-bright);
+}
+
+.opportunity-models__item--empty .opportunity-models__offers {
+  color: var(--text-tertiary);
+}
+
+.opportunity-selected {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-4);
+  flex-wrap: wrap;
+  padding: var(--esp-3) 0;
+  background: var(--bg-header-glass);
+  backdrop-filter: var(--backdrop-blur);
+  -webkit-backdrop-filter: var(--backdrop-blur);
+}
+
+.opportunity-selected__title {
+  font-family: var(--fonte-titulo);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.opportunity-selected__meta {
+  margin-top: var(--esp-1);
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.opportunity-selected__action {
+  border-radius: var(--raio-botao);
+}
+
+.modal__opportunity-link {
+  width: fit-content;
+  margin-top: var(--esp-4);
+  border-radius: var(--raio-botao);
+  text-decoration: none;
+}
+
+@media (max-width: 1023px) {
+  .opportunity-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* O seletor de modelo fica preso no topo; o título do modelo rola com a página. */
+  .opportunity-models {
+    top: var(--esp-2);
+  }
+
+  .opportunity-models__select {
+    display: block;
+  }
+
+  .opportunity-models__select .region-filter-wrapper {
+    display: flex;
+    background: var(--bg-elevated);
+  }
+
+  .opportunity-models__select .custom-select__trigger {
+    width: 100%;
+  }
+
+  .opportunity-selected {
+    position: static;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .opportunity-models__panel {
+    display: none;
+  }
+}
+
+@media (max-width: 1279px) {
+  .opportunity-card {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .opportunity-card__panel {
+    grid-column: 1 / -1;
+  }
+
+  .opportunity-card__link {
+    margin-top: var(--esp-3);
+  }
+}
+
+@media (max-width: 768px) {
+  .filter-bar.opportunity-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--esp-2);
+    width: 100%;
+  }
+
+  .opportunity-filters > :first-child,
+  .opportunity-filters > .filter-toolbar__search {
+    grid-column: 1 / -1;
+    max-width: none;
+  }
+
+  .opportunity-filters .region-filter-wrapper {
+    display: flex;
+  }
+
+  .opportunity-filters .custom-select__trigger {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .opportunity-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--esp-3);
   }
 }

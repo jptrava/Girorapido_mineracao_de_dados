@@ -26,7 +26,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @ActiveProfiles("jpa-test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({ListingIngestionService.class, VehicleCatalogService.class, WebmotorsAdapter.class})
+@Import({ListingIngestionService.class, VehicleCatalogService.class, WebmotorsAdapter.class,
+        com.girorapido.worker.ingestion.provider.OlxAdapter.class, com.girorapido.worker.privatelisting.PrivateListingService.class})
 @DisplayName("ListingIngestionService — integração")
 class ListingIngestionServiceIntegrationTest extends PostgresTestSupport {
 
@@ -163,9 +164,29 @@ class ListingIngestionServiceIntegrationTest extends PostgresTestSupport {
     }
 
     @Test
+    @DisplayName("backfill do enricher: preenche published_at ausente, não sobrescreve e não cria anúncio")
+    void backfill_onlyFillsMissingPublishedAt() {
+        service.process(observed(T1, 50000, null));
+        service.process(backfill("2026-08-20T00:00:00Z"));
+
+        DealerListing l = listing();
+        assertThat(l.getPublishedAt()).isEqualTo(Instant.parse("2026-08-20T00:00:00Z"));
+        assertThat(l.getPrice()).isEqualByComparingTo("50000");
+        assertThat(l.getLastSeenAt()).isEqualTo(T1);
+
+        service.process(backfill("2026-08-25T00:00:00Z"));
+        assertThat(listing().getPublishedAt()).isEqualTo(Instant.parse("2026-08-20T00:00:00Z"));
+
+        entityManager.clear();
+        listingRepository.deleteAll();
+        service.process(backfill("2026-08-20T00:00:00Z"));
+        assertThat(listingRepository.count()).isZero();
+    }
+
+    @Test
     @DisplayName("provedor sem adapter ou tipo desconhecido: IllegalArgumentException (DLQ)")
     void invalidEnvelope_throws() {
-        StreamEnvelope unknownProvider = new StreamEnvelope(1, "olx", StreamEnvelope.OBSERVED, ID, T1, "{}");
+        StreamEnvelope unknownProvider = new StreamEnvelope(1, "icarros", StreamEnvelope.OBSERVED, ID, T1, "{}");
         StreamEnvelope unknownType = new StreamEnvelope(1, "webmotors", "listing.qualquer", ID, T1, null);
 
         assertThatThrownBy(() -> service.process(unknownProvider)).isInstanceOf(IllegalArgumentException.class);
@@ -180,6 +201,14 @@ class ListingIngestionServiceIntegrationTest extends PostgresTestSupport {
 
     private static StreamEnvelope event(String type, Instant observedAt) {
         return new StreamEnvelope(1, "webmotors", type, ID, observedAt, null);
+    }
+
+    private static StreamEnvelope backfill(String publishedAt) {
+        String payload = """
+                {"externalId": "%s", "portal": "Webmotors", "publishedAt": "%s",
+                 "url": "https://www.webmotors.com.br/comprar/vw/gol/1"}
+                """.formatted(ID, publishedAt);
+        return new StreamEnvelope(1, "webmotors", StreamEnvelope.OBSERVED, ID, T4, payload);
     }
 
     private static StreamEnvelope observed(Instant observedAt, int price, String publishedAtJson) {

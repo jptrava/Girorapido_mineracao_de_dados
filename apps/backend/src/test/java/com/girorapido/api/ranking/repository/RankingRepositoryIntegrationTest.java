@@ -106,7 +106,7 @@ class RankingRepositoryIntegrationTest {
                 .containsExactly("HONDA CIVIC 2021", "HONDA CIVIC 2019");
         assertThat(rows(filters(null, null, null, "civic 2021", null, null)))
                 .containsExactly("HONDA CIVIC 2021");
-        assertThat(rows(filters(null, null, null, "2021 civic", null, null)))
+        assertThat(rows(filters(null, null, null, "2021 honda civic", null, null)))
                 .containsExactly("HONDA CIVIC 2021");
         assertThat(rows(new RankingFilters("SP", null, null, null, null, null, 2020, 2021,
                 null, null, null, null, null))).containsExactly("HONDA CIVIC 2021", "TOYOTA COROLLA 2021");

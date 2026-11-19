@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.auth.entity.UserRole;
 import com.girorapido.api.auth.repository.UserRepository;
+import com.girorapido.api.billing.entity.Plan;
 import com.girorapido.api.billing.entity.Subscription;
 import com.girorapido.api.billing.entity.StripeEvent;
 import com.girorapido.api.billing.repository.PendingSignupRepository;
@@ -118,14 +119,15 @@ public class StripeWebhookService {
         String customer = info.path("customer").asText();
         String subscriptionId = info.path("id").asText();
         String status = info.path("status").asText();
+        Plan plan = stripe.planOf(info);
         subscriptionRepository.findByUserId(user.getId()).ifPresentOrElse(
-                existing -> existing.renew(customer, subscriptionId, status, periodEnd(info)),
-                () -> subscriptionRepository.save(new Subscription(user.getId(), customer, subscriptionId, status, periodEnd(info))));
+                existing -> existing.renew(customer, subscriptionId, status, plan, periodEnd(info)),
+                () -> subscriptionRepository.save(new Subscription(user.getId(), customer, subscriptionId, status, plan, periodEnd(info))));
     }
 
     private void onSubscriptionChanged(JsonNode subscription) {
         subscriptionRepository.findByStripeSubscriptionId(subscription.path("id").asText()).ifPresentOrElse(
-                existing -> existing.update(subscription.path("status").asText(), periodEnd(subscription)),
+                existing -> existing.update(subscription.path("status").asText(), stripe.planOf(subscription), periodEnd(subscription)),
                 // ponytail: se este evento chegar antes do checkout.session.completed não há linha ainda;
                 // o checkout relê a assinatura no Stripe, então o estado final fica correto.
                 () -> log.debug("Assinatura {} ainda sem conta, ignorando", subscription.path("id").asText()));

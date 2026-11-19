@@ -211,6 +211,10 @@ export interface ScrapedVehicle {
   sellerName: string;
   city: string;
   state: string;
+  /** CEP do anunciante, só dígitos (8). Vazio quando o portal não informa. */
+  zipCode: string;
+  /** Bairro do anunciante. Vazio quando o portal não informa. */
+  neighborhood: string;
   bodyType: string;
   transmission: string;
   color: string;

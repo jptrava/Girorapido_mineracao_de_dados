@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 /** Leitura do read model {@code model_market_metrics} (escrito pelo worker). */
@@ -57,6 +58,15 @@ public interface ModelMarketMetricRepository extends JpaRepository<ModelMarketMe
               FROM ModelMarketMetric m
              WHERE """ + FILTER)
     OverviewTotals overviewTotals(@Param("q") MetricQuery q);
+
+    /** Linhas da UF inteira dos modelos informados (giro mostrado nas oportunidades). */
+    @Query("""
+            SELECT m FROM ModelMarketMetric m
+             WHERE m.id.state = :state AND m.id.city = '' AND m.id.periodDays = :periodDays
+               AND m.id.normalizedModel IN :models
+            """)
+    List<ModelMarketMetric> findStateMetrics(@Param("state") String state, @Param("periodDays") short periodDays,
+                                             @Param("models") Collection<String> models);
 
     /** Outros anos do mesmo modelo na mesma UF/cidade/período (comparativo do detalhe). */
     @Query("""

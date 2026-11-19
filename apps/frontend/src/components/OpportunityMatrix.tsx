@@ -102,14 +102,14 @@ export default function OpportunityMatrix({
     return (
       <section
         className={`matrix-panel ${isExpanded ? 'matrix-panel--expanded' : ''}`}
-        aria-label="Matriz de Oportunidades do Pátio"
+        aria-label="Radar de Mercado"
       >
         <div className="matrix-panel__header">
           <div className="matrix-panel__title-row">
             <div>
-              <h2 className="matrix-panel__title">Matriz de Oportunidades</h2>
+              <h2 className="matrix-panel__title">Radar de Mercado</h2>
               <p className="matrix-panel__subtitle">
-                Velocidade de venda versus tíquete médio em {region}
+                Dias para vender × preço de mercado em {region}
               </p>
             </div>
             {renderExpandButton()}
@@ -166,14 +166,14 @@ export default function OpportunityMatrix({
   return (
     <section
       className={`matrix-panel ${isExpanded ? 'matrix-panel--expanded' : ''}`}
-      aria-label="Matriz de Oportunidades do Pátio"
+      aria-label="Radar de Mercado"
     >
       <div className="matrix-panel__header">
         <div className="matrix-panel__title-row">
           <div>
-            <h2 className="matrix-panel__title">Matriz de Oportunidades</h2>
+            <h2 className="matrix-panel__title">Radar de Mercado</h2>
             <p className="matrix-panel__subtitle">
-              Velocidade de venda versus tíquete médio em {region}
+              Dias para vender × preço de mercado em {region}
             </p>
           </div>
 
@@ -283,16 +283,16 @@ export default function OpportunityMatrix({
 
           {/* Rótulos dos 4 quadrantes */}
           <text x={pad.left + 16} y={pad.top + 22} className="matrix-corner-label">
-            ALTO VALOR · SAÍDA RÁPIDA
+            CARO E RÁPIDO
           </text>
           <text x={pad.left + 16} y={pad.top + plotH - 14} className="matrix-corner-label">
-            BARATO · SAÍDA RÁPIDA
+            BARATO E RÁPIDO
           </text>
           <text x={pad.left + plotW - 16} y={pad.top + 22} textAnchor="end" className="matrix-corner-label">
-            ALTO VALOR · SAÍDA LENTA
+            CARO E LENTO
           </text>
           <text x={pad.left + plotW - 16} y={pad.top + plotH - 14} textAnchor="end" className="matrix-corner-label">
-            BARATO · SAÍDA LENTA
+            BARATO E LENTO
           </text>
 
           {/* Marcadores de média nos eixos */}
@@ -303,7 +303,7 @@ export default function OpportunityMatrix({
           >
             <rect x="-38" y="-9" width="76" height="18" rx="4" fill="#261b25" stroke="rgba(225, 217, 222, 0.2)" />
             <text x="0" y="4" textAnchor="middle" fill="#d1c5cd" fontSize="10" fontWeight="600">
-              Giro: {avgDays}d
+              {avgDays} dias
             </text>
           </motion.g>
 
@@ -424,15 +424,15 @@ export default function OpportunityMatrix({
 
               <div className="matrix-card-tooltip__rows">
                 <div className="matrix-card-tooltip__row">
-                  <span>Giro (mediana)</span>
+                  <span>Dias para vender</span>
                   <strong>{Math.round(hovered.item.avgDaysOnMarket)} dias</strong>
                 </div>
                 <div className="matrix-card-tooltip__row">
-                  <span>Preço mediano</span>
+                  <span>Preço de mercado</span>
                   <strong>{formatBRL(hovered.price)}</strong>
                 </div>
                 <div className="matrix-card-tooltip__row">
-                  <span>Vendas na janela</span>
+                  <span>Vendas no período</span>
                   <span>{hovered.sample} {hovered.sample === 1 ? 'venda' : 'vendas'}</span>
                 </div>
                 <div className="matrix-card-tooltip__row">
@@ -456,20 +456,16 @@ export default function OpportunityMatrix({
           <span>Faixas:</span>
           <span className="matrix-legend-item">
             <span className="matrix-swatch matrix-swatch--fast" />
-            Até 15 dias (rápida)
+            Até 15 dias (rápido)
           </span>
           <span className="matrix-legend-item">
             <span className="matrix-swatch matrix-swatch--normal" />
-            16 a 30 dias (média)
+            16 a 30 dias (normal)
           </span>
           <span className="matrix-legend-item">
             <span className="matrix-swatch matrix-swatch--slow" />
-            Acima de 30 dias (lenta)
+            Acima de 30 dias (lento)
           </span>
-        </div>
-
-        <div className="matrix-panel__caption">
-          Médias: {avgDays} dias · {formatBRL(avgPrice)}
         </div>
       </div>
     </section>

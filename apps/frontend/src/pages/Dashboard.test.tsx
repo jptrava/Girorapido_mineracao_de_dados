@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import type { RankingResponse } from '../types';
 
 const api = vi.hoisted(() => ({
@@ -12,11 +13,16 @@ const api = vi.hoisted(() => ({
   getCities: vi.fn(async () => []),
   getBrands: vi.fn(async () => []),
   getRankingDetail: vi.fn(),
+  getOpportunityModels: vi.fn(async () => []),
+  getSubscription: vi.fn(async () => ({ status: 'active', canResubscribe: false, currentPeriodEnd: null, plan: 'ULTIMATE', opportunities: true })),
   logout: vi.fn(),
 }));
 vi.mock('../services/api', () => api);
+vi.mock('../components/Header', () => ({ default: () => null }));
 
-import Dashboard from './Dashboard';
+import DashboardPage from './Dashboard';
+
+const Dashboard = () => <MemoryRouter><DashboardPage /></MemoryRouter>;
 
 // jsdom não implementa matchMedia (usado pela UI para prefers-reduced-motion).
 window.matchMedia ??= ((query: string) => ({
@@ -75,7 +81,7 @@ describe('Dashboard – requisições do ranking', () => {
   it('digitação em sequência gera uma única requisição com o valor final', async () => {
     api.getRanking.mockResolvedValue(response('FIAT STRADA'));
     render(<Dashboard />);
-    const input = await screen.findByLabelText('Buscar modelo');
+    const input = await screen.findByLabelText('Buscar modelo ou ano');
     const callsBefore = api.getRanking.mock.calls.length;
 
     for (const value of ['c', 'ci', 'civ', 'civic']) {
@@ -100,49 +106,21 @@ describe('Dashboard – requisições do ranking', () => {
     await waitFor(() => expect(lastArgs(api.getRankingOverview.mock.calls as unknown[][])[3]).toBe('model'));
   });
 
-  it('permite maximizar o radar, ocultar a lista e restaurar com a tecla Esc', async () => {
+  it('abre só com a lista; o gráfico aparece e some pelo botão', async () => {
     api.getRanking.mockResolvedValue(response('FIAT STRADA'));
     render(<Dashboard />);
     await screen.findAllByText('FIAT STRADA');
 
-    expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
+    expect(screen.getByText('Lista de Veículos')).toBeTruthy();
+    expect(screen.queryByText('Radar de Mercado')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ver gráfico' }));
+    expect(await screen.findByText('Radar de Mercado')).toBeTruthy();
     expect(screen.getByText('Lista de Veículos')).toBeTruthy();
 
-    const expandButtons = screen.getAllByRole('button', { name: 'Maximizar no Dashboard' });
-    fireEvent.click(expandButtons[0]);
-
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar gráfico' }));
     await waitFor(() => {
-      expect(screen.queryByText('Lista de Veículos')).toBeNull();
-    });
-    expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-
-    await waitFor(() => {
-      expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
-      expect(screen.getByText('Lista de Veículos')).toBeTruthy();
-    });
-  });
-
-  it('permite maximizar a lista, ocultar o radar e restaurar pelo botão X', async () => {
-    api.getRanking.mockResolvedValue(response('FIAT STRADA'));
-    render(<Dashboard />);
-    await screen.findAllByText('FIAT STRADA');
-
-    const expandButtons = screen.getAllByRole('button', { name: 'Maximizar no Dashboard' });
-    fireEvent.click(expandButtons[1]);
-
-    await waitFor(() => {
-      expect(screen.queryByText('Matriz de Oportunidades')).toBeNull();
-    });
-    expect(screen.getByText('Lista de Veículos')).toBeTruthy();
-
-    const restoreBtn = screen.getByRole('button', { name: 'Restaurar visualização' });
-    fireEvent.click(restoreBtn);
-
-    await waitFor(() => {
-      expect(screen.getByText('Matriz de Oportunidades')).toBeTruthy();
-      expect(screen.getByText('Lista de Veículos')).toBeTruthy();
+      expect(screen.queryByText('Radar de Mercado')).toBeNull();
     });
   });
 });

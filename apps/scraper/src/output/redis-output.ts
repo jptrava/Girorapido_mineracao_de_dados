@@ -7,7 +7,7 @@ import { Redis } from "ioredis";
 import { log } from "../utils/logger.js";
 import type { ScrapedVehicle } from "../types.js";
 
-export type StreamEventType = "listing.observed" | "listing.alive" | "listing.removed";
+export type StreamEventType = "listing.observed" | "listing.alive" | "listing.removed" | "search.completed";
 
 /** Envelope v1: externalId e observedAt ficam fora do payload (alive/removed não têm payload). */
 export interface StreamEvent {
@@ -17,7 +17,7 @@ export interface StreamEvent {
   externalId: string;
   /** ISO-8601 UTC. */
   observedAt: string;
-  /** JSON específico do provedor; só em listing.observed. */
+  /** JSON específico do provedor; só em listing.observed e search.completed. */
   payload?: string;
 }
 

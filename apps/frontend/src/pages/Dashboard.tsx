@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import type {
   PeriodType,
@@ -11,7 +12,10 @@ import type {
 } from '../types';
 import { PERIOD_LABELS, LEVEL_LABELS, DEFAULT_RANKING_FILTERS } from '../types';
 import type { QuadrantFilter } from '../utils/matrixUtils';
-import { getRanking, getRankingOverview, getCities, getBrands } from '../services/api';
+import { useOpportunitiesAccess } from '../services/access';
+import { getRanking, getRankingOverview, getCities, getBrands, getOpportunityModels } from '../services/api';
+import { rowKey } from '../utils/matrixUtils';
+import { initialRegion, saveRegionPreference } from '../utils/regionPreference';
 import Header from '../components/Header';
 import RegionFilter from '../components/RegionFilter';
 import PeriodFilter from '../components/PeriodFilter';
@@ -25,12 +29,20 @@ import OpportunityMatrix from '../components/OpportunityMatrix';
 import BackgroundAtmosphere from '../components/BackgroundAtmosphere';
 
 const FILTER_DEBOUNCE_MS = 300;
+/** Valor de `periodo` na URL para a janela de 7 dias; sem o parâmetro, 30 dias. */
+const WEEK_PARAM = '7';
 
 export default function Dashboard() {
-  const [region, setRegion] = useState('SP');
+  const navigate = useNavigate();
+  // UF, período e modelo aberto ficam na URL: sobrevivem ao F5 e o voltar do navegador fecha o detalhe.
+  const [params, setParams] = useSearchParams();
+  const [initial] = useState(() => initialRegion(params.get('uf')));
+  const [region, setRegion] = useState(initial.region);
   const [availableCities, setAvailableCities] = useState<string[]>([]);
   const [availableBrands, setAvailableBrands] = useState<string[]>([]);
-  const [period, setPeriod] = useState<PeriodType>('LAST_30_DAYS');
+  const [period, setPeriod] = useState<PeriodType>(
+    params.get('periodo') === WEEK_PARAM ? 'LAST_7_DAYS' : 'LAST_30_DAYS'
+  );
   // "Por ano" (modelo + ano) ou "Por modelo" (todos os anos): tabela, matriz e KPIs seguem o mesmo nível.
   const [level, setLevel] = useState<RankingLevel>('year');
   const [page, setPage] = useState(0);
@@ -38,11 +50,13 @@ export default function Dashboard() {
   // KPIs e matriz da região inteira (todas as páginas), calculados no backend.
   const [overview, setOverview] = useState<RankingOverview | null>(null);
   const [totalPages, setTotalPages] = useState(0);
-  const [totalElements, setTotalElements] = useState(0);
   const [initialLoading, setInitialLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
-  const [selectedRow, setSelectedRow] = useState<RankingRowKey | null>(null);
+  // Anúncios de particular por rowKey() (só modelo + ano do top 30 tem).
+  const [opportunityCounts, setOpportunityCounts] = useState<Record<string, number>>({});
+  const access = useOpportunitiesAccess();
+  const opportunitiesAccess = access === true;
   const isFirstFetch = useRef(true);
   // Id da requisição mais recente: respostas de requisições anteriores são descartadas.
   const latestRequest = useRef(0);
@@ -51,30 +65,34 @@ export default function Dashboard() {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [activeQuadrant, setActiveQuadrant] = useState<QuadrantFilter>('all');
 
-  // Visualização expandida no Dashboard ('split' = padrão lado a lado; 'matrix' = radar focado; 'table' = lista focada)
-  const [expandedView, setExpandedView] = useState<'split' | 'matrix' | 'table'>('split');
-
-  // Tecla Esc restaura a visão dividida se algum painel estiver maximizado
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (selectedRow) {
-          return;
-        }
-        if (expandedView !== 'split') {
-          setExpandedView('split');
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [expandedView, selectedRow]);
+  // A lista abre sozinha; o gráfico (radar) só aparece ao lado quando o lojista pede.
+  const [showChart, setShowChart] = useState(false);
 
   // Filtros de ranking consolidados (cidade, marca, preço, giro, ano, ofertas, busca, ordenação)
-  const [filters, setFilters] = useState<RankingFilters>(DEFAULT_RANKING_FILTERS);
+  const [filters, setFilters] = useState<RankingFilters>({ ...DEFAULT_RANKING_FILTERS, city: initial.city });
 
   // Busca e campos de faixa mudam a cada tecla: a requisição usa os filtros estabilizados.
-  const [debouncedFilters, setDebouncedFilters] = useState<RankingFilters>(DEFAULT_RANKING_FILTERS);
+  const [debouncedFilters, setDebouncedFilters] = useState<RankingFilters>(filters);
+
+  const modelParam = params.get('modelo');
+  const yearParam = Number(params.get('ano')) || 0;
+  const selectedRow = useMemo<RankingRowKey | null>(
+    () => (modelParam ? { normalizedModel: modelParam, vehicleYear: yearParam } : null),
+    [modelParam, yearParam]
+  );
+
+  /** Troca parâmetros da URL preservando os demais; valor vazio remove o parâmetro. */
+  const updateParams = (change: Record<string, string>, replace = true) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      Object.entries(change).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+      return next;
+    }, { replace });
+  };
+
+  const openRow = (row: RankingRowKey) =>
+    updateParams({ modelo: row.normalizedModel, ano: String(row.vehicleYear) }, false);
+  const closeRow = () => updateParams({ modelo: '', ano: '' }, false);
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedFilters(filters), FILTER_DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -92,9 +110,11 @@ export default function Dashboard() {
       });
     getCities(region)
       .then((cities) => {
-        if (isCurrent) {
-          setAvailableCities((cities || []).sort((a, b) => a.localeCompare(b, 'pt-BR')));
-        }
+        if (!isCurrent) return;
+        const list = (cities || []).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        setAvailableCities(list);
+        // Cidade vinda de Oportunidades pode não existir no ranking: volta para a UF inteira.
+        setFilters((prev) => (prev.city && !list.includes(prev.city) ? { ...prev, city: '' } : prev));
       })
       .catch(() => {
         if (isCurrent) {
@@ -105,6 +125,23 @@ export default function Dashboard() {
       isCurrent = false;
     };
   }, [region]);
+
+  // Contagem de oportunidades só para quem tem acesso (plano Ultimate); no Padrão a rota responderia 403.
+  useEffect(() => {
+    if (!opportunitiesAccess) return;
+    let isCurrent = true;
+    getOpportunityModels(region)
+      .then((models) => {
+        if (isCurrent) {
+          setOpportunityCounts(Object.fromEntries(models.map((m) => [rowKey(m), m.opportunityCount])));
+        }
+      })
+      // Sem a contagem a lista só perde o atalho; nada é inventado.
+      .catch(() => { if (isCurrent) setOpportunityCounts({}); });
+    return () => {
+      isCurrent = false;
+    };
+  }, [region, opportunitiesAccess]);
 
   const fetchRanking = useCallback(async () => {
     const requestId = ++latestRequest.current;
@@ -129,14 +166,12 @@ export default function Dashboard() {
       if (isStale()) return;
       setItems(data.content);
       setTotalPages(data.totalPages);
-      setTotalElements(data.totalElements);
     } catch {
       if (isStale()) return;
       // Sem fallback para dados de demonstração: o lojista nunca deve ver números inventados.
       setError('Erro ao carregar o ranking. Verifique a conexão com a API.');
       setItems([]);
       setTotalPages(0);
-      setTotalElements(0);
     } finally {
       if (!isStale()) {
         setInitialLoading(false);
@@ -165,16 +200,21 @@ export default function Dashboard() {
     setPage(0);
     setFilters(DEFAULT_RANKING_FILTERS);
     setDebouncedFilters(DEFAULT_RANKING_FILTERS);
+    setOpportunityCounts({});
+    updateParams({ uf: newRegion });
+    saveRegionPreference(newRegion, '');
   };
 
   const handleCityChange = (city: string) => {
     setFilters((prev) => ({ ...prev, city }));
     setPage(0);
+    saveRegionPreference(region, city);
   };
 
   const handlePeriodChange = (newPeriod: PeriodType) => {
     setPeriod(newPeriod);
     setPage(0);
+    updateParams({ periodo: newPeriod === 'LAST_7_DAYS' ? WEEK_PARAM : '' });
   };
 
   const handleLevelChange = (newLevel: RankingLevel) => {
@@ -188,6 +228,8 @@ export default function Dashboard() {
 
   const handleFiltersChange = (newFilters: RankingFilters) => {
     setFilters(newFilters);
+    // "Limpar filtros" e a pílula da cidade também mudam a cidade lembrada.
+    if (newFilters.city !== filters.city) saveRegionPreference(region, newFilters.city);
     // page é resetado pelo próprio RankingTable quando muda um filtro
   };
 
@@ -203,34 +245,12 @@ export default function Dashboard() {
         transition={{ duration: 0.3 }}
       >
         <div className="dashboard__header-row">
-          <div>
-            <h1 className="dashboard__title">Giro de Pátio no Mercado</h1>
-            <p className="dashboard__subtitle">
-              Modelos mais rápidos de venda na região de <strong>{region}</strong>
-              {filters.city && ` · ${filters.city}`}
-              {!initialLoading && totalElements > 0 && ` · ${PERIOD_LABELS[period]} · ${totalElements} ${level === 'model' ? 'modelos' : 'modelos/ano'}`}
-            </p>
-          </div>
-
-          <div className="dealer-legend">
-            <div className="dealer-legend__item" title="Veículos com alta saída do pátio">
-              <span className="dealer-legend__pill dealer-legend__pill--fast">Até 15 dias</span>
-              <span className="dealer-legend__desc">Alta liquidez</span>
-            </div>
-            <div className="dealer-legend__item" title="Prazo padrão de venda de estoque">
-              <span className="dealer-legend__pill dealer-legend__pill--normal">16 a 30 dias</span>
-              <span className="dealer-legend__desc">Giro regular</span>
-            </div>
-            <div className="dealer-legend__item" title="Atenção para capital travado em estoque">
-              <span className="dealer-legend__pill dealer-legend__pill--slow">&gt; 30 dias</span>
-              <span className="dealer-legend__desc">Giro lento</span>
-            </div>
-          </div>
+          <h1 className="dashboard__title">Carros que vendem mais rápido</h1>
         </div>
 
         {/* Resumo de KPIs Regionais */}
         {!initialLoading && (
-          <DashboardKpiBar overview={overview} region={filters.city || region} level={level} />
+          <DashboardKpiBar overview={overview} />
         )}
 
         <div className="dashboard__filters">
@@ -283,7 +303,7 @@ export default function Dashboard() {
             <AnimatePresence mode="wait">
               <motion.div
                 key={`${period}-${region}-${level}`}
-                className={`dashboard__analytics-grid ${expandedView !== 'split' ? 'dashboard__analytics-grid--single' : ''}`}
+                className={`dashboard__analytics-grid ${showChart ? '' : 'dashboard__analytics-grid--single'}`}
                 initial={{ opacity: 0.45, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0.45, y: -4 }}
@@ -291,7 +311,7 @@ export default function Dashboard() {
                 layout
               >
                 <AnimatePresence mode="popLayout" initial={false}>
-                  {(expandedView === 'split' || expandedView === 'matrix') && (
+                  {showChart && (
                     <motion.div
                       key="matrix-wrapper"
                       layout
@@ -304,52 +324,50 @@ export default function Dashboard() {
                       <OpportunityMatrix
                         points={overview?.matrix ?? []}
                         region={region}
-                        onSelectRow={setSelectedRow}
+                        onSelectRow={openRow}
                         activeFilter={activeQuadrant}
                         onFilterChange={setActiveQuadrant}
                         hoveredKey={hoveredKey}
                         onHoverKey={setHoveredKey}
                         searchQuery={filters.search}
-                        isExpanded={expandedView === 'matrix'}
-                        onToggleExpand={() =>
-                          setExpandedView((prev) => (prev === 'matrix' ? 'split' : 'matrix'))
-                        }
                       />
                     </motion.div>
                   )}
-                  {(expandedView === 'split' || expandedView === 'table') && (
-                    <motion.div
-                      key="table-wrapper"
-                      layout
-                      initial={{ opacity: 0, scale: 0.98 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.98 }}
-                      transition={{ duration: 0.28, ease: [0.25, 1, 0.5, 1] }}
-                      style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}
-                    >
-                      <RankingTable
-                        items={items}
-                        onSelectRow={setSelectedRow}
-                        hoveredKey={hoveredKey}
-                        onHoverKey={setHoveredKey}
-                        activeFilter={activeQuadrant}
-                        onClearFilter={() => setActiveQuadrant('all')}
-                        filters={filters}
-                        onFiltersChange={handleFiltersChange}
-                        page={page}
-                        totalPages={totalPages}
-                        onPageChange={handlePageChange}
-                        totalElements={totalElements}
-                        currentPeriod={period}
-                        brands={availableBrands}
-                        yearFilterDisabled={level === 'model'}
-                        isExpanded={expandedView === 'table'}
-                        onToggleExpand={() =>
-                          setExpandedView((prev) => (prev === 'table' ? 'split' : 'table'))
-                        }
-                      />
-                    </motion.div>
-                  )}
+                  <motion.div
+                    key="table-wrapper"
+                    layout
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.98 }}
+                    transition={{ duration: 0.28, ease: [0.25, 1, 0.5, 1] }}
+                    style={{ display: 'flex', flexDirection: 'column', width: '100%', minWidth: 0 }}
+                  >
+                    <RankingTable
+                      items={items}
+                      onSelectRow={openRow}
+                      hoveredKey={hoveredKey}
+                      onHoverKey={setHoveredKey}
+                      activeFilter={activeQuadrant}
+                      onClearFilter={() => setActiveQuadrant('all')}
+                      filters={filters}
+                      onFiltersChange={handleFiltersChange}
+                      page={page}
+                      totalPages={totalPages}
+                      onPageChange={handlePageChange}
+                      brands={availableBrands}
+                      yearFilterDisabled={level === 'model'}
+                      opportunityCounts={opportunityCounts}
+                      onOpenOpportunities={(row) =>
+                        navigate(`/oportunidades?${new URLSearchParams({
+                          uf: region,
+                          modelo: row.normalizedModel,
+                          ano: String(row.vehicleYear),
+                        })}`)
+                      }
+                      isExpanded={!showChart}
+                      onToggleExpand={() => setShowChart((prev) => !prev)}
+                    />
+                  </motion.div>
                 </AnimatePresence>
               </motion.div>
             </AnimatePresence>
@@ -364,7 +382,9 @@ export default function Dashboard() {
             city={filters.city}
             period={period}
             row={selectedRow}
-            onClose={() => setSelectedRow(null)}
+            onClose={closeRow}
+            showOpportunities={opportunitiesAccess}
+            opportunitiesLocked={access === false}
           />
         )}
       </AnimatePresence>

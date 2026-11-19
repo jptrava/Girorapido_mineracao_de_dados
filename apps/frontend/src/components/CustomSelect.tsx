@@ -63,7 +63,10 @@ export default function CustomSelect({
   const isActive = value !== '';
 
   const query = normalize(searchQuery.trim());
-  const visible = query ? allOptions.filter((o) => o.value && normalize(o.label).includes(query)) : allOptions;
+  // Busca no rótulo e no valor: no seletor de estado, "rj" acha "Rio de Janeiro".
+  const visible = query
+    ? allOptions.filter((o) => o.value && (normalize(o.label).includes(query) || normalize(o.value).includes(query)))
+    : allOptions;
 
   const pick = (v: string) => {
     onChange(v);

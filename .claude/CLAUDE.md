@@ -16,6 +16,7 @@ apps/frontend (React 19 + Vite)  <--REST JSON--  apps/backend (Java 21, Spring B
 - **worker**: único escritor de `listings`. Pacotes por feature: `ingestion/` (consumer com ack + XDEL, DLQ `<stream>:dlq`, `ListingIngestionService` = pipeline fixo, `provider/` = um `ProviderAdapter` por portal), `catalog/` (catálogo aberto + fuzzy), `metrics/` (`GiroEngineJob`: um SQL que reconstrói `model_market_metrics` 2 min após subir e a cada 30 min), `maintenance/` (`GhostDetectionJob`). Novo portal = novo adapter.
 - **backend**: lê `listings`/`model_market_metrics` e escreve só `users` (cadastro/login JWT). Pacotes por feature: `api/{auth,ranking}/{controller,service,repository,entity,dto}`. Arquitetura achatada: controller → service → repository. Sem Mediator/CQRS/camadas extras. Assinatura Stripe em `api/billing` (`/billing/checkout`, `/billing/webhook`, `/billing/portal`): a conta só é criada pelo webhook, depois do pagamento (cadastro pendente em `pending_signups`); não existe `/auth/register`. `/ranking/**` exige JWT **e** assinatura ativa (402 sem ela; ADMIN passa). Chaves em `STRIPE_*` (`apps/backend/.env.example`). Contrato da API em `docs/dados.md`, seção 4.3 (`/ranking`, `/ranking/overview`, `/ranking/details`, `/ranking/cities`, `/ranking/brands`, filtros comuns em `RankingFilters`).
 - **frontend**: `src/pages/Dashboard.tsx` é a tela principal; login e cadastro são a mesma `AuthPage` (swap); chamadas HTTP só em `src/services/api.ts`; estilos globais em `src/index.css` (tokens CSS no `:root`).
+- **particulares (OLX)**: oportunidades de compra. Tabelas próprias `private_targets` / `private_listings`: particular **nunca** entra em `listings` nem no giro. Worker: `privatelisting/` (`PrivateTargetsJob`, `PrivateListingService`, `OpportunityPricingJob` com preço FIPE em `privatelisting/fipe/`) e `OlxAdapter` (provider `olx`). Scraper: `src/olx/` (`npm run olx:busca`, `olx:verifica`). Backend: `GET /ranking/opportunities` (`OpportunityService`); frontend: `pages/Oportunidades.tsx`. Sem preço FIPE com casamento certo, o anúncio fica fora da lista (sem fallback). Detalhes em `docs/dados.md`, Parte 6.
 - Não existe .NET, MongoDB, `shared/` nem `data-processing/`. Não os reintroduza.
 
 ## Banco de dados
@@ -57,6 +58,18 @@ docker compose -f infrastructure/docker-compose.yml up -d --build backend   # ba
 - Código, comentários, mensagens de log e UI em português.
 - Não crie arquivos `.md`, scripts auxiliares ou relatórios sem pedido explícito. Explique no terminal.
 - Não commite sem pedido. Mudança com impacto de arquitetura (novo serviço, nova tabela, novo fluxo entre apps): explique a proposta antes de implementar.
+
+## Fluxo de mudanças (CI/CD)
+
+Processo completo em `docs/PROCESSO_DE_FEATURES.md`. Resumo obrigatório:
+
+- Branches: `master` = produção (não existe `main`), `develop` = integração, uma branch por mudança (`feat/`, `fix/`, `ci/`, `docs/`) criada a partir da `develop`.
+- Tudo entra por PR: feature → `develop`, `develop` → `master`. Nunca commite nem dê push direto nelas, nem `--force`, salvo pedido explícito do usuário.
+- CI (`.github/workflows/ci.yml`) roda em todo PR: frontend, scraper, backend, worker e security (gitleaks + trivy). Não mergeie com check vermelho; corrija no próprio PR.
+- Rode a verificação local da tabela acima antes de abrir o PR. Commits em português com prefixo (`feat:`, `fix:`, `ci:`, `docs:`).
+- Migrations são compatíveis com a versão anterior do código (Flyway não tem rollback). Nunca edite uma migration já aplicada.
+- Deploy em produção é decisão humana (`rfmotaa`), com backup do banco antes. Não rode deploy, SQL em produção nem restart na VPS por conta própria.
+- Release por imagens versionadas, staging e deploy manual estão em implantação; até lá o deploy segue o fluxo antigo (pull + build na VPS). Atualize este bloco quando cada etapa entrar.
 
 ## Recursos do `.claude/`
 

@@ -39,30 +39,29 @@ describe('RankingTable', () => {
         page={0}
         totalPages={1}
         onPageChange={vi.fn()}
-        currentPeriod="LAST_7_DAYS"
       />
     );
     return { onSelectRow };
   }
 
-  it('linha modelo + ano: giro mediano, vendas × entradas e estoque', () => {
+  it('linha modelo + ano: giro mediano, vendidos / novos e estoque', () => {
     renderTable();
     const row = screen.getByText('FIAT STRADA').closest('tr')!;
 
     expect(within(row).getByText('2020')).toBeTruthy();
     expect(within(row).getByText('12 dias')).toBeTruthy();
-    expect(within(row).getByText('Alta Saída')).toBeTruthy();
-    expect(within(row).getByText('8 vendas × 3 entradas')).toBeTruthy();
-    expect(within(row).getByText('5 ativos · 21d')).toBeTruthy();
+    expect(within(row).getByText('Rápido')).toBeTruthy();
+    expect(within(row).getByText('8 vendidos / 3 novos')).toBeTruthy();
+    expect(within(row).getByText('5 à venda')).toBeTruthy();
   });
 
-  it('sem venda no período exibe — e badge neutra, sem "Amostra baixa"', () => {
+  it('sem venda no período exibe — e badge neutra, sem "Poucas vendas"', () => {
     renderTable();
     const row = screen.getByText('KIA SOUL').closest('tr')!;
 
     expect(within(row).getByText('—')).toBeTruthy();
     expect(within(row).getByText('Sem vendas').className).toContain('giro-badge--none');
-    expect(within(row).queryByText('Amostra baixa')).toBeNull();
+    expect(within(row).queryByText('Poucas vendas')).toBeNull();
   });
 
   it('nível modelo (ano 0), amostra baixa e preço ausente sem valor inventado', () => {
@@ -70,14 +69,37 @@ describe('RankingTable', () => {
     const row = screen.getByText('JEEP RENEGADE').closest('tr')!;
 
     expect(within(row).getByText('Todos os anos')).toBeTruthy();
-    expect(within(row).getByText('Amostra baixa')).toBeTruthy();
+    expect(within(row).getByText('Poucas vendas')).toBeTruthy();
     expect(within(row).getByText('—')).toBeTruthy();
 
     fireEvent.click(row);
     expect(onSelectRow).toHaveBeenCalledWith(expect.objectContaining({ normalizedModel: 'JEEP RENEGADE', vehicleYear: 0 }));
   });
 
-  it('renderiza o botão de expandir e aciona onToggleExpand ao clicar', () => {
+  it('linha com anúncios de particular ganha o atalho, que não abre o detalhe', () => {
+    const onSelectRow = vi.fn();
+    const onOpenOpportunities = vi.fn();
+    render(
+      <RankingTable
+        items={items}
+        onSelectRow={onSelectRow}
+        filters={DEFAULT_RANKING_FILTERS}
+        onFiltersChange={vi.fn()}
+        page={0}
+        totalPages={1}
+        onPageChange={vi.fn()}
+        opportunityCounts={{ 'FIAT STRADA|2020': 3, 'KIA SOUL|2015': 0 }}
+        onOpenOpportunities={onOpenOpportunities}
+      />
+    );
+
+    expect(screen.getAllByRole('button', { name: /de particular/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '3 de particular' }));
+    expect(onOpenOpportunities).toHaveBeenCalledWith(expect.objectContaining({ normalizedModel: 'FIAT STRADA', vehicleYear: 2020 }));
+    expect(onSelectRow).not.toHaveBeenCalled();
+  });
+
+  it('ao lado do gráfico, o botão o oculta e aciona onToggleExpand', () => {
     const onToggleExpand = vi.fn();
     const { container } = render(
       <RankingTable
@@ -93,7 +115,7 @@ describe('RankingTable', () => {
       />
     );
 
-    const expandBtn = screen.getByRole('button', { name: 'Maximizar no Dashboard' });
+    const expandBtn = screen.getByRole('button', { name: 'Ocultar gráfico' });
     expect(expandBtn).toBeTruthy();
 
     fireEvent.click(expandBtn);
@@ -101,7 +123,7 @@ describe('RankingTable', () => {
     expect(container.querySelector('.table-card--expanded')).toBeNull();
   });
 
-  it('exibe o botão "Restaurar visualização" e aplica classe quando expandido', () => {
+  it('sozinha na tela, oferece "Ver gráfico" e aplica a classe de expandida', () => {
     const { container } = render(
       <RankingTable
         items={items}
@@ -116,7 +138,7 @@ describe('RankingTable', () => {
       />
     );
 
-    expect(screen.getByRole('button', { name: 'Restaurar visualização' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ver gráfico' })).toBeTruthy();
     expect(container.querySelector('.table-card--expanded')).toBeTruthy();
   });
 });

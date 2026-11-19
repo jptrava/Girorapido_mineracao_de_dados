@@ -29,4 +29,15 @@ public record CanonicalListing(
         String originalUrl,
         Instant publishedAt,
         Map<String, Object> attributes
-) {}
+) {
+
+    /** Evento do enricher: só traz a data de publicação, sem dados do veículo. */
+    public static CanonicalListing backfillOf(Instant publishedAt) {
+        return new CanonicalListing(null, null, "", null, null, null, null, null, null,
+                null, null, null, null, publishedAt, Map.of());
+    }
+
+    public boolean isBackfillOnly() {
+        return brand == null && model == null && price == null && publishedAt != null;
+    }
+}

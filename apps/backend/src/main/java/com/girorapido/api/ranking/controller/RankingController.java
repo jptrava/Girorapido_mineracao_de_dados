@@ -1,6 +1,7 @@
 package com.girorapido.api.ranking.controller;
 
 import com.girorapido.api.ranking.dto.*;
+import com.girorapido.api.ranking.service.OpportunityService;
 import com.girorapido.api.ranking.service.RankingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -16,9 +17,65 @@ import java.util.List;
 public class RankingController {
 
     private final RankingService rankingService;
+    private final OpportunityService opportunityService;
 
-    public RankingController(RankingService rankingService) {
+    public RankingController(RankingService rankingService, OpportunityService opportunityService) {
         this.rankingService = rankingService;
+        this.opportunityService = opportunityService;
+    }
+
+    @Operation(
+            summary = "Oportunidades de compra de particular",
+            description = """
+                    Anúncios de particular (OLX) dos modelos que mais giram, com desconto mínimo sobre a
+                    mediana de venda das lojas. Ordem fixa: maior margem em R$ primeiro.
+                    Usa só os filtros region (obrigatório), city, brand e search.
+                    Com model + year: todos os anúncios daquele alvo, sem corte de desconto (brand e search são ignorados).
+                    """
+    )
+    @GetMapping("/opportunities")
+    public OpportunityResponse getOpportunities(
+            @ParameterObject RankingFilters filters,
+
+            @Parameter(description = "Modelo normalizado do alvo", example = "VOLKSWAGEN POLO")
+            @RequestParam(required = false) String model,
+
+            @Parameter(description = "Ano-modelo do alvo", example = "2021")
+            @RequestParam(required = false) Integer year,
+
+            @Parameter(description = "Página (base 0)", example = "0")
+            @RequestParam(defaultValue = "0") int page,
+
+            @Parameter(description = "Itens por página (máx. 100)", example = "20")
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        return opportunityService.getOpportunities(filters, model, year, page, size);
+    }
+
+    @Operation(
+            summary = "Top 30 da semana com as oportunidades de cada modelo",
+            description = "Ordem do ranking da semana; alvo sem oportunidade vem com opportunityCount = 0."
+    )
+    @GetMapping("/opportunities/models")
+    public List<OpportunityModelResponse> getOpportunityModels(
+            @Parameter(description = "UF", example = "SP", required = true) @RequestParam String region,
+            @Parameter(description = "Cidade; ausente = UF inteira", example = "Campinas")
+            @RequestParam(required = false) String city) {
+        return opportunityService.getModels(region, city);
+    }
+
+    @Operation(summary = "Cidades com oportunidade na UF", description = "Mesmas regras da lista de oportunidades")
+    @GetMapping("/opportunities/cities")
+    public List<String> getOpportunityCities(
+            @Parameter(description = "UF", example = "SP", required = true) @RequestParam String region) {
+        return opportunityService.getCities(region);
+    }
+
+    @Operation(summary = "Marcas com oportunidade na UF", description = "Mesmas regras da lista de oportunidades")
+    @GetMapping("/opportunities/brands")
+    public List<String> getOpportunityBrands(
+            @Parameter(description = "UF", example = "SP", required = true) @RequestParam String region) {
+        return opportunityService.getBrands(region);
     }
 
     @Operation(

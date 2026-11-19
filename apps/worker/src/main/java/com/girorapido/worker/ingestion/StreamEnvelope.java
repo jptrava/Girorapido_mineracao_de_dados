@@ -6,7 +6,7 @@ import java.util.Map;
 /**
  * Envelope v1 de toda mensagem do stream (docs/dados.md, seção 2.4).
  *
- * @param payload JSON específico do provedor; obrigatório só em {@link #OBSERVED}
+ * @param payload JSON específico do provedor; obrigatório em {@link #OBSERVED} e {@link #SEARCH_COMPLETED}
  */
 public record StreamEnvelope(
         int schemaVersion,
@@ -23,12 +23,23 @@ public record StreamEnvelope(
     /** Checker não encontrou mais o anúncio (404/410/redirect). */
     public static final String REMOVED = "listing.removed";
 
+    /**
+     * Busca da OLX terminou para um alvo (payload = alvo + {@code listIds} devolvidos): a rotação da
+     * tabela de particulares apaga o que não voltou. Só existe para o provedor {@code olx}.
+     */
+    public static final String SEARCH_COMPLETED = "search.completed";
+
+    /** Mesmo envelope com outro payload (usado em testes). */
+    public StreamEnvelope withPayload(String newPayload) {
+        return new StreamEnvelope(schemaVersion, provider, type, externalId, observedAt, newPayload);
+    }
+
     /** Lê o envelope dos campos da mensagem. Campo ausente/inválido → {@link IllegalArgumentException} (vai para a DLQ). */
     public static StreamEnvelope from(Map<String, String> fields) {
         String type = required(fields, "type");
         String payload = fields.get("payload");
-        if (OBSERVED.equals(type) && (payload == null || payload.isBlank())) {
-            throw new IllegalArgumentException("Campo 'payload' obrigatório em " + OBSERVED);
+        if ((OBSERVED.equals(type) || SEARCH_COMPLETED.equals(type)) && (payload == null || payload.isBlank())) {
+            throw new IllegalArgumentException("Campo 'payload' obrigatório em " + type);
         }
 
         int schemaVersion;

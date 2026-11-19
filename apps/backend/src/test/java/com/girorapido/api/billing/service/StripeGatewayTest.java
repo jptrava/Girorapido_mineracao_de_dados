@@ -1,6 +1,7 @@
 package com.girorapido.api.billing.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.girorapido.api.billing.entity.Plan;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.net.Webhook;
 import org.junit.jupiter.api.DisplayName;
@@ -14,7 +15,7 @@ class StripeGatewayTest {
 
     private static final String SECRET = "whsec_teste";
     private final StripeGateway gateway =
-            new StripeGateway(new ObjectMapper(), "sk_test_x", SECRET, "", "http://localhost:5173");
+            new StripeGateway(new ObjectMapper(), "sk_test_x", SECRET, "price_std", "price_ult", "http://localhost:5173");
 
     private static String sign(String payload, long timestamp) throws Exception {
         String sig = Webhook.Util.computeHmacSha256(SECRET, timestamp + "." + payload);
@@ -44,9 +45,25 @@ class StripeGatewayTest {
     @Test
     @DisplayName("sem secret configurado → indisponível (nunca aceita sem verificar)")
     void noSecret() {
-        var unconfigured = new StripeGateway(new ObjectMapper(), "", "", "", "http://localhost:5173");
+        var unconfigured = new StripeGateway(new ObjectMapper(), "", "", "", "", "http://localhost:5173");
 
         assertThatThrownBy(() -> unconfigured.verifyEvent("{}", "t=1,v1=x"))
                 .isInstanceOf(BillingUnavailableException.class);
+    }
+
+    private Plan planOf(String json) throws Exception {
+        return gateway.planOf(new ObjectMapper().readTree(json));
+    }
+
+    @Test
+    @DisplayName("planOf: o price vigente manda; sem price conhecido vale o metadata; senão STANDARD")
+    void planOf_resolvesFromPriceThenMetadata() throws Exception {
+        assertThat(planOf("{\"items\":{\"data\":[{\"price\":{\"id\":\"price_ult\"}}]},\"metadata\":{\"plan\":\"STANDARD\"}}"))
+                .isEqualTo(Plan.ULTIMATE);
+        assertThat(planOf("{\"items\":{\"data\":[{\"price\":{\"id\":\"price_std\"}}]},\"metadata\":{\"plan\":\"ULTIMATE\"}}"))
+                .isEqualTo(Plan.STANDARD);
+        assertThat(planOf("{\"items\":{\"data\":[{\"price\":{\"id\":\"price_x\"}}]},\"metadata\":{\"plan\":\"ULTIMATE\"}}"))
+                .isEqualTo(Plan.ULTIMATE);
+        assertThat(planOf("{}")).isEqualTo(Plan.STANDARD);
     }
 }
