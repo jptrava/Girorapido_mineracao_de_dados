@@ -1,0 +1,43 @@
+name: Release
+
+# Gera as imagens imutáveis (tag = SHA curto do commit) quando algo entra na master.
+# Também pode ser disparado à mão (Actions → Release → Run workflow) para testar a partir de qualquer branch.
+# Sem registry: as imagens ficam no runner; o envio por SSH para a VPS entra no passo 6 do plano.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [backend, worker, frontend, scraper]
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: meta
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: apps/${{ matrix.app }}
+          load: true
+          push: false
+          tags: girorapido-${{ matrix.app }}:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+      - name: Tamanho da imagem
+        run: docker image ls --format '{{.Repository}}:{{.Tag}}  {{.Size}}' "girorapido-${{ matrix.app }}"
