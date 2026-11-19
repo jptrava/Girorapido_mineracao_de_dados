@@ -58,7 +58,7 @@ class RankingControllerTest {
                         .param("minSales", "5").param("sortBy", "days"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].normalizedModel").value("VOLKSWAGEN GOL"))
-                .andExpect(jsonPath("$.vehicleYear").value(2017))
+                .andExpect(jsonPath("$.content[0].vehicleYear").value(2017))
                 .andExpect(jsonPath("$.content[0].newCount").value(23));
 
         ArgumentCaptor<RankingFilters> captor = ArgumentCaptor.forClass(RankingFilters.class);
