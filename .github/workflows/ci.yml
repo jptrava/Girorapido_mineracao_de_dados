@@ -79,6 +79,9 @@ jobs:
   # Segredos commitados + vulnerabilidades HIGH/CRITICAL em dependências (npm e Maven).
   security:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # gitleaks lista os commits da PR
     steps:
       - uses: actions/checkout@v4
         with:
