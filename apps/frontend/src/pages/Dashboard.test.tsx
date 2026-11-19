@@ -81,7 +81,7 @@ describe('Dashboard – requisições do ranking', () => {
   it('digitação em sequência gera uma única requisição com o valor final', async () => {
     api.getRanking.mockResolvedValue(response('FIAT STRADA'));
     render(<Dashboard />);
-    const input = await screen.findByLabelText('Buscar modelo');
+    const input = await screen.findByLabelText('Buscar modelo ou ano');
     const callsBefore = api.getRanking.mock.calls.length;
 
     for (const value of ['c', 'ci', 'civ', 'civic']) {
