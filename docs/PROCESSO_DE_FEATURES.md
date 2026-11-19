@@ -87,5 +87,4 @@ As travas técnicas (branch protection, revisores obrigatórios) exigem plano pa
 
 ## Pendências conhecidas
 
-- O `ci.yml` filtra PRs para `develop` e `main`. O branch de produção é `master`, então PRs para ele **não disparam o CI** até corrigir o filtro.
 - Steps 3 a 5 do fluxo (imagens, staging, deploy de produção com backup) em implantação.
