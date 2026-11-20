@@ -1,23 +1,19 @@
 # ============================================================
 # docker-compose.prod.yml — Produção
 # Sobe: Postgres, Redis, Backend, Worker e Frontend (Nginx integrado com Traefik).
-# Cada app lê o próprio apps/<app>/.env — preencha com os valores de produção
-# (hosts `postgres`/`redis`, senha real na connection string, JWT forte).
 #
-# O Traefik na VPS escuta nas portas 80/443 e roteia para o container frontend via `traefik-net`.
-# Defina o domínio da aplicação antes de subir (ou use o default configurado):
-#   APP_DOMAIN="seu-dominio.com.br" POSTGRES_PASSWORD='...' docker compose -f infrastructure/docker-compose.prod.yml up -d --build
+# As imagens NÃO são construídas na VPS: vêm do release (`girorapido-<app>:<tag>`, tag = SHA curto).
+# Quem sobe é o /opt/girorapido/bin/deploy.sh, que exporta TAG, faz backup e valida a saúde.
+# Layout na VPS: /opt/girorapido/{compose,env,state,data,backups}. Os segredos ficam em env/*.env.
 #
 # Scraper / verificador (execução única, agende via cron):
-#   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper
-#   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
-# Particulares da OLX (ordem na segunda: worker escolhe os alvos às 05:00, busca às 06:00, preço FIPE às 07:00):
-#   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/olx/busca.js     # semanal
-#   docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/olx/verifica.js  # a cada 2 dias
+#   TAG=$(cat /opt/girorapido/state/prod.tag) docker compose -p infrastructure \
+#     -f /opt/girorapido/compose/docker-compose.prod.yml run --rm scraper [dist/checker/index.js | dist/olx/busca.js | dist/olx/verifica.js]
+# Particulares da OLX (ordem na segunda: worker escolhe os alvos às 05:00, busca às 06:00, preço FIPE às 07:00).
 # ============================================================
 
-# Sem `name:` de propósito: o projeto continua "infrastructure" e os volumes
-# já existentes no servidor (infrastructure_postgres_data) são preservados.
+# Sem `name:` de propósito: o deploy.sh passa `-p infrastructure`, o prefixo dos volumes
+# já existentes no servidor (infrastructure_postgres_data). Mudar o projeto = banco vazio.
 
 services:
   postgres:
@@ -54,8 +50,8 @@ services:
   # Aplica as migrations (Flyway) — por isso o worker espera ele ficar healthy.
   # Porta só no loopback do host: o acesso público passa pelo Nginx do frontend.
   backend:
-    build: ../apps/backend
-    env_file: ../apps/backend/.env
+    image: girorapido-backend:${TAG:?TAG não definida (suba pelo deploy.sh)}
+    env_file: ../env/backend.env
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -67,8 +63,8 @@ services:
       - giro-public
 
   worker:
-    build: ../apps/worker
-    env_file: ../apps/worker/.env
+    image: girorapido-worker:${TAG:?TAG não definida (suba pelo deploy.sh)}
+    env_file: ../env/worker.env
     depends_on:
       backend:
         condition: service_healthy
@@ -79,7 +75,7 @@ services:
       - giro-internal
 
   frontend:
-    build: ../apps/frontend
+    image: girorapido-frontend:${TAG:?TAG não definida (suba pelo deploy.sh)}
     # Nota: A porta 80 do host NÃO é exposta aqui porque o Traefik já escuta em 80 e 443.
     # O Traefik recebe as requisições e encaminha internamente para a porta 80 do container.
     labels:
@@ -104,12 +100,11 @@ services:
 
   # Execução única — sem restart (evita loop martelando a Webmotors).
   scraper:
-    build: ../apps/scraper
-    env_file: ../apps/scraper/.env
+    image: girorapido-scraper:${TAG:?TAG não definida (suba pelo deploy.sh)}
+    env_file: ../env/scraper.env
     profiles: ["scraper"]
     volumes:
-      - ../apps/scraper/input.json:/app/input.json:ro
-      - ../apps/scraper/data:/app/data
+      - ../data/scraper:/app/data
     depends_on:
       postgres:
         condition: service_healthy
