@@ -24,6 +24,7 @@ log() { echo "[$(date +%T)] $*"; }
 dc() { local t="$1" f="$2"; shift 2; TAG="$t" docker compose -p "$PROJECT" -f "$f" "$@"; }
 
 mkdir -p "$STATE" "$BASE/compose"
+touch "$STATE/released.list"
 exec 9>"${GIRO_LOCK:-/run/lock/girorapido-deploy.lock}"
 flock -n 9 || { echo "outro deploy em andamento" >&2; exit 1; }
 
@@ -79,14 +80,20 @@ subir "$TAG" "$COMPOSE"
 log "aguardando saúde (até ${TIMEOUT}s)"
 
 if saudavel; then
-  printf '%s\n' "$ATUAL" >"$STATE/prod.prev"
+  # prev só muda quando a tag muda: redeploy da mesma tag não pode apagar o alvo de rollback.
+  if [ -n "$ATUAL" ] && [ "$ATUAL" != "$TAG" ]; then printf '%s\n' "$ATUAL" >"$STATE/prod.prev"; fi
   printf '%s\n' "$TAG" >"$STATE/prod.tag"
   log "deploy OK: $TAG"
-  # Limpa imagens girorapido-* cuja tag não está em nenhum arquivo de estado (atual/anterior). Em uso não sai.
-  MANTER="$(cat "$STATE"/*.tag "$STATE"/*.prev 2>/dev/null | sort -u)"
-  docker images --format '{{.Repository}}:{{.Tag}}' | grep '^girorapido-' | while read -r img; do
-    if ! echo "$MANTER" | grep -qx "${img##*:}"; then docker rmi "$img" >/dev/null 2>&1 || true; fi
-  done
+  # Limpa imagens girorapido-* que não sejam: tag de estado (atual/anterior) nem uma das 3 últimas liberadas
+  # (released.list, escrita pelo `load`). Sem isso, uma release enviada e ainda não publicada seria apagada.
+  # Se não der para calcular o que manter, NÃO limpa (lista vazia apagaria até o alvo de rollback).
+  if MANTER="$( { cat "$STATE"/*.tag "$STATE"/*.prev 2>/dev/null || true; awk '!v[$0]++' "$STATE/released.list" | tail -n 3; } | sort -u)" && [ -n "$MANTER" ]; then
+    docker images --format '{{.Repository}}:{{.Tag}}' | grep '^girorapido-' | while read -r img; do
+      if ! echo "$MANTER" | grep -qx "${img##*:}"; then docker rmi "$img" >/dev/null 2>&1 || true; fi
+    done
+  else
+    log "aviso: não foi possível calcular as tags a manter; limpeza de imagens pulada"
+  fi
   exit 0
 fi
 
