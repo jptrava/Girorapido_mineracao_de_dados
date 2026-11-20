@@ -14,7 +14,9 @@ PG_CONTAINER="${PG_CONTAINER:-infrastructure-postgres-1}"
 DIR=/opt/girorapido/backups
 MANTER=2
 
-export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
+# NO_CHECK_BUCKET: o token do R2 é restrito ao bucket e não pode criá-lo; sem isso o rclone recebe 403 no upload.
+# (O rclone 1.60 da Debian loga um 501 na 1ª tentativa e passa na 2ª: é esperado, o exit code é 0.)
+export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true \
   RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
   RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
   RCLONE_CONFIG_R2_ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
