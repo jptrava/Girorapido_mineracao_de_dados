@@ -1,0 +1,67 @@
+name: Deploy produção
+
+# Manual (Actions → Deploy produção → Run workflow), só pelo decisor, só a partir da master.
+# Publica uma tag de imagem que o Release já enviou para a VPS. O banco recebe backup antes (deploy.sh),
+# e se a saúde falhar as imagens voltam para a tag anterior (o banco nunca é restaurado sozinho).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "SHA curto (7) de um Release que passou, ou 'baseline' no primeiro deploy"
+        required: true
+
+concurrency:
+  group: deploy-prd
+  cancel-in-progress: false
+
+permissions:
+  contents: write # só para mover a tag git `prod`
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/master' && github.actor == 'rfmotaa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # O compose enviado é o do commit da tag, para código e infraestrutura andarem juntos.
+      - name: Validar a tag
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^([0-9a-f]{7}|baseline)$ ]] || { echo "tag inválida: '$TAG'"; exit 1; }
+          if [ "$TAG" = baseline ]; then
+            SHA="$(git rev-parse HEAD)"
+            cp infrastructure/docker-compose.prod.yml compose.yml
+          else
+            SHA="$(git rev-parse --verify "$TAG^{commit}")"
+            git merge-base --is-ancestor "$SHA" origin/master || { echo "$TAG não está na master"; exit 1; }
+            git show "$SHA:infrastructure/docker-compose.prod.yml" > compose.yml
+          fi
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
+          echo "Publicando $TAG (commit $SHA)"
+
+      - name: Deploy na VPS
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "$VPS_USER@$VPS_HOST" "deploy-prd $TAG" < compose.yml
+
+      # Só chega aqui se o deploy.sh terminou com saúde ok (senão o passo acima falha o job).
+      - name: Marcar a versão em produção
+        run: |
+          git tag -f prod "$SHA"
+          git push -f origin refs/tags/prod
