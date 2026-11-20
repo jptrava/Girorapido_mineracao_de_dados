@@ -6,10 +6,8 @@
 # Quem sobe é o /opt/girorapido/bin/deploy.sh, que exporta TAG, faz backup e valida a saúde.
 # Layout na VPS: /opt/girorapido/{compose,env,state,data,backups}. Os segredos ficam em env/*.env.
 #
-# Scraper / verificador (execução única, agende via cron):
-#   TAG=$(cat /opt/girorapido/state/prod.tag) docker compose -p infrastructure \
-#     -f /opt/girorapido/compose/docker-compose.prod.yml run --rm scraper [dist/checker/index.js | dist/olx/busca.js | dist/olx/verifica.js]
-# Particulares da OLX (ordem na segunda: worker escolhe os alvos às 05:00, busca às 06:00, preço FIPE às 07:00).
+# Scraper, verificador e OLX NÃO ficam neste compose: rodam pelo cron (infrastructure/cron/girorapido)
+# via /opt/girorapido/bin/run-scraper.sh, com `docker run` na rede infrastructure_giro-internal.
 # ============================================================
 
 # Sem `name:` de propósito: o deploy.sh passa `-p infrastructure`, o prefixo dos volumes
@@ -97,22 +95,6 @@ services:
     networks:
       - giro-public
       - traefik-net
-
-  # Execução única — sem restart (evita loop martelando a Webmotors).
-  scraper:
-    image: girorapido-scraper:${TAG:?TAG não definida (suba pelo deploy.sh)}
-    env_file: ../env/scraper.env
-    profiles: ["scraper"]
-    volumes:
-      - ../data/scraper:/app/data
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    restart: "no"
-    networks:
-      - giro-internal
 
 volumes:
   postgres_data:
