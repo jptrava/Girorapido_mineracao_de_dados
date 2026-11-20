@@ -1,0 +1,17 @@
+# /etc/cron.d/girorapido — agenda de produção (versionada em infrastructure/cron/girorapido).
+# Horários em UTC (BRT = UTC-3). Logs em /var/log/girorapido/, rotacionados pelo logrotate.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+MAILTO=""
+
+# Backup diário do Postgres: 00:00 BRT (03:00 UTC). Mantém os 2 últimos, local e no R2.
+0 3 * * *     root /opt/girorapido/bin/backup.sh daily >> /var/log/girorapido/backup.log 2>&1
+
+# Scraper (Webmotors): domingo 02:00 BRT (05:00 UTC)
+0 5 * * 0     root /opt/girorapido/bin/run-scraper.sh scraper >> /var/log/girorapido/scraper.log 2>&1
+# Verificador: dias ímpares 03:00 BRT (06:00 UTC)
+0 6 */2 * *   root /opt/girorapido/bin/run-scraper.sh checker >> /var/log/girorapido/checker.log 2>&1
+# Particulares OLX: busca na segunda 03:00 BRT (06:00 UTC), depois do worker escolher os alvos às 05:00 UTC
+0 6 * * 1     root /opt/girorapido/bin/run-scraper.sh olx-busca >> /var/log/girorapido/olx-busca.log 2>&1
+# Particulares OLX: verificação em dias pares 05:00 BRT (08:00 UTC)
+0 8 2-30/2 * * root /opt/girorapido/bin/run-scraper.sh olx-verifica >> /var/log/girorapido/olx-verifica.log 2>&1
