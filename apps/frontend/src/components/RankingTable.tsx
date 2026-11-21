@@ -3,6 +3,7 @@ import type { RankingItem, RankingRowKey, RankingFilters, SortColumn, SortDirect
 import { DEFAULT_RANKING_FILTERS } from '../types';
 import Pagination from './Pagination';
 import FilterToolbar from './FilterToolbar';
+import CustomSelect from './CustomSelect';
 import {
   type QuadrantFilter,
   formatBRL,
@@ -67,6 +68,17 @@ function nextSort(col: SortColumn, currentCol: SortColumn | null, currentDir: So
   return { sortBy: null, sortDirection: null };
 }
 
+/** Ordenações do seletor do celular, onde o cabeçalho da tabela some. Valor = "coluna:direção". */
+const MOBILE_SORT_OPTIONS = [
+  { value: 'days:ASC', label: 'Menos dias para vender' },
+  { value: 'days:DESC', label: 'Mais dias para vender' },
+  { value: 'price:ASC', label: 'Menor preço' },
+  { value: 'price:DESC', label: 'Maior preço' },
+  { value: 'sales:DESC', label: 'Mais vendidos' },
+  { value: 'stock:DESC', label: 'Maior estoque' },
+  { value: 'model:ASC', label: 'Modelo (A–Z)' },
+];
+
 /** Verifica se algum filtro está ativo (diferente do padrão). */
 function hasActiveFilters(filters: RankingFilters): boolean {
   return (Object.keys(DEFAULT_RANKING_FILTERS) as (keyof RankingFilters)[]).some(
@@ -125,6 +137,12 @@ export default function RankingTable({
     onPageChange(0);
   }
 
+  function handleMobileSort(value: string) {
+    const [col, dir] = value.split(':') as [SortColumn, SortDirection];
+    onFiltersChange({ ...filters, sortBy: value ? col : null, sortDirection: value ? dir : null });
+    onPageChange(0);
+  }
+
   function clearAllFilters() {
     onFiltersChange(DEFAULT_RANKING_FILTERS);
     onClearFilter?.();
@@ -160,6 +178,17 @@ export default function RankingTable({
           brands={brands}
           yearFilterDisabled={yearFilterDisabled}
         />
+
+        <div className="table-card__sort-mobile">
+          <CustomSelect
+            variant="toolbar"
+            value={filters.sortBy ? `${filters.sortBy}:${filters.sortDirection}` : ''}
+            options={MOBILE_SORT_OPTIONS}
+            onChange={handleMobileSort}
+            allLabel="Ordenar: posição no ranking"
+            ariaLabel="Ordenar lista"
+          />
+        </div>
       </div>
 
       <div className="table-scroll-container" ref={scrollContainerRef}>
@@ -244,12 +273,12 @@ export default function RankingTable({
                     onMouseLeave={() => onHoverKey?.(null)}
                     title={`Ver detalhes e concorrência de ${rowLabel(item)}`}
                   >
-                    <td>
+                    <td className="table__cell--position">
                       <span className={getPositionClass(item.position)}>
                         {item.position}
                       </span>
                     </td>
-                    <td>
+                    <td className="table__cell--model">
                       <div className="table__model-cell">
                         <span className="model-name">{item.normalizedModel}</span>
                         <span className="year-badge">{item.vehicleYear || 'Todos os anos'}</span>
@@ -268,7 +297,7 @@ export default function RankingTable({
                         )}
                       </div>
                     </td>
-                    <td>
+                    <td className="table__cell--giro">
                       <div className="table__giro-cell">
                         <span className="giro-days">
                           {item.medianDaysOnLot != null ? `${Math.round(item.medianDaysOnLot)} dias` : '—'}
@@ -283,18 +312,18 @@ export default function RankingTable({
                         )}
                       </div>
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td className="table__cell--price" data-label="Preço de mercado" style={{ textAlign: 'right' }}>
                       <span className="price-value">
                         {item.medianPriceActive != null ? formatBRL(item.medianPriceActive) : '—'}
                       </span>
                     </td>
-                    <td>
+                    <td className="table__cell--sales">
                       <span className="sample-value">
                         {item.soldCount} {item.soldCount === 1 ? 'vendido' : 'vendidos'} / {item.newCount}{' '}
                         {item.newCount === 1 ? 'novo' : 'novos'}
                       </span>
                     </td>
-                    <td>
+                    <td className="table__cell--stock">
                       <span className="sample-value">
                         {item.activeCount} à venda
                       </span>
