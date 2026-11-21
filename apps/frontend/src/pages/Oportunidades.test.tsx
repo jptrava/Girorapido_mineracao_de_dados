@@ -54,7 +54,7 @@ describe('Oportunidades', () => {
     renderPage();
     expect(await screen.findByText(/Erro ao carregar as oportunidades/)).toBeTruthy();
     expect(screen.queryByRole('article')).toBeNull();
-    expect(screen.queryByRole('link', { name: /Ver na OLX/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Ver oferta/ })).toBeNull();
   });
 
   it('abre em "Todos os modelos" e deixa modelo sem oferta no fim', async () => {
