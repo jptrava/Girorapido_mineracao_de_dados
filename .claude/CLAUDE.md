@@ -61,7 +61,7 @@ docker compose -f infrastructure/docker-compose.yml up -d --build backend   # ba
 
 ## Fluxo de mudanças (CI/CD)
 
-Processo completo em `docs/PROCESSO_DE_FEATURES.md`; staging em `docs/STAGING.md`. Resumo obrigatório:
+Processo completo, staging e contas de teste em `docs/CI-CD.md`. Resumo obrigatório:
 
 ```text
 feat/x ──PR──> develop ──PR──> master ──Release──> staging (auto) ──> conferir ──> produção (manual, rfmotaa)
@@ -72,7 +72,7 @@ feat/x ──PR──> develop ──PR──> master ──Release──> stagi
 - CI (`.github/workflows/ci.yml`) roda em todo PR: frontend, scraper, backend, worker e security (gitleaks + trivy). Não mergeie com check vermelho; corrija no próprio PR.
 - Rode a verificação local da tabela acima antes de abrir o PR. Commits em português com prefixo (`feat:`, `fix:`, `ci:`, `docs:`).
 - Migrations são compatíveis com a versão anterior do código (Flyway não tem rollback). Nunca edite uma migration já aplicada.
-- **Release** (`release.yml`): merge na `master` gera 4 imagens (`girorapido-{backend,worker,frontend,scraper}:<sha7>`), envia à VPS por SSH (sem registry) e sobe o **staging** sozinho (`staging.girorapido.ofrasync.io`, basicAuth na tela, contas de teste em `docs/STAGING.md`).
+- **Release** (`release.yml`): merge na `master` gera 4 imagens (`girorapido-{backend,worker,frontend,scraper}:<sha7>`), envia à VPS por SSH (sem registry) e sobe o **staging** sozinho (`staging.girorapido.ofrasync.io`, basicAuth na tela, contas de teste em `docs/CI-CD.md`).
 - **Produção** (`deploy-prd.yml`): manual, Actions → Deploy produção, `tag` = SHA de 7 caracteres, só `rfmotaa`. Faz backup do banco antes (VPS + R2) e, se a saúde falhar, volta as imagens para a tag anterior. O banco nunca é restaurado sozinho.
 - Não rode deploy, SQL em produção, `docker compose` ou restart na VPS por conta própria, nem edite `/opt/girorapido` à mão. Scripts da VPS vivem em `infrastructure/scripts/` (instalados em `/opt/girorapido/bin`, dono root); scraper/checker/OLX rodam por cron com a imagem da tag em produção (`infrastructure/cron/`).
 - Mudou infra (compose, script da VPS, workflow)? Está no repo: altere por PR. Scripts da VPS só valem depois de instalados lá com o responsável.
