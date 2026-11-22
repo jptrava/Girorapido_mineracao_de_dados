@@ -15,7 +15,8 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write # só para mover a tag git `prod`
+  contents: read
+  deployments: write # registra a versão em produção (Deployments), sem mover ref
 
 jobs:
   deploy:
@@ -61,7 +62,15 @@ jobs:
             "$VPS_USER@$VPS_HOST" "deploy-prd $TAG" < compose.yml
 
       # Só chega aqui se o deploy.sh terminou com saúde ok (senão o passo acima falha o job).
-      - name: Marcar a versão em produção
+      # Deployments em vez de tag git: o GitHub recusa mover uma tag para commit antigo (rollback) sem a permissão `workflows`.
+      # Aparece em Environments → production; o deploy anterior fica inativo sozinho. A fonte da verdade continua sendo state/prod.tag na VPS.
+      - name: Registrar a versão em produção
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
         run: |
-          git tag -f prod "$SHA"
-          git push -f origin refs/tags/prod
+          jq -n --arg ref "$SHA" --arg d "tag $TAG" \
+            '{ref:$ref, environment:"production", auto_merge:false, required_contexts:[], production_environment:true, description:$d}' |
+            gh api "repos/$GITHUB_REPOSITORY/deployments" --input - -q .id > id.txt
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$(cat id.txt)/statuses" -f state=success -f description="tag $TAG" \
+            -f environment_url="https://girorapido.ofrasync.io" >/dev/null
