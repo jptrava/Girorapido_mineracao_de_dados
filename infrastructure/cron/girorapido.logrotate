@@ -1,0 +1,10 @@
+# /etc/logrotate.d/girorapido
+/var/log/girorapido/*.log {
+    weekly
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

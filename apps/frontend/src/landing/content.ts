@@ -34,7 +34,7 @@ export const PLANS: Record<PlanId, Plan> = {
     name: 'Ultimate',
     monthlyPrice: 249,
     summary: 'Dashboard completo, com as oportunidades de compra de particular.',
-    benefits: ['Tudo do plano Padrão', 'Aba Oportunidades: anúncios de particular abaixo da FIPE (OLX)'],
+    benefits: ['Tudo do plano Padrão', 'Aba Oportunidades: anúncios de particular abaixo da FIPE'],
   },
 };
 

@@ -44,6 +44,31 @@ describe('RankingTable', () => {
     return { onSelectRow };
   }
 
+  it('seletor de ordenação do celular aplica coluna e direção e volta ao padrão', () => {
+    const onFiltersChange = vi.fn();
+    const onPageChange = vi.fn();
+    render(
+      <RankingTable
+        items={items}
+        onSelectRow={vi.fn()}
+        filters={DEFAULT_RANKING_FILTERS}
+        onFiltersChange={onFiltersChange}
+        page={2}
+        totalPages={3}
+        onPageChange={onPageChange}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ordenar lista' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Maior preço' }));
+    expect(onFiltersChange).toHaveBeenLastCalledWith({ ...DEFAULT_RANKING_FILTERS, sortBy: 'price', sortDirection: 'DESC' });
+    expect(onPageChange).toHaveBeenLastCalledWith(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ordenar lista' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Ordenar: posição no ranking' }));
+    expect(onFiltersChange).toHaveBeenLastCalledWith({ ...DEFAULT_RANKING_FILTERS, sortBy: null, sortDirection: null });
+  });
+
   it('linha modelo + ano: giro mediano, vendidos / novos e estoque', () => {
     renderTable();
     const row = screen.getByText('FIAT STRADA').closest('tr')!;

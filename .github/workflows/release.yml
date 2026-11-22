@@ -3,7 +3,7 @@ name: Release
 # Gera as imagens imutáveis (tag = SHA curto do commit) quando algo entra na master.
 # Também pode ser disparado à mão (Actions → Release → Run workflow) para testar a partir de qualquer branch.
 # Sem registry: cada imagem vai direto para o Docker da VPS por SSH (docker save | gzip | ssh load).
-# A chave do deploy só executa o /opt/girorapido/bin/entry.sh da VPS (ping e load). O envio só acontece na master.
+# A chave do deploy só executa o /opt/girorapido/bin/entry.sh da VPS (ping, load e deploy-staging). O envio e o staging só acontecem na master.
 on:
   push:
     branches: [master]
@@ -59,3 +59,25 @@ jobs:
           SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30"
           $SSH "$VPS_USER@$VPS_HOST" ping
           docker save "girorapido-${{ matrix.app }}:${{ steps.meta.outputs.tag }}" | gzip | $SSH "$VPS_USER@$VPS_HOST" load
+
+  # Só depois das 4 imagens enviadas: o staging sobe com a tag do commit. Falha aqui = job vermelho, mas
+  # produção não é tocada (o deploy de produção é manual, em deploy-prd.yml).
+  deploy-staging:
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Subir staging na VPS
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "$VPS_USER@$VPS_HOST" "deploy-staging ${GITHUB_SHA::7}" < infrastructure/docker-compose.staging.yml

@@ -114,7 +114,7 @@ export default function OpportunityCard({ item, onSelect }: OpportunityCardProps
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
         >
-          Ver na OLX ↗
+          Ver oferta ↗
         </a>
       </div>
     </article>
