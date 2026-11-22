@@ -24,12 +24,12 @@ const item: OpportunityItem = {
   publishedAt: new Date(Date.now() - 5 * 86_400_000).toISOString(),
   firstSeenAt: new Date(Date.now() - 9 * 86_400_000).toISOString(),
   lastSeenAt: new Date(Date.now() - 6 * 3_600_000).toISOString(),
-  imageUrl: 'https://img.olx.com.br/a.webp',
+  imageUrl: 'https://img.exemplo.com.br/a.webp',
   hasAuction: null,
   isSettled: null,
   medianDaysOnLot: 11.6,
   rank: 3,
-  url: 'https://sp.olx.com.br/anuncio',
+  url: 'https://exemplo.com.br/anuncio',
 };
 
 afterEach(cleanup);
@@ -80,11 +80,11 @@ describe('OpportunityCard', () => {
     expect(screen.getByRole('img', { name: 'Foto indisponível' })).toBeTruthy();
   });
 
-  it('clique no card abre o modelo; o link da OLX não abre', () => {
+  it('clique no card abre o modelo; o link da oferta não abre', () => {
     const onSelect = vi.fn();
     render(<OpportunityCard item={item} onSelect={onSelect} />);
 
-    const link = screen.getByRole('link', { name: /Ver na OLX/ });
+    const link = screen.getByRole('link', { name: /Ver oferta/ });
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     fireEvent.click(link);
     expect(onSelect).not.toHaveBeenCalled();

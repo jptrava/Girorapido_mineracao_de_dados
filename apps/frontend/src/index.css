@@ -2889,13 +2889,6 @@ a:hover {
     grid-template-columns: repeat(2, 1fr);
   }
 
-  .table th:nth-child(4),
-  .table td:nth-child(4),
-  .table th:nth-child(5),
-  .table td:nth-child(5) {
-    display: none;
-  }
-
   .modal {
     max-height: 95vh;
   }
@@ -2910,9 +2903,276 @@ a:hover {
 }
 
 @media (max-width: 480px) {
-  .metrics-grid,
-  .dashboard-kpi-bar {
+  .metrics-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Detalhe no celular: tela cheia, com o cabeçalho (e o botão de fechar) sempre visível. */
+@media (max-width: 640px) {
+  .modal-overlay {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .modal {
+    height: 100dvh;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+
+  .modal__header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    gap: var(--esp-3);
+    padding: var(--esp-4);
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .modal__close {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+  }
+
+  .modal__body {
+    padding: var(--esp-4);
+  }
+}
+
+/* Celular estreito (360 px): logo e ações do cabeçalho cabem na mesma linha. */
+@media (max-width: 400px) {
+  .header {
+    gap: var(--esp-2);
+  }
+
+  .header__brand {
+    padding: 0 12px 0 8px;
+  }
+
+  .header__logo {
+    gap: 8px;
+  }
+
+  .header__brand-name {
+    font-size: 1.05rem;
+  }
+
+  .header__actions .btn {
+    padding: 8px 12px;
+  }
+}
+
+/* Seletor de ordenação: só no celular, onde o cabeçalho da tabela some. */
+.table-card__sort-mobile {
+  display: none;
+}
+
+/* ── Dashboard no celular ─────────────────────────────────── */
+@media (max-width: 768px) {
+  /* KPIs: 2 por linha e compactos, para a lista aparecer sem rolar uma tela inteira. */
+  .dashboard-kpi-bar {
+    gap: var(--esp-2);
+    margin-bottom: var(--esp-4);
+  }
+
+  .dashboard-kpi-card {
+    padding: 12px 14px;
+    gap: 6px;
+  }
+
+  .dashboard-kpi-card__label {
+    font-size: 10.5px;
+    letter-spacing: 0.3px;
+  }
+
+  .dashboard-kpi-card__val {
+    font-size: 17px;
+  }
+
+  /* Região, cidade, período e nível ocupam a largura toda. */
+  .dashboard__filters,
+  .dashboard__filters .filter-bar {
+    width: 100%;
+  }
+
+  .dashboard__filters .filter-bar {
+    gap: var(--esp-2);
+  }
+
+  .dashboard__filters .region-filter-wrapper,
+  .dashboard__filters .segmented-control {
+    display: flex;
+  }
+
+  .dashboard__filters .custom-select__trigger {
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+  }
+
+  .dashboard__filters .segmented-control__item {
+    flex: 1;
+    min-height: 36px;
+  }
+
+  /* Filtros da lista: 2 colunas; o menu aberto ocupa a largura do bloco e não sai da tela. */
+  .filter-toolbar__search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .filter-toolbar__dropdowns {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .filter-toolbar__dropdowns > *,
+  .filter-toolbar__dropdowns .filter-dropdown__trigger,
+  .filter-toolbar__dropdowns .custom-select__trigger {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .filter-toolbar__dropdowns .filter-dropdown__trigger {
+    justify-content: space-between;
+    height: 44px;
+  }
+
+  .filter-toolbar__dropdowns .filter-dropdown {
+    position: static;
+  }
+
+  .filter-toolbar__dropdowns .filter-dropdown__popover {
+    left: 0;
+    right: 0;
+    min-width: 0;
+  }
+
+  .table-card__sort-mobile {
+    display: block;
+  }
+
+  .table-card__sort-mobile .filter-dropdown,
+  .table-card__sort-mobile .filter-dropdown__trigger {
+    display: flex;
+    width: 100%;
+  }
+
+  .table-card__sort-mobile .filter-dropdown__trigger {
+    justify-content: space-between;
+    height: 44px;
+  }
+
+  /* Lista de veículos: cada linha vira um cartão (mesmo padrão da .offers-table). */
+  .table-card,
+  .table-card--expanded {
+    height: auto !important;
+    min-height: 0;
+  }
+
+  #ranking-section .table-scroll-container {
+    overflow: visible;
+  }
+
+  #ranking-table thead {
+    display: none;
+  }
+
+  #ranking-table,
+  #ranking-table tbody {
+    display: block;
+  }
+
+  #ranking-table tbody tr {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    align-items: center;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  #ranking-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  #ranking-table tbody td {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+  }
+
+  #ranking-table .table__cell--position {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: start;
+  }
+
+  #ranking-table .table__cell--model {
+    grid-column: 2 / -1;
+  }
+
+  #ranking-table .table__model-cell {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+
+  #ranking-table .table__cell--giro {
+    grid-column: 2;
+  }
+
+  #ranking-table .table__giro-cell {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+
+  #ranking-table .table__cell--price {
+    grid-column: 3;
+    grid-row: 2;
+  }
+
+  #ranking-table .table__cell--price::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 10.5px;
+    color: var(--text-tertiary);
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+
+  #ranking-table .table__cell--sales,
+  #ranking-table .table__cell--stock {
+    grid-row: 3;
+    color: var(--text-secondary);
+  }
+
+  #ranking-table .table__cell--sales {
+    grid-column: 2;
+  }
+
+  #ranking-table .table__cell--stock {
+    grid-column: 3;
+    text-align: right;
+  }
+
+  .table-card__footer .pagination {
+    padding: var(--esp-3) var(--esp-4);
+    gap: var(--esp-2);
+  }
+
+  .pagination__btn {
+    white-space: nowrap;
+    min-height: 44px;
+  }
+
+  .pagination__info {
+    min-width: 0;
   }
 }
 
