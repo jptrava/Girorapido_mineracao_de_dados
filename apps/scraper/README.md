@@ -25,9 +25,7 @@ docker compose -f infrastructure/docker-compose.yml up -d
 ### 2. Modo Simulação (Recomendado para testar)
 Testa todas as URLs no portal **sem publicar nenhum evento**:
 ```bash
-# Na VPS / Produção em segundo plano:
-docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker-dry -e DRY_RUN=true scraper dist/checker/index.js
-docker logs -f girorapido-checker-dry
+# Na VPS (root): DRY_RUN=true /opt/girorapido/bin/run-scraper.sh checker
 
 # Localmente (dev):
 docker compose -f infrastructure/docker-compose.yml run --rm -e DRY_RUN=true scraper dist/checker/index.js
@@ -35,21 +33,16 @@ docker compose -f infrastructure/docker-compose.yml run --rm -e DRY_RUN=true scr
 
 ### 3. Modo Real (publica eventos no Redis Stream)
 
-#### Na VPS / Produção em Segundo Plano (pode fechar o SSH):
+#### Na VPS
+O cron já roda os jobs (`docs/SERVER_SETUP.md`). Manual, como root, pela imagem da versão em produção:
 ```bash
-# Opção 1: Via script de deploy (mais simples)
-./deploy.sh run-checker
-./deploy.sh logs-checker
-
-# Opção 2: Via Docker Compose direto com flag -d
-docker rm -f girorapido-checker 2>/dev/null || true
-docker compose -f infrastructure/docker-compose.prod.yml run -d --name girorapido-checker scraper dist/checker/index.js
-docker logs -f girorapido-checker
+/opt/girorapido/bin/run-scraper.sh checker      # logs do cron em /var/log/girorapido/checker.log
+DRY_RUN=true /opt/girorapido/bin/run-scraper.sh checker
 ```
 
 #### Em Primeiro Plano (dev / testes pontuais):
 ```bash
-docker compose -f infrastructure/docker-compose.prod.yml run --rm scraper dist/checker/index.js
+docker compose -f infrastructure/docker-compose.yml run --rm scraper dist/checker/index.js
 ```
 
 ---
@@ -64,10 +57,9 @@ npm run olx:busca              # publica no Redis Stream
 npm run olx:verifica:dry
 npm run olx:verifica
 
-# Na VPS
-./deploy.sh run-olx-busca --fg
-./deploy.sh run-olx-verifica --fg
-./deploy.sh logs-olx
+# Na VPS (root)
+/opt/girorapido/bin/run-scraper.sh olx-busca
+/opt/girorapido/bin/run-scraper.sh olx-verifica
 ```
 
 Variáveis (`OLX_MAX_REQUISICOES`, `OLX_MAX_TENTATIVAS`, `OLX_VERIFICA_*`...) em [`.env.example`](.env.example). Regras e medições: [`docs/dados.md`](../../docs/dados.md), Parte 6. `npm test` roda os testes do parser e da checagem por status.
