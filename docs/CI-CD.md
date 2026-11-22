@@ -37,7 +37,7 @@ git checkout develop && git pull && git checkout -b feat/nome-curto
 1. PR `develop` → `master` (`rfmotaa`), CI verde, merge.
 2. Actions → **Release**: 5 jobs verdes (4 builds + `deploy-staging`). A tag da versão é o SHA de 7 caracteres do commit de merge (`git rev-parse --short origin/master`).
 3. Confira no staging o que mudou (tela, endpoint, migration).
-4. **Produção** (`rfmotaa`): Actions → **Deploy produção** → Run workflow, branch `master`, `tag` = o SHA. O workflow só roda para `rfmotaa` e a partir da `master`. Ele faz backup do banco (disco da VPS e Cloudflare R2, guarda os 2 últimos de cada tipo), sobe `backend`, `worker` e `frontend` e espera a saúde. Depois move a tag git `prod`.
+4. **Produção** (`rfmotaa`): Actions → **Deploy produção** → Run workflow, branch `master`, `tag` = o SHA. O workflow só roda para `rfmotaa` e a partir da `master`. Ele faz backup do banco (disco da VPS e Cloudflare R2, guarda os 2 últimos de cada tipo), sobe `backend`, `worker` e `frontend` e espera a saúde. Depois registra o deploy em Environments → `production` (a fonte da verdade é `state/prod.tag` na VPS).
 5. Confira `https://girorapido.ofrasync.io`.
 
 **Se der errado:** saúde falhou no deploy → as imagens voltam sozinhas à tag anterior; o banco **não** é restaurado. Problema descoberto depois → rode *Deploy produção* de novo com a tag anterior (as últimas releases ficam na VPS). Migration já aplicada → voltar a imagem não desfaz o schema; restaurar backup é decisão de `rfmotaa` e perde o que foi gravado depois dele.
