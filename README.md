@@ -148,34 +148,9 @@ A constante de suavização (5) evita que um único carro vendido em 1 dia domin
 
 ---
 
-## 🌐 Como Executar no Servidor (Deploy em Produção)
+## 🌐 Produção
 
-Para subir a stack completa em um servidor de produção (onde cada componente roda em container Docker isolado e pode ser inicializado individualmente), siga o guia detalhado em **[docs/SERVER_SETUP.md](docs/SERVER_SETUP.md)**.
-
-### Resumo rápido no servidor:
-
-1. **Preencher o `.env` de cada app** com os valores de produção (senha real nas connection strings, `SPRING_JWT_SECRET` forte):
-   ```bash
-   for app in backend worker scraper; do cp apps/$app/.env.example apps/$app/.env; done
-   ```
-
-2. **Subir a stack** (na primeira subida, a senha do Postgres vem do shell e deve ser a mesma das connection strings):
-   ```bash
-   POSTGRES_PASSWORD='...' docker compose -f infrastructure/docker-compose.prod.yml up -d --build
-   ```
-   A ordem é garantida pelo compose: Worker e Frontend só sobem com o Backend healthy (migrations aplicadas).
-
-3. **Rotinas sob demanda (Scraper e Verificador):**
-   ```bash
-   # Execução em segundo plano (pode fechar o terminal):
-   ./deploy.sh run-scraper     # Inicia o scraper
-   ./deploy.sh logs-scraper    # Acompanha logs ao vivo
-
-   ./deploy.sh run-checker     # Inicia o verificador de vendas
-   ./deploy.sh logs-checker    # Acompanha logs ao vivo
-   ```
-
-> 📖 Para instruções completas sobre agendamento via **Cron**, configuração de **HTTPS com Nginx/Certbot**, verificação de logs e solução de problemas, consulte o documento completo: **[docs/SERVER_SETUP.md](docs/SERVER_SETUP.md)**.
+Produção **não** recebe `git pull` nem `docker compose up --build`: o merge na `master` gera imagens versionadas, o staging sobe sozinho e o deploy em produção é manual (`rfmotaa`), com backup do banco antes. Fluxo completo, staging e contas de teste: **[docs/CI-CD.md](docs/CI-CD.md)**. Layout da VPS, cron e operação: **[docs/SERVER_SETUP.md](docs/SERVER_SETUP.md)**.
 
 ---
 
