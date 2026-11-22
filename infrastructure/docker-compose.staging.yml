@@ -53,6 +53,14 @@ services:
       # STAGING_AUTH = usuario:hash-bcrypt (htpasswd -nbB). O Compose interpola uma vez só: o `$` do hash vem intacto.
       - "traefik.http.middlewares.staging-auth.basicauth.users=${STAGING_AUTH:?defina STAGING_AUTH em env/staging.env}"
       - "traefik.http.services.staging-frontend.loadbalancer.server.port=80"
+      # A API fica FORA do basicAuth: o frontend manda `Authorization: Bearer <jwt>` e o Traefik leria esse
+      # mesmo cabeçalho como credencial básica (401 em toda chamada depois do login). Quem protege é o JWT, como em produção.
+      # Mesma lista de caminhos do proxy de apps/frontend/nginx.conf. Prioridade maior que a do router da tela.
+      - "traefik.http.routers.staging-api.rule=Host(`staging.girorapido.ofrasync.io`) && PathRegexp(`^/(auth|billing|admin|ranking|v3/api-docs|swagger-ui|actuator)`)"
+      - "traefik.http.routers.staging-api.priority=100"
+      - "traefik.http.routers.staging-api.entrypoints=websecure"
+      - "traefik.http.routers.staging-api.tls.certresolver=myresolver"
+      - "traefik.http.routers.staging-api.service=staging-frontend"
     depends_on:
       backend:
         condition: service_healthy
