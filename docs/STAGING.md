@@ -1,24 +1,25 @@
 # Staging
 
 Ambiente de conferência que sobe sozinho a cada merge na `master`, antes do deploy manual de produção.
-Mesma VPS da produção, acesso só dos devs.
+Mesma VPS da produção; a tela só abre com a senha do basicAuth.
 
 - **URL:** https://staging.girorapido.ofrasync.io
-- **Proteção:** basicAuth do Traefik (usuário `staging`). A senha **não fica no repo**: peça a `rfmotaa`
-  (fica no hash de `/opt/girorapido/env/staging.env`, na VPS).
+- **Proteção:** a **tela** fica atrás de basicAuth do Traefik (usuário `staging`). A **API** (`/auth`, `/ranking`, `/admin`, `/billing`, swagger, actuator) fica fora
+  dele, protegida só pelo JWT, como em produção: o frontend manda `Authorization: Bearer <jwt>` e o Traefik leria o mesmo cabeçalho como senha básica (401 em toda chamada).
+  Por isso as senhas das contas são fortes e **não ficam no repo**. A senha do basicAuth e as das contas: peça a `rfmotaa`
+  (a do basicAuth fica como hash em `/opt/girorapido/env/staging.env`, na VPS).
 
 ## Contas de teste
 
-Senha das três: `Staging@2026`. São dados de teste num banco descartável, atrás do basicAuth.
+O banco do staging tem o `apps/backend/scripts/seed.sql` carregado (anúncios, métricas e oportunidades **fictícios**). Contas:
 
 | E-mail | Papel | Assinatura | Para testar |
 |---|---|---|---|
 | `admin@girorapido.com` | ADMIN | não precisa (admin passa) | painel admin, `/ranking/**` sem assinatura |
-| `standard@girorapido.com` | USER | `STANDARD`, ativa | ranking sem a aba Oportunidades |
+| `standard@girorapido.com` | USER | `STANDARD`, ativa | ranking, sem a aba Oportunidades (403) |
 | `ultimate@girorapido.com` | USER | `ULTIMATE`, ativa | ranking + Oportunidades |
 
-As assinaturas são do tipo `ADMIN` (liberadas pelo painel, sem Stripe e sem prazo). Elas existem no banco
-do staging, que persiste entre deploys (volume `staging_postgres_data`).
+As assinaturas são do tipo `ADMIN` (liberadas pelo painel, sem Stripe e sem prazo). O banco persiste entre deploys (volume `staging_postgres_data`).
 
 ## O que roda
 
@@ -28,7 +29,7 @@ do staging, que persiste entre deploys (volume `staging_postgres_data`).
 | `backend` | Imagem `girorapido-backend:<sha>`, limite de 768 MB e 1 CPU. |
 | `frontend` | Imagem `girorapido-frontend:<sha>`, atrás do Traefik. |
 
-**Não roda:** worker, redis e scraper. Logo o staging não coleta nem calcula métricas: o ranking vem vazio.
+**Não roda:** worker, redis e scraper. Logo o staging não coleta nem recalcula métricas: os dados são os do seed (estáticos).
 Serve para validar migrations, API, login e telas. Stripe sem chaves: o checkout responde 503.
 
 ## Como sobe
@@ -52,16 +53,25 @@ GIRO_LOCK=/run/lock/staging-root.lock /opt/girorapido/bin/deploy-staging.sh <sha
 ```
 
 - Zerar o banco: `docker compose -p staging down` e `docker volume rm staging_postgres_data`; no próximo Release o Flyway recria o schema
-  (as contas acima somem: recriar com o SQL abaixo).
+  (seed e contas somem: recarregar como abaixo).
 - `env/staging.env`: `POSTGRES_PASSWORD` e `STAGING_AUTH` (`staging:<hash bcrypt>`, gerado com `htpasswd -nbB`).
   **O valor de `STAGING_AUTH` precisa ficar entre aspas simples**: o hash tem `$` e o Compose o interpolaria, truncando-o.
 - `env/staging-backend.env`: conexão com o Postgres do staging, `SPRING_JWT_SECRET` próprio, `FRONTEND_URL` do staging e `STRIPE_*`
   (preencher com chaves **de teste** quando houver).
 
-## Recriar as contas de teste
+## Recarregar dados e contas
+
+Dados de produção **não** vão para o staging (têm e-mails e hashes de clientes). Para zerar e recarregar:
+
+```bash
+# na VPS, como root: o seed faz TRUNCATE em users, então as contas têm que ser recriadas
+docker exec -i staging-postgres-1 psql -U postgres -d girorapido_db < apps/backend/scripts/seed.sql
+```
+
+Depois recrie as 3 contas (hash bcrypt gerado com `htpasswd -nbB -C 10 x '<senha>'`, trocando o prefixo `$2y` por `$2a`):
 
 ```sql
--- hash bcrypt de "Staging@2026": gerar com `htpasswd -nbB -C 10 x 'Staging@2026'` (trocar o prefixo $2y por $2a)
+DELETE FROM users;
 INSERT INTO users (id,email,password_hash,role) VALUES
  (gen_random_uuid(),'admin@girorapido.com','<hash>','ADMIN'),
  (gen_random_uuid(),'standard@girorapido.com','<hash>','USER'),
@@ -71,9 +81,4 @@ INSERT INTO subscriptions (id,user_id,status,plan,source,current_period_end)
  FROM users WHERE role='USER';
 ```
 
-Execute com `docker exec -i staging-postgres-1 psql -U postgres -d girorapido_db`.
-
-## Limites
-
-Dados de produção **não** vão para o staging (têm e-mails e hashes de clientes). Para dados de ranking, carregue o
-`apps/backend/scripts/seed.sql` (fictício) — ele faz `TRUNCATE` em `users`, então recrie as contas depois.
+Rode com `docker exec -i staging-postgres-1 psql -U postgres -d girorapido_db`.
