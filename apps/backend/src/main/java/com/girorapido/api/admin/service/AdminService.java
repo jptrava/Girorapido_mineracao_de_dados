@@ -3,6 +3,7 @@ package com.girorapido.api.admin.service;
 import com.girorapido.api.admin.dto.AdminMetricsResponse;
 import com.girorapido.api.admin.dto.AdminPage;
 import com.girorapido.api.admin.dto.AdminUserRow;
+import com.girorapido.api.admin.dto.AdminUserSort;
 import com.girorapido.api.admin.repository.AdminRepository;
 import com.girorapido.api.auth.dto.RegisterRequest;
 import com.girorapido.api.auth.entity.User;
@@ -38,15 +39,16 @@ public class AdminService {
     }
 
     public AdminMetricsResponse metrics() {
-        return new AdminMetricsResponse(adminRepository.accountMetrics(), adminRepository.dataHealth());
+        return new AdminMetricsResponse(adminRepository.accountMetrics(), adminRepository.usageMetrics(),
+                adminRepository.dataHealth());
     }
 
-    public AdminPage<AdminUserRow> users(String search, int page, int size) {
+    public AdminPage<AdminUserRow> users(String search, int page, int size, AdminUserSort sort) {
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new IllegalArgumentException("Invalid page or size");
         }
         long total = adminRepository.countUsers(search);
-        var content = adminRepository.findUsers(search, size, (long) page * size);
+        var content = adminRepository.findUsers(search, sort, size, (long) page * size);
         return new AdminPage<>(content, page, size, total, (int) Math.ceil(total / (double) size));
     }
 
@@ -60,7 +62,7 @@ public class AdminService {
         User user = userRepository.save(new User(email, passwordEncoder.encode(request.password()), UserRole.USER));
         Subscription subscription = subscriptionRepository.save(Subscription.byAdmin(user.getId(), request.plan()));
         return new AdminUserRow(user.getId(), user.getEmail(), user.getCreatedAt(), subscription.getPlan().name(),
-                subscription.getStatus(), subscription.getSource().name(), null, true);
+                subscription.getStatus(), subscription.getSource().name(), null, true, null, 0, 0);
     }
 
     /** Desativa (sem apagar) ou reativa uma conta criada pelo admin. */

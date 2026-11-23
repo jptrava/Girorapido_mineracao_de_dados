@@ -27,12 +27,14 @@ public class AdminController {
         return adminService.metrics();
     }
 
-    @Operation(summary = "Contas de lojista, paginadas", description = "search filtra por trecho do e-mail; mais novas primeiro")
+    @Operation(summary = "Contas de lojista, paginadas",
+            description = "search filtra por trecho do e-mail; sort = CREATED (mais novas primeiro) ou LAST_ACCESS (acesso mais recente primeiro)")
     @GetMapping("/users")
     public AdminPage<AdminUserRow> users(@RequestParam(required = false) String search,
                                          @RequestParam(defaultValue = "0") int page,
-                                         @RequestParam(defaultValue = "20") int size) {
-        return adminService.users(search, page, size);
+                                         @RequestParam(defaultValue = "20") int size,
+                                         @RequestParam(defaultValue = "CREATED") AdminUserSort sort) {
+        return adminService.users(search, page, size, sort);
     }
 
     @Operation(summary = "Criar conta sem pagamento", description = "Conta ativa, sem prazo e sem assinatura no Stripe")

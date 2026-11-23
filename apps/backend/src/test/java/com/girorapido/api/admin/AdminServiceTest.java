@@ -1,5 +1,6 @@
 package com.girorapido.api.admin;
 
+import com.girorapido.api.admin.dto.AdminUserSort;
 import com.girorapido.api.admin.repository.AdminRepository;
 import com.girorapido.api.admin.service.AdminService;
 import com.girorapido.api.auth.dto.RegisterRequest;
@@ -89,7 +90,7 @@ class AdminServiceTest {
     @Test
     @DisplayName("users: tamanho de página inválido é recusado")
     void users_validatesPaging() {
-        assertThatThrownBy(() -> service().users(null, 0, 1000)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> service().users(null, -1, 20)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service().users(null, 0, 1000, AdminUserSort.CREATED)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service().users(null, -1, 20, AdminUserSort.CREATED)).isInstanceOf(IllegalArgumentException.class);
     }
 }
