@@ -61,7 +61,7 @@ docker compose -f infrastructure/docker-compose.yml up -d --build backend   # ba
 
 ## Fluxo de mudanças (CI/CD)
 
-Processo completo, staging e contas de teste em `docs/CI-CD.md`. Resumo obrigatório:
+Processo completo, staging e contas de teste em `docs/CI-CD.md`; layout da VPS, cron e operação em `docs/SERVER_SETUP.md`. Resumo obrigatório:
 
 ```text
 feat/x ──PR──> develop ──PR──> master ──Release──> staging (auto) ──> conferir ──> produção (manual, rfmotaa)
