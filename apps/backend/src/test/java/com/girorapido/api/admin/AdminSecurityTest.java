@@ -1,5 +1,6 @@
 package com.girorapido.api.admin;
 
+import com.girorapido.api.access.service.AccessTracker;
 import com.girorapido.api.admin.controller.AdminController;
 import com.girorapido.api.admin.dto.AdminMetricsResponse;
 import com.girorapido.api.admin.service.AdminService;
@@ -41,13 +42,14 @@ class AdminSecurityTest {
     @MockitoBean private AdminService adminService;
     @MockitoBean private UserRepository userRepository;
     @MockitoBean private SubscriptionRepository subscriptionRepository;
+    @MockitoBean private AccessTracker accessTracker;
 
     private String tokenOf(UserRole role) {
         User user = new User("quem@girorapido.com", "hash", role);
         when(userRepository.findByEmail(anyString())).thenReturn(Optional.of(user));
         when(subscriptionRepository.findByUserId(any()))
                 .thenReturn(Optional.of(new Subscription(UUID.randomUUID(), "c", "s", "active", Plan.ULTIMATE, null)));
-        when(adminService.metrics()).thenReturn(new AdminMetricsResponse(null, null));
+        when(adminService.metrics()).thenReturn(new AdminMetricsResponse(null, null, null));
         return jwtService.generateToken(user);
     }
 

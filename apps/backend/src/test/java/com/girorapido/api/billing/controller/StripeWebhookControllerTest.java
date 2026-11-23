@@ -1,5 +1,6 @@
 package com.girorapido.api.billing.controller;
 
+import com.girorapido.api.access.service.AccessTracker;
 import com.girorapido.api.auth.repository.UserRepository;
 import com.girorapido.api.auth.security.JwtAuthenticationFilter;
 import com.girorapido.api.auth.security.JwtService;
@@ -32,6 +33,7 @@ class StripeWebhookControllerTest {
     @MockitoBean private StripeWebhookService webhookService;
     @MockitoBean private UserRepository userRepository;
     @MockitoBean private SubscriptionRepository subscriptionRepository;
+    @MockitoBean private AccessTracker accessTracker;
 
     @Test
     @DisplayName("é público (sem JWT) e responde 200 quando o serviço aceita o evento")

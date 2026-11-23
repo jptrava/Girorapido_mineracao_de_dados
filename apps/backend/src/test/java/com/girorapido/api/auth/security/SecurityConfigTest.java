@@ -1,5 +1,6 @@
 package com.girorapido.api.auth.security;
 
+import com.girorapido.api.access.service.AccessTracker;
 import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.auth.entity.UserRole;
 import com.girorapido.api.auth.repository.UserRepository;
@@ -42,6 +43,7 @@ class SecurityConfigTest {
     @MockitoBean private OpportunityService opportunityService;
     @MockitoBean private UserRepository userRepository;
     @MockitoBean private SubscriptionRepository subscriptionRepository;
+    @MockitoBean private AccessTracker accessTracker;
 
     @Test
     @DisplayName("sem token → 401")

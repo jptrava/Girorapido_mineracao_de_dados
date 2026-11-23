@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { isJwtExpired } from './api';
 import type { PlanId } from '../types';
+import type { DailyUsage } from '../components/AdminUsageChart';
 
 /**
  * Cliente do painel admin. Token em chave própria: logar como admin não derruba (nem aproveita)
@@ -47,6 +48,14 @@ export interface AdminMetrics {
     total: number; active: number; inactive: number; standardActive: number; ultimateActive: number;
     paid: number; granted: number; new7d: number; new30d: number;
   };
+  /** Contas que usaram o ranking (fuso de São Paulo); idleSubscribers = assinatura ativa sem acesso há 14+ dias. */
+  usage: {
+    activeToday: number; active7d: number; active30d: number; idleSubscribers: number;
+    /** Contas que usaram na semana anterior (8 a 14 dias atrás), para comparar com active7d. */
+    activePrevious7d: number;
+    /** Últimos 30 dias, do mais antigo para hoje; dia sem uso vem com 0. */
+    daily: DailyUsage[];
+  };
   data: {
     activeListings: number; ghostListings: number; rankedModels: number;
     lastMetricsUpdate: string | null; lastListingSeen: string | null;
@@ -62,7 +71,13 @@ export interface AdminUser {
   source: 'STRIPE' | 'ADMIN' | null;
   currentPeriodEnd: string | null;
   active: boolean;
+  /** null = nunca acessou desde que o registro de acesso existe. */
+  lastAccessAt: string | null;
+  accesses30d: number;
+  activeDays30d: number;
 }
+
+export type AdminUserSort = 'CREATED' | 'LAST_ACCESS';
 
 export interface AdminUserPage {
   content: AdminUser[];
@@ -93,8 +108,8 @@ export async function getAdminMetrics(): Promise<AdminMetrics> {
   return (await adminApi.get<AdminMetrics>('/admin/metrics')).data;
 }
 
-export async function getAdminUsers(page: number, size: number, search: string): Promise<AdminUserPage> {
-  return (await adminApi.get<AdminUserPage>('/admin/users', { params: { page, size, search: search || undefined } })).data;
+export async function getAdminUsers(page: number, size: number, search: string, sort: AdminUserSort): Promise<AdminUserPage> {
+  return (await adminApi.get<AdminUserPage>('/admin/users', { params: { page, size, search: search || undefined, sort } })).data;
 }
 
 export async function createAdminUser(request: { email: string; password: string; plan: PlanId }): Promise<AdminUser> {

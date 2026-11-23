@@ -1,6 +1,8 @@
 package com.girorapido.api.auth.security;
 
+import com.girorapido.api.access.service.AccessTracker;
 import com.girorapido.api.auth.entity.User;
+import com.girorapido.api.auth.entity.UserRole;
 import com.girorapido.api.auth.repository.UserRepository;
 import com.girorapido.api.billing.entity.Subscription;
 import com.girorapido.api.billing.repository.SubscriptionRepository;
@@ -30,12 +32,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final SubscriptionRepository subscriptionRepository;
+    private final AccessTracker accessTracker;
 
     public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository,
-                                   SubscriptionRepository subscriptionRepository) {
+                                   SubscriptionRepository subscriptionRepository, AccessTracker accessTracker) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.subscriptionRepository = subscriptionRepository;
+        this.accessTracker = accessTracker;
     }
 
     @Override
@@ -67,6 +71,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     var authentication = new UsernamePasswordAuthenticationToken(user,null, authorities);
 
                     SecurityContextHolder.getContext().setAuthentication(authentication);
+
+                    // Uso do produto = lojista consultando o ranking; admin não entra na conta.
+                    if (user.getRole() == UserRole.USER && isUsageRequest(request)) {
+                        accessTracker.track(user.getId());
+                    }
                 }
             }
 
@@ -75,5 +84,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private static boolean isUsageRequest(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        return uri != null && (uri.equals("/ranking") || uri.startsWith("/ranking/"));
     }
 }
