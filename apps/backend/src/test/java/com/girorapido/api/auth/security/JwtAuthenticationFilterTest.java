@@ -1,5 +1,6 @@
 package com.girorapido.api.auth.security;
 
+import com.girorapido.api.access.service.AccessTracker;
 import com.girorapido.api.auth.entity.User;
 import com.girorapido.api.auth.entity.UserRole;
 import com.girorapido.api.auth.repository.UserRepository;
@@ -38,6 +39,9 @@ class JwtAuthenticationFilterTest {
 
     @Mock
     private SubscriptionRepository subscriptionRepository;
+
+    @Mock
+    private AccessTracker accessTracker;
 
     @Mock
     private HttpServletRequest request;
@@ -169,5 +173,44 @@ class JwtAuthenticationFilterTest {
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isSameAs(existingAuth);
         verify(filterChain).doFilter(request, response);
         verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    @DisplayName("doFilterInternal: lojista consultando /ranking registra acesso")
+    void shouldTrackAccessForUserOnRanking() throws ServletException, IOException {
+        User user = authenticate(UserRole.USER, "/ranking/overview");
+
+        filter.doFilterInternal(request, response, filterChain);
+
+        verify(accessTracker).track(user.getId());
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    @DisplayName("doFilterInternal: admin e rotas fora do ranking não contam como acesso")
+    void shouldNotTrackAdminOrOtherRoutes() throws ServletException, IOException {
+        authenticate(UserRole.ADMIN, "/ranking");
+        filter.doFilterInternal(request, response, filterChain);
+
+        SecurityContextHolder.clearContext();
+        authenticate(UserRole.USER, "/billing/subscription");
+        filter.doFilterInternal(request, response, filterChain);
+
+        SecurityContextHolder.clearContext();
+        authenticate(UserRole.USER, "/rankingx");
+        filter.doFilterInternal(request, response, filterChain);
+
+        verifyNoInteractions(accessTracker);
+    }
+
+    private User authenticate(UserRole role, String uri) {
+        String token = "valid.jwt.token";
+        User user = new User("lojista@example.com", "hash", role);
+        when(request.getHeader("Authorization")).thenReturn("Bearer " + token);
+        lenient().when(request.getRequestURI()).thenReturn(uri);
+        when(jwtService.extractUsername(token)).thenReturn(user.getEmail());
+        when(userRepository.findByEmail(user.getEmail())).thenReturn(Optional.of(user));
+        when(jwtService.isTokenValid(token, user)).thenReturn(true);
+        return user;
     }
 }

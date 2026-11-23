@@ -537,6 +537,13 @@ a:hover {
   max-width: 280px;
 }
 
+.admin__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-3);
+}
+
 .admin__actions {
   display: flex;
   gap: var(--esp-2);
@@ -551,6 +558,332 @@ a:hover {
 .admin__empty {
   padding: var(--esp-6);
   text-align: center;
+}
+
+.admin__create {
+  padding: var(--esp-4) 20px 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.admin__create .admin__form {
+  padding: var(--esp-4) 0;
+}
+
+.admin__create .auth-msg {
+  padding-bottom: var(--esp-4);
+}
+
+.admin__create-title {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.admin__kpis {
+  margin-bottom: var(--esp-5);
+}
+
+.admin-kpi__sub {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  line-height: 1.4;
+}
+
+.admin-kpi--attention {
+  border-color: rgba(201, 138, 43, 0.45);
+}
+
+.admin-kpi--attention .dashboard-kpi-card__icon {
+  color: var(--warning);
+}
+
+.admin-delta {
+  font-weight: 600;
+  color: var(--text-tertiary);
+}
+
+.admin-delta--up {
+  color: var(--accent-bright);
+}
+
+.admin-delta--down {
+  color: var(--danger);
+}
+
+/* Gráfico de uso ao lado da divisão por plano; empilha em tela estreita. */
+.admin__charts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--esp-5);
+  margin-bottom: var(--esp-6);
+}
+
+.admin__charts .admin__section {
+  margin-bottom: 0;
+}
+
+@media (max-width: 900px) {
+  .admin__charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Gráfico de uso por dia ─────────────────────────────── */
+.usage-chart {
+  padding: var(--esp-5) var(--esp-4) var(--esp-4) var(--esp-4);
+}
+
+.usage-chart__plot {
+  position: relative;
+  height: 200px;
+  margin-left: 28px;
+}
+
+.usage-chart__grid {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.usage-chart__gridline {
+  position: relative;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.usage-chart__gridline:last-child {
+  border-top-color: var(--border-default);
+}
+
+.usage-chart__tick {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: -7px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-chart__bars {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.usage-chart__hit {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  cursor: default;
+}
+
+.usage-chart__hit--active {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.usage-chart__hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.usage-chart__bar {
+  display: block;
+  width: 100%;
+  max-width: 22px;
+  margin: 0 auto;
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+  transition: background var(--transition-fast);
+}
+
+.usage-chart__hit--active .usage-chart__bar {
+  background: var(--accent-bright);
+}
+
+.usage-chart__tooltip {
+  position: absolute;
+  bottom: calc(100% - 8px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.usage-chart__tooltip strong {
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.usage-chart__x {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--esp-2) 0 0 28px;
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+/* ── Contas por plano ──────────────────────────────────── */
+.admin-plans {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+  padding: var(--esp-5) var(--esp-4) var(--esp-4);
+}
+
+.admin-plans__meter {
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  background: var(--bg-elevated);
+}
+
+.admin-plans__segment {
+  flex-basis: 0;
+  min-width: 6px;
+}
+
+.admin-plans__segment--standard { background: var(--blue); }
+.admin-plans__segment--ultimate { background: var(--accent); }
+.admin-plans__segment--inactive { background: var(--text-muted); }
+
+.admin-plans__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+}
+
+.admin-plans__legend li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto 44px;
+  align-items: center;
+  gap: var(--esp-3);
+  font-size: 14px;
+}
+
+.admin-plans__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+}
+
+.admin-plans__name {
+  color: var(--text-secondary);
+}
+
+.admin-plans__value {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-plans__pct {
+  text-align: right;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Saúde dos dados ───────────────────────────────────── */
+.admin-health {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.admin-health__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--esp-4) 20px;
+}
+
+.admin-health__item + .admin-health__item {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.admin-health__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.admin-health__status--ok { color: var(--accent-bright); }
+.admin-health__status--warn { color: var(--warning); }
+
+.admin-health__label {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.admin-health__value {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.admin-health__detail {
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+@media (max-width: 700px) {
+  .admin-health {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-health__item + .admin-health__item {
+    border-left: none;
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+/* Status da conta na tabela: texto + cor, nunca só cor. */
+.admin-status {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin-status--active {
+  background: var(--success-bg);
+  color: var(--accent-bright);
+}
+
+.admin-status--inactive {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-tertiary);
 }
 
 .btn--blue {
