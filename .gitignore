@@ -100,3 +100,11 @@ video-girorapido
 
 .claude/
 skills-lock.json
+
+## Python & Local SQLite DB (gerado automaticamente pelo seed_sqlite.py)
+__pycache__/
+*.py[cod]
+*$py.class
+*.db
+*.db-wal
+*.db-shm

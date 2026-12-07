@@ -14,6 +14,15 @@ import type {
   OpportunityModel,
   OpportunityResponse,
   PlanId,
+  MiningOptionsResponse,
+  SimilarVehiclesRequest,
+  SimilarVehiclesResponse,
+  KMeansResponse,
+  KnnEvaluationResponse,
+  AprioriResponse,
+  DecisionTreeResponse,
+  TreePredictRequest,
+  TreePredictResponse,
 } from '../types';
 
 /* ── Constants ────────────────────────────────────────────── */
@@ -27,44 +36,6 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
-
-/* ── Request Interceptor — Inject JWT ─────────────────────── */
-api.interceptors.request.use((config) => {
-  const token = getToken();
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-
-/* ── Response Interceptor — Handle 401 e 402 ──────────────── */
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    // 401 indica token inválido ou expirado em rotas autenticadas
-    if (
-      axios.isAxiosError(error) &&
-      error.response?.status === 401 &&
-      getToken()
-    ) {
-      removeToken();
-      // Only redirect if not already on login page
-      if (!window.location.pathname.includes('/login')) {
-        const next = encodeURIComponent(window.location.pathname + window.location.search);
-        window.location.href = `/login?expired=true&next=${next}`;
-      }
-    }
-    // 402: logado, mas sem assinatura ativa. Só a tela de assinatura é útil nesse estado.
-    if (
-      axios.isAxiosError(error) &&
-      error.response?.status === 402 &&
-      !window.location.pathname.startsWith('/assinatura')
-    ) {
-      window.location.href = '/assinatura';
-    }
-    return Promise.reject(error);
-  }
-);
 
 /* ── Token Helpers ────────────────────────────────────────── */
 export function isJwtExpired(token: string): boolean {
@@ -288,6 +259,58 @@ export async function getCities(region: string): Promise<string[]> {
   const { data } = await api.get<string[]>('/ranking/cities', {
     params: { region },
   });
+  return data;
+}
+
+/* ── Mineração de Dados (KDD / KNN / K-Means) ─────────────── */
+
+export async function getMiningOptions(): Promise<MiningOptionsResponse> {
+  const { data } = await api.get<MiningOptionsResponse>('/mining/options');
+  return data;
+}
+
+export async function getSimilarVehicles(payload: SimilarVehiclesRequest): Promise<SimilarVehiclesResponse> {
+  const { data } = await api.post<SimilarVehiclesResponse>('/mining/similar', payload);
+  return data;
+}
+
+export async function getKMeansClusters(
+  k: number = 4,
+  state: string = 'ALL',
+  status: string = 'ALL'
+): Promise<KMeansResponse> {
+  const { data } = await api.get<KMeansResponse>('/mining/clusters', {
+    params: { k, state, status },
+  });
+  return data;
+}
+
+export async function getKnnEvaluation(): Promise<KnnEvaluationResponse> {
+  const { data } = await api.get<KnnEvaluationResponse>('/mining/evaluation');
+  return data;
+}
+
+export async function getAprioriRules(
+  minSupport: number = 0.05,
+  minConfidence: number = 0.45,
+  target: string = 'GIRO',
+  state: string = 'ALL'
+): Promise<AprioriResponse> {
+  const { data } = await api.get<AprioriResponse>('/mining/apriori', {
+    params: { minSupport, minConfidence, target, state },
+  });
+  return data;
+}
+
+export async function getDecisionTree(maxDepth: number = 3): Promise<DecisionTreeResponse> {
+  const { data } = await api.get<DecisionTreeResponse>('/mining/tree', {
+    params: { maxDepth },
+  });
+  return data;
+}
+
+export async function predictDecisionTree(payload: TreePredictRequest): Promise<TreePredictResponse> {
+  const { data } = await api.post<TreePredictResponse>('/mining/tree-predict', payload);
   return data;
 }
 

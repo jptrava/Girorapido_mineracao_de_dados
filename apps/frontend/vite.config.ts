@@ -31,6 +31,10 @@ export default defineConfig({
         target: apiTarget,
         changeOrigin: true,
       },
+      '/mining': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
     },
   },
 });

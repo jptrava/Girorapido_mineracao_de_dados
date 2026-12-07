@@ -1,1 +1,0 @@
-# Scaffold de um novo @Scheduled Job no Worker

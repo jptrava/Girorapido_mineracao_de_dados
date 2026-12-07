@@ -323,3 +323,319 @@ export const PERIOD_LABELS: Record<PeriodType, string> = {
   LAST_7_DAYS: 'Últimos 7 Dias',
 };
 
+
+/* ── Mineração de Dados (KDD / KNN / K-Means) ─────────────── */
+
+export interface NormalizationBound {
+  min: number;
+  max: number;
+}
+
+export interface KddStats {
+  rawCount: number;
+  removedGhosts: number;
+  removedUnclassified: number;
+  removedMissingFields: number;
+  removedShortStay: number;
+  removedOutliers: number;
+  cleanCount: number;
+  activeCount: number;
+  soldCount: number;
+  retentionPercent: number;
+  iqrBounds: {
+    q1: number;
+    q3: number;
+    upperFence: number;
+  };
+  normalization: {
+    price: NormalizationBound;
+    year: NormalizationBound;
+    mileage: NormalizationBound;
+    giro: NormalizationBound;
+  };
+}
+
+export interface GroupProfile {
+  brand: string;
+  normalizedModel: string;
+  vehicleYear: number;
+  state: string;
+  count: number;
+  medianPrice: number;
+  medianMileage: number;
+  medianDaysOnLot: number;
+  transmission: string;
+  engine: string;
+}
+
+export interface MiningOptionsResponse {
+  models: string[];
+  states: string[];
+  years: number[];
+  profiles: GroupProfile[];
+  kddStats: KddStats;
+}
+
+export interface SimilarityWeights {
+  price: number;
+  year: number;
+  mileage: number;
+  giro: number;
+  transmission: number;
+  state: number;
+}
+
+export interface SimilarVehiclesRequest {
+  sourceModel?: string;
+  sourceYear?: number;
+  sourceState?: string;
+  price?: number;
+  year?: number;
+  mileage?: number;
+  transmission?: string;
+  targetState?: string;
+  expectedDays?: number;
+  k: number;
+  mode: 'all' | 'alternatives';
+  stateFilter?: string;
+  statusFilter?: 'ALL' | 'ACTIVE' | 'SOLD';
+  diverseModels?: boolean;
+  clusterFilter?: number | null;
+  clusterK?: number;
+  weights?: SimilarityWeights;
+}
+
+export interface SimilarVehicleNeighbor {
+  rank: number;
+  id: string;
+  brand: string;
+  normalizedModel: string;
+  vehicleYear: number;
+  version: string;
+  engine: string;
+  transmission: string;
+  state: string;
+  city: string;
+  price: number;
+  mileage: number;
+  status: 'ACTIVE' | 'SOLD';
+  daysOnLot: number;
+  fipePercent: number;
+  color: string;
+  store: string;
+  distance: number;
+  similarityPercent: number;
+  priceDiffPercent: number;
+  kmDiff: number;
+  yearDiff: number;
+  sameTransmission: boolean;
+  sameState: boolean;
+  reasons: string[];
+}
+
+export interface ScatterBgPoint {
+  id: string;
+  label: string;
+  price: number;
+  mileage: number;
+  year: number;
+  daysOnLot: number;
+  state: string;
+}
+
+export interface SimilarVehiclesResponse {
+  target: {
+    normalizedModel: string;
+    price: number;
+    vehicleYear: number;
+    mileage: number;
+    transmission: string;
+    state: string;
+    expectedDays: number;
+    estimatedFairPrice: number;
+    estimatedDaysOnLot: number;
+    predictedGiroClass: 'Rápido' | 'Normal' | 'Lento';
+    cluster: {
+      id: number;
+      name: string;
+      color: string;
+    };
+  };
+  weights: SimilarityWeights;
+  mode: 'all' | 'alternatives';
+  k: number;
+  totalCandidates: number;
+  neighbors: SimilarVehicleNeighbor[];
+  scatterBackground: ScatterBgPoint[];
+  kddStats: KddStats;
+}
+
+export interface ClusterSampleVehicle {
+  id: string;
+  brand: string;
+  normalizedModel: string;
+  vehicleYear: number;
+  version: string;
+  transmission: string;
+  state: string;
+  city: string;
+  price: number;
+  mileage: number;
+  daysOnLot: number;
+  status: 'ACTIVE' | 'SOLD';
+}
+
+export interface KMeansClusterSummary {
+  id: number;
+  name: string;
+  businessTip?: string;
+  color: string;
+  count: number;
+  sharePercent: number;
+  normalizedCentroid: number[];
+  centroid: {
+    avgPrice: number;
+    avgMileage: number;
+    avgYear: number;
+    avgDaysOnLot: number;
+    avgFipePercent: number;
+  };
+  topModels: { model: string; count: number }[];
+  sampleVehicles: ClusterSampleVehicle[];
+}
+
+export interface ElbowPoint {
+  k: number;
+  inertia: number;
+}
+
+export interface ClusterScatterPoint {
+  id: string;
+  model: string;
+  year: number;
+  price: number;
+  mileage: number;
+  daysOnLot: number;
+  state: string;
+  status: string;
+  transmission: string;
+  clusterId: number;
+}
+
+export interface KMeansResponse {
+  k: number;
+  state: string;
+  status: string;
+  totalAnalyzed: number;
+  iterations: number;
+  inertia: number;
+  silhouetteScore: number;
+  elbowCurve: ElbowPoint[];
+  clusters: KMeansClusterSummary[];
+  points: ClusterScatterPoint[];
+  kddStats: KddStats;
+}
+
+export interface KnnEvaluationResponse {
+  trainSize: number;
+  testSize: number;
+  k: number;
+  accuracyPercent: number;
+  maePrice: number;
+  maeDays: number;
+  classes: string[];
+  confusionMatrix: Record<string, Record<string, number>>;
+}
+
+/* ── Regras de Associação (Apriori) & Árvore de Decisão ───── */
+
+export interface AprioriRule {
+  antecedents: string[];
+  consequent: string;
+  count: number;
+  supportPercent: number;
+  confidencePercent: number;
+  lift: number;
+  explanation: string;
+}
+
+export interface AprioriItemFreq {
+  item: string;
+  count: number;
+  supportPercent: number;
+}
+
+export interface AprioriResponse {
+  totalTransactions: number;
+  minSupportPercent: number;
+  minConfidencePercent: number;
+  targetConsequent: string;
+  state: string;
+  frequentItemsetsCount: number;
+  rulesCount: number;
+  rules: AprioriRule[];
+  topItems: AprioriItemFreq[];
+}
+
+export interface DecisionTreeNode {
+  id: number;
+  isLeaf: boolean;
+  depth: number;
+  feature?: string;
+  featureLabel?: string;
+  threshold?: number;
+  leftLabel?: string;
+  rightLabel?: string;
+  samples: number;
+  gini: number;
+  classCounts: Record<string, number>;
+  predictedClass: 'Rápido' | 'Normal' | 'Lento';
+  confidencePercent: number;
+  left?: DecisionTreeNode;
+  right?: DecisionTreeNode;
+}
+
+export interface DecisionTreeRule {
+  leafId: number;
+  conditions: string[];
+  predictedClass: 'Rápido' | 'Normal' | 'Lento';
+  confidencePercent: number;
+  samples: number;
+}
+
+export interface FeatureImportanceItem {
+  feature: string;
+  label: string;
+  importancePercent: number;
+}
+
+export interface DecisionTreeResponse {
+  maxDepth: number;
+  trainSize: number;
+  testSize: number;
+  accuracyPercent: number;
+  knnAccuracyPercent: number;
+  classes: string[];
+  confusionMatrix: Record<string, Record<string, number>>;
+  featureImportance: FeatureImportanceItem[];
+  tree: DecisionTreeNode;
+  rules: DecisionTreeRule[];
+}
+
+export interface TreePredictRequest {
+  maxDepth: number;
+  price: number;
+  year: number;
+  mileage: number;
+  fipePercent: number;
+  transmission: string;
+  state: string;
+}
+
+export interface TreePredictResponse {
+  predictedClass: 'Rápido' | 'Normal' | 'Lento';
+  confidencePercent: number;
+  samples: number;
+  pathNodeIds: number[];
+  steps: string[];
+}

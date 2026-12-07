@@ -1,1 +1,0 @@
-# Roda scripts/test-ingest.sh e resume o resultado

@@ -1,1 +1,0 @@
-# Scaffold de um novo módulo em apps/scraper/src/sources/
